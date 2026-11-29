@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import {buildEmbedUrl,streamWatchUrl,broadcastWatchUrl,matchBroadcasts,parseBroadcastLink,validateBroadcastLinks,updateBroadcastLinks,isWatchableLiveMatch,liveBroadcastFields,type BroadcastLink} from '../src/lib/streamUtils';
 import type {BracketDraft,Match} from '../src/lib/types';
 const yt='https://www.youtube.com/watch?v=0P41gTF-Nl4',fb='https://www.facebook.com/ArenaHub/videos/12345/',tt='https://www.tiktok.com/@arenahub/live';
-test('new broadcasts require one embeddable link and an uploaded thumbnail', () => {
+test('new broadcasts need one embeddable link; the thumbnail is optional and the delay is kept', () => {
   const thumbnail = 'data:image/jpeg;base64,/9j/4AAQ';
-  assert.throws(() => liveBroadcastFields(yt, ''), /Upload a thumbnail/);
+  assert.deepEqual(liveBroadcastFields(yt).thumbnail, { source: 'stream' });
+  assert.equal(liveBroadcastFields(yt).broadcastDelaySeconds, 0);
+  assert.equal(liveBroadcastFields(yt, undefined, 120).broadcastDelaySeconds, 120);
+  assert.equal(liveBroadcastFields(yt, undefined, 999).broadcastDelaySeconds, 0);
+  assert.throws(() => liveBroadcastFields(yt, 'https://evil.example/x.jpg'), /could not be used/);
   assert.throws(() => liveBroadcastFields(tt, thumbnail), /play in ArenaHub/);
   for (const [url, platform] of [[yt, 'youtube'], [fb, 'facebook']]) {
     const fields = liveBroadcastFields(url, thumbnail);

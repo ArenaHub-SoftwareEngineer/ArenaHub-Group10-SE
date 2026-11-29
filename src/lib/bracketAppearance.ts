@@ -2,6 +2,8 @@ export interface TeamBadgeStyle {
   color?: string;
   motif?: string;
   image?: string;
+  /** Optional team picture for the champion screen (landscape, same size cap as a logo). */
+  photo?: string;
 }
 
 export interface BracketAppearance {

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { Match, User } from '../../../lib/types';
-import { broadcastPlatformLabel, canBroadcastMatch, embeddedBroadcastSource, isWatchableLiveMatch, preferredMatchBroadcast, safeThumbnailUrl } from '../../../lib/streamUtils';
+import { BROADCAST_DELAYS, broadcastDelayLabel, broadcastPlatformLabel, broadcastThumbnails, canBroadcastMatch, safeBroadcastDelay, embeddedBroadcastSource, isWatchableLiveMatch, preferredMatchBroadcast, safeThumbnailUrl } from '../../../lib/streamUtils';
 import { uploadBroadcastThumbnail } from '../../../lib/thumbnailUpload';
 import { bracketScheduleLabel } from '../../../lib/calendar';
 import { errorMessage } from '../../../lib/errors';
@@ -24,7 +24,7 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
   bracketTitle: string;
   open: boolean;
   onClose: () => void;
-  onConnect: (input: { url: string; title: string; thumbnailUrl: string }) => Promise<void>;
+  onConnect: (input: { url: string; title: string; thumbnailUrl?: string; delaySeconds: number }) => Promise<void>;
   children?: React.ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
@@ -40,7 +40,12 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
   const sourceUrl = source?.url;
   const invalidLink = Boolean(url.trim() && !source);
   const savedThumbnail = selected.thumbnail?.source === 'custom' ? selected.thumbnail.url : undefined;
-  const thumbnail = safeThumbnailUrl(draft.customThumb ?? savedThumbnail) ?? '';
+  const uploaded = safeThumbnailUrl(draft.customThumb ?? savedThumbnail) ?? '';
+  // The live's own thumbnail is the default; an uploaded picture is optional.
+  const thumbChoice = draft.thumbChoice ?? (selected.thumbnail?.source === 'custom' && uploaded ? 'custom' : 'stream');
+  const liveThumb = source ? broadcastThumbnails({ status: 'live', streamUrl: source.embedUrl })[0] : undefined;
+  const thumbnail = thumbChoice === 'custom' ? uploaded : '';
+  const delay = safeBroadcastDelay(draft.delay ?? selected.broadcastDelaySeconds);
   const onAir = isWatchableLiveMatch(selected);
   const disabled = busy || uploading || !canBroadcastMatch(selected);
   const previewing = open && source && previewUrl === source.url;
@@ -57,12 +62,12 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!source || !thumbnail || disabled) return;
+    if (!source || (thumbChoice === 'custom' && !uploaded) || disabled) return;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      await onConnect({ url: source.url, title: title.trim() || matchTitle(selected), thumbnailUrl: thumbnail });
+      await onConnect({ url: source.url, title: title.trim() || matchTitle(selected), thumbnailUrl: thumbnail || undefined, delaySeconds: delay });
       discard(true);
       setNotice(onAir ? 'Broadcast changes saved.' : 'Match is on air in ArenaHub.');
     } catch (problem) {
@@ -77,7 +82,7 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
     setUploading(true);
     setError('');
     setNotice('');
-    try { edit({ customThumb: await uploadBroadcastThumbnail(selected.id, file) }); }
+    try { edit({ customThumb: await uploadBroadcastThumbnail(selected.id, file), thumbChoice: 'custom' }); }
     catch (problem) { setError(errorMessage(problem, 'The thumbnail could not be uploaded.')); }
     finally { setUploading(false); }
   }
@@ -117,17 +122,37 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
           </section>
 
           <div className="bw-details-fields">
-            <div className="bw-field">
-              <Req>Thumbnail</Req>
-              <label className="bw-thumbnail-upload">
-                {thumbnail && <img src={thumbnail} alt="" />}
-                <span><Upload size={16} aria-hidden="true" />{uploading ? 'Uploading…' : thumbnail ? 'Replace thumbnail' : 'Upload thumbnail'}</span>
+            <fieldset className="bw-field bw-thumb-choice" disabled={disabled}>
+              <legend>Thumbnail <span className="field-optional">Optional</span></legend>
+              <div className="bw-thumb-options" role="radiogroup" aria-label="Thumbnail">
+                <label className={`bw-thumb-option${thumbChoice === 'stream' ? ' is-on' : ''}`}>
+                  <input type="radio" name="bw-thumb" className="sr-only" checked={thumbChoice === 'stream'} onChange={() => edit({ thumbChoice: 'stream' })} />
+                  {liveThumb ? <img src={liveThumb} alt="" /> : artwork ? <img src={artwork} alt="" /> : <span className="bw-thumb-blank" aria-hidden="true" />}
+                  <span><strong>Use the live's thumbnail</strong><small>{liveThumb ? 'From the YouTube live' : source ? `${broadcastPlatformLabel(source)} shares no picture, so the game artwork shows` : 'Picked up from the live link'}</small></span>
+                </label>
+                <label className={`bw-thumb-option${thumbChoice === 'custom' ? ' is-on' : ''}`}>
+                  <input type="radio" name="bw-thumb" className="sr-only" checked={thumbChoice === 'custom'} onChange={() => edit({ thumbChoice: 'custom' })} />
+                  {uploaded ? <img src={uploaded} alt="" /> : <span className="bw-thumb-blank" aria-hidden="true"><Upload size={16} /></span>}
+                  <span><strong>Upload my own</strong><small>PNG, JPEG or WebP, wide works best</small></span>
+                </label>
+              </div>
+              {thumbChoice === 'custom' && <label className="bw-thumbnail-upload">
+                <span><Upload size={16} aria-hidden="true" />{uploading ? 'Uploading…' : uploaded ? 'Replace picture' : 'Choose picture'}</span>
                 <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={disabled}
-                  aria-label={thumbnail ? 'Replace thumbnail' : 'Upload thumbnail'} aria-required={!thumbnail} aria-describedby="bw-thumbnail-hint"
+                  aria-label={uploaded ? 'Replace thumbnail picture' : 'Choose thumbnail picture'} aria-describedby="bw-thumbnail-hint"
                   onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void chooseFile(file); }} />
-              </label>
-              <p id="bw-thumbnail-hint" className="field-hint">{thumbnail ? 'Thumbnail added.' : 'PNG, JPEG or WebP. A wide image works best.'}</p>
-            </div>
+              </label>}
+              {thumbChoice === 'custom' && !uploaded && <p id="bw-thumbnail-hint" className="field-hint">Choose a picture, or switch back to the live's thumbnail.</p>}
+            </fieldset>
+
+            <label className="bw-field">Broadcast delay
+              <select value={delay} disabled={disabled} onChange={event => { edit({ delay: Number(event.target.value) }); setNotice(''); }} aria-describedby="bw-delay-hint">
+                {BROADCAST_DELAYS.map(seconds => <option key={seconds} value={seconds}>{broadcastDelayLabel(seconds)}</option>)}
+              </select>
+            </label>
+            <p id="bw-delay-hint" className="field-hint bw-delay-hint">{delay
+              ? <>Stops stream sniping. In OBS, open <b>Settings → Advanced → Stream Delay</b>, tick Enable and set <b>{delay} seconds</b>. ArenaHub holds the score back by the same {broadcastDelayLabel(delay)} and tells viewers the stream is delayed.</>
+              : 'Players in the match can watch the live as it happens. Add a delay to stop stream sniping.'}</p>
 
             <label className="bw-field"><Req>Broadcast title</Req><input type="text" value={title} maxLength={160} disabled={disabled} onChange={event => { edit({ title: event.target.value }); setNotice(''); }} /></label>
           </div>
@@ -139,7 +164,7 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
         <div className="bw-publish-actions">
           {hasDraft && <button type="button" className="arena-text-button bw-discard" disabled={disabled} onClick={() => setDiscardOpen(true)}>Discard draft</button>}
           {onAir && <a className="arena-outline" href={workspaceHref('arena', 'live', { match: selected.id })}>Viewer page <ArrowRight size={15} aria-hidden="true" /></a>}
-          <button type="submit" className="arena-primary" disabled={disabled || !source || !thumbnail}>
+          <button type="submit" className="arena-primary" disabled={disabled || !source || (thumbChoice === 'custom' && !uploaded)}>
             {busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Radio size={16} aria-hidden="true" />}
             {busy ? (onAir ? 'Saving…' : 'Going live…') : onAir ? 'Save broadcast' : 'Go live'}
           </button>

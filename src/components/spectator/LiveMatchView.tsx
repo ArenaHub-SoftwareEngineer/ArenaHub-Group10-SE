@@ -12,6 +12,10 @@ import { ShareMatchDialog } from './ShareMatchDialog';
 import { LiveChatPanel } from './LiveChatPanel';
 import { ChevronDown, Clock, Link2, Users } from '../ui/Icons';
 import { formatViewers, useViewerCounts, useWatchPresence } from '../../lib/presence';
+import { broadcastDelayLabel, safeBroadcastDelay } from '../../lib/streamUtils';
+import { useDelayedValue } from '../../lib/useDelayedValue';
+
+const sameScore = (a: Match['score'], b: Match['score']) => a?.team1Score === b?.team1Score && a?.team2Score === b?.team2Score;
 
 interface LiveMatchViewProps {
   match: Match; gameName?: string; gameImage?: string; currentUser: User; onBack: () => void; readOnly?: boolean;
@@ -51,6 +55,9 @@ export const LiveMatchView: React.FC<LiveMatchViewProps> = ({ match, gameName, g
   const campus = hasCampusEmail(currentUser.email);
   const canPost = !readOnly;
   const team1 = match.team1?.name || 'Awaiting team', team2 = match.team2?.name || 'Awaiting team';
+  // With a broadcast delay, the score changes here only when the delayed video catches up.
+  const delay = match.status === 'live' ? safeBroadcastDelay(match.broadcastDelaySeconds) : 0;
+  const score = useDelayedValue(match.score, delay * 1000, sameScore);
   // This viewer counts toward the match while the page is open; Up next shows the other live counts.
   const viewers = useWatchPresence(match.id, match.status === 'live');
   const upNextCounts = useViewerCounts(upNext.filter(card => card.state === 'live').map(card => card.match.id));
@@ -69,13 +76,14 @@ export const LiveMatchView: React.FC<LiveMatchViewProps> = ({ match, gameName, g
       {/* One aligned bar: both colleges and the score, then status, schedule, viewers and the next match's start time. */}
       <section className={`watch-matchbar${more ? ' is-open' : ''}`} aria-label="Match details">
         <h1 className="sr-only">{team1} vs {team2}</h1>
-        <div className="watch-scoreboard" aria-label={`Score ${team1} ${match.score.team1Score}, ${team2} ${match.score.team2Score}`}>
+        <div className="watch-scoreboard" aria-label={`Score ${team1} ${score.team1Score}, ${team2} ${score.team2Score}`}>
           <div><CollegeLogo code={match.team1?.collegeCode || team1.slice(0, 3)} size="md" /><span><strong>{team1}</strong><small>{match.team1?.collegeCode}</small></span></div>
-          <strong className="watch-score">{match.score.team1Score}<span>–</span>{match.score.team2Score}</strong>
+          <strong className="watch-score">{score.team1Score}<span>–</span>{score.team2Score}</strong>
           <div className="is-right"><span><strong>{team2}</strong><small>{match.team2?.collegeCode}</small></span><CollegeLogo code={match.team2?.collegeCode || team2.slice(0, 3)} size="md" /></div>
         </div>
         <div className="watch-matchbar-meta">
           <span className={`watch-status-pill status-${match.status}`}>{match.status === 'live' && <i aria-hidden="true" />}{statusLabel}</span>
+          {delay > 0 && <span className="watch-delay-pill" title="The organizer delays this broadcast so players cannot stream snipe.">Delayed {broadcastDelayLabel(delay)}</span>}
           <span className="watch-matchbar-game">{gameImage && <img src={gameImage} alt="" />}{[gameName, match.roundName, match.matchFormat].filter(Boolean).join(' · ')}</span>
           {hasTime(match) && <span className="watch-matchbar-time"><Clock size={14} aria-hidden="true" />{bracketScheduleLabel(match)}</span>}
           {match.status === 'live' && typeof viewers === 'number' && viewers > 0 && <span className="watch-viewers-inline" aria-live="off">{formatViewers(viewers)}</span>}

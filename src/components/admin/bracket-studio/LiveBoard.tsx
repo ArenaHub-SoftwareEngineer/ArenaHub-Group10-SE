@@ -1,6 +1,8 @@
-// Bracket Studio home: every live bracket as a picture card, the chosen one as the real bracket (team names and scores), and a result panel
-// that saves straight to the live bracket (spectators see it at once). Drafts and earlier versions sit in their own tabs.
-import React, { useEffect, useMemo, useState } from 'react';
+// Bracket Studio home, in the order the work happens:
+//   1 New        -> pick a bracket (MLBB, Dota 2, CODM Multiplayer) or a Battle Royale lobby (CODM BR)
+//   2 Drafts     -> saved work that spectators cannot see yet
+//   3 Published  -> what spectators see. Pick one to update results; a finished one plays the champion moment.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BracketDraft, Match } from '../../../lib/types';
 import { seriesWinsNeeded } from '../../../lib/types';
 import { firestoreService } from '../../../lib/firestore';
@@ -8,28 +10,47 @@ import { publicationGameKey } from '../../../lib/bracketPublication';
 import { FAIR_PLAY_GAMES } from '../../../lib/fairPlayGames';
 import { matchName } from '../../../lib/matchName';
 import { bracketProgress, canScoreMatch, winnerScores } from '../../../lib/liveResults';
+import { championOf, championSeenKey } from '../../../lib/champion';
 import { errorMessage } from '../../../lib/errors';
 import { TournamentBracketCanvas } from '../../spectator/TournamentBracketCanvas';
+import { PlacementStandingsView } from '../../spectator/PlacementStandingsView';
 import { BracketTeamBadge } from '../../common/BracketTeamBadge';
+import { ChampionCelebration } from '../../common/ChampionCelebration';
+import { BrCreateForm, BrResults } from './BrEvent';
 import { useToast } from '../../ui/Toast';
 import { Check, Edit2, ExternalLink, GitBranch, LoaderCircle, Minus, Plus, RotateCcw, Trash2, Trophy } from '../../ui/Icons';
 import '../adminPoster.css';
 import './liveBoard.css';
 
-type Tab = 'live' | 'drafts' | 'versions';
+type Tab = 'new' | 'drafts' | 'published';
 type Filter = 'todo' | 'live' | 'played';
 
-const art = (bracket: BracketDraft) => FAIR_PLAY_GAMES.find(game => `game-${game.id}` === publicationGameKey(bracket))?.image;
+const art = (bracket: BracketDraft) => FAIR_PLAY_GAMES.find(game => `game-${game.id}` === publicationGameKey(bracket))?.image
+  ?? (bracket.placement ? '/fairplay-codm.webp' : undefined);
+/** "CODM · Battle Royale" and "CODM · Multiplayer" stay apart on every card. */
+export const gameLabel = (bracket: BracketDraft) => {
+  const key = bracket.placement ? 'game-codm-br' : publicationGameKey(bracket);
+  const game = FAIR_PLAY_GAMES.find(entry => `game-${entry.id}` === key);
+  return game ? (game.id.startsWith('codm') ? `${game.name} · ${game.mode}` : game.name) : bracket.gameName || 'Custom game';
+};
+const kind = (bracket: BracketDraft) => bracket.placement ? 'Battle Royale lobby' : `${bracket.format || 'Bracket'} · ${bracket.teamsCount} teams`;
 const byeMatch = (match: Match) => match.inactive || [match.team1, match.team2].some(team => team?.isBye || team?.name === 'BYE');
 const STATUS: Record<Match['status'], [string, string]> = {
   upcoming: ['Not played', 'is-neutral'], 'pre-match': ['Check-in', 'is-info'], live: ['Live', 'is-live'], completed: ['Played', 'is-success'], alert: ['On hold', 'is-warning'],
 };
 const statusOf = (match: Match) => STATUS[match.status] ?? ['Not played', 'is-neutral'];
 
+/** Card counts for brackets and Battle Royale lobbies alike. */
+function progressOf(bracket: BracketDraft): { total: number; played: number; live: number; champion?: string } {
+  const champion = championOf(bracket)?.name;
+  if (!bracket.placement) { const p = bracketProgress(bracket); return { total: p.total, played: p.played, live: p.live, champion }; }
+  const games = bracket.placement.games;
+  return { total: games.length, played: games.filter(g => g.status === 'completed').length, live: games.filter(g => g.status === 'live').length, champion };
+}
+
 export interface LiveBoardProps {
   live: BracketDraft[];
   drafts: BracketDraft[];
-  versions: BracketDraft[];
   working: BracketDraft | null;
   initialTab?: Tab;
   onNew: () => void;
@@ -37,16 +58,24 @@ export interface LiveBoardProps {
   onEdit: (bracket: BracketDraft) => void;
   onRemove: (bracket: BracketDraft) => void;
   onDeleteDraft: (draft: BracketDraft) => void;
-  onRestore: (version: BracketDraft) => void;
 }
 
-export function LiveBoard({ live, drafts, versions, working, initialTab, onNew, onContinue, onEdit, onRemove, onDeleteDraft, onRestore }: LiveBoardProps) {
+export function LiveBoard({ live, drafts, working, initialTab, onNew, onContinue, onEdit, onRemove, onDeleteDraft }: LiveBoardProps) {
   const { showToast } = useToast();
-  const [tab, setTab] = useState<Tab>(initialTab ?? (live.length || !drafts.length ? 'live' : 'drafts'));
+  const [tab, setTab] = useState<Tab>(initialTab ?? (live.length ? 'published' : drafts.length ? 'drafts' : 'new'));
   const [bracketId, setBracketId] = useState<string | null>(live[0]?.id ?? null);
   const bracket = live.find(entry => entry.id === bracketId) ?? live[0] ?? null;
   const [filter, setFilter] = useState<Filter>('todo');
   const [matchId, setMatchId] = useState<string | null>(null);
+  // New tab: null = choose what to make; 'br' = the Battle Royale form (optionally continuing a saved BR draft).
+  const [creating, setCreating] = useState<null | 'br'>(null);
+  const [brDraft, setBrDraft] = useState<BracketDraft | null>(null);
+  const [celebrating, setCelebrating] = useState<string | null>(null);
+  const champion = useMemo(() => {
+    const target = live.find(entry => entry.id === celebrating);
+    return target ? championOf(target) : null;
+  }, [live, celebrating]);
+  const liveBr = live.find(entry => entry.placement);
 
   const real = useMemo(() => (bracket?.matches ?? []).filter(match => !byeMatch(match)), [bracket]);
   const lists: Record<Filter, Match[]> = useMemo(() => ({
@@ -75,22 +104,31 @@ export function LiveBoard({ live, drafts, versions, working, initialTab, onNew, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bracket?.id]);
 
+  // A result that crowns a champion plays the moment once, right away. Already-finished events do not autoplay.
+  const crowned = useRef(new Set(live.filter(entry => championOf(entry)).map(entry => entry.id)));
+  const afterSave = (saved: BracketDraft) => {
+    const won = championOf(saved);
+    if (!won || crowned.current.has(saved.id)) return;
+    crowned.current.add(saved.id);
+    try { localStorage.setItem(championSeenKey(won), '1'); } catch { /* the Champion button still replays it */ }
+    setCelebrating(saved.id);
+  };
+
   const pick = (id: string) => {
     const target = real.find(entry => entry.id === id);
     if (!target) return;
     setMatchId(id);
     setFilter(target.status === 'completed' ? 'played' : target.status === 'live' ? 'live' : 'todo');
   };
+  const openTab = (next: Tab) => { setTab(next); if (next !== 'new') { setCreating(null); setBrDraft(null); } };
+  const bracketChampion = bracket ? championOf(bracket) : null;
 
   return <div className="adp lbd">
     <header className="adp-head">
       <span className="adp-giant" aria-hidden="true">Brackets</span>
       <div className="adp-title">
-        <h1><span className="adp-count">{live.length}</span> Live <span className="is-thin">brackets</span></h1>
-        <p>Pick a match, set the score, save. Spectators see it right away.</p>
-      </div>
-      <div className="adp-head-actions">
-        <button type="button" className="arena-primary" onClick={onNew}><Plus size={16} aria-hidden="true" /> New bracket</button>
+        <h1><span className="adp-count">{live.length}</span> Published <span className="is-thin">{live.length === 1 ? 'bracket' : 'brackets'}</span></h1>
+        <p>Make it, save a draft, publish, then update scores here.</p>
       </div>
     </header>
 
@@ -100,44 +138,109 @@ export function LiveBoard({ live, drafts, versions, working, initialTab, onNew, 
       <span className="adp-pill is-warning">{working.status === 'published' ? 'Live copy' : 'Not live yet'}</span>
     </button>}
 
-    <div className="ah-tabs lbd-tabs" role="tablist" aria-label="Bracket library">
-      {([['live', 'Live', live.length], ['drafts', 'Drafts', drafts.length], ['versions', 'Versions', versions.length]] as const).map(([id, label, count]) =>
-        <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}<span className="ah-chip-count">{count}</span></button>)}
+    <div className="ah-tabs lbd-tabs" role="tablist" aria-label="Bracket steps">
+      {([['new', '1', 'New', null], ['drafts', '2', 'Drafts', drafts.length], ['published', '3', 'Published', live.length]] as const).map(([id, step, label, count]) =>
+        <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => openTab(id)}>
+          <span className="lbd-step" aria-hidden="true">{step}</span>{label}{count !== null && <span className="ah-chip-count">{count}</span>}
+        </button>)}
     </div>
 
-    {tab === 'live' && <div role="tabpanel" aria-label="Live brackets" className="lbd-live">
+    {tab === 'new' && <div role="tabpanel" aria-label="New" className="lbd-new">
+      {creating === 'br' ? <BrCreateForm key={brDraft?.id ?? 'fresh'} initial={brDraft} replacing={liveBr}
+        onCancel={() => { setCreating(null); setBrDraft(null); }}
+        onSaved={saved => { setCreating(null); setBrDraft(null); setTab('drafts'); showToast(`"${saved.title}" saved to Drafts.`, 'success'); }}
+        onPublished={published => {
+          setCreating(null); setBrDraft(null); setTab('published'); setBracketId(published.id);
+          if (drafts.some(draft => draft.id === published.id)) void firestoreService.deleteSavedBracketDraft(published.id).catch(() => undefined);
+          showToast('Battle Royale event published. Enter results as each game ends.', 'success');
+        }} />
+      : <div className="lbd-kinds" role="group" aria-label="What are you making?">
+        <button type="button" className="lbd-kind" onClick={onNew}>
+          <span className="lbd-kind-art">{['mlbb', 'dota2', 'codm-mp'].map(id => <img key={id} src={FAIR_PLAY_GAMES.find(g => g.id === id)?.image} alt="" />)}</span>
+          <strong>Bracket</strong>
+          <small>MLBB, Dota 2, CODM Multiplayer. Teams face off, winners move on.</small>
+        </button>
+        <button type="button" className="lbd-kind" onClick={() => setCreating('br')}>
+          <span className="lbd-kind-art"><img src="/fairplay-codm.webp" alt="" /></span>
+          <strong>Battle Royale lobby</strong>
+          <small>CODM Battle Royale. All squads in one lobby, points for placement and eliminations.</small>
+        </button>
+      </div>}
+    </div>}
+
+    {tab === 'drafts' && <div role="tabpanel" aria-label="Drafts" className="lbd-shelf">
+      {!drafts.length && <div className="adp-empty lbd-empty">
+        <p>No drafts. Start one from New.</p>
+        <button type="button" className="arena-outline" onClick={() => openTab('new')}><Plus size={16} aria-hidden="true" /> New</button>
+      </div>}
+      {drafts.map(draft => <div key={draft.id} className="lbd-shelf-row studio-bracket-library-row">
+        {art(draft) ? <img src={art(draft)} alt="" /> : <span className="lbd-card-blank"><GitBranch size={18} /></span>}
+        <span><strong>{draft.title}</strong><small>{draft.placement ? 'CODM · Battle Royale' : draft.gameName || 'Game chosen when you publish'} · {kind(draft)}</small></span>
+        <span className="studio-row-actions">
+          <button type="button" className="arena-outline arena-sm" onClick={() => {
+            if (draft.placement) { setBrDraft(draft); setCreating('br'); setTab('new'); }
+            else onEdit(draft);
+          }}>Open draft</button>
+          <button type="button" className="arena-outline arena-sm arena-danger-text studio-delete-draft" onClick={() => onDeleteDraft(draft)}>Delete draft</button>
+        </span>
+      </div>)}
+    </div>}
+
+    {tab === 'published' && <div role="tabpanel" aria-label="Published" className="lbd-live">
       {!live.length && <div className="adp-empty lbd-empty">
         <GitBranch size={28} aria-hidden="true" />
-        <p>No bracket is live yet.</p>
-        <button type="button" className="arena-primary" onClick={onNew}><Plus size={16} aria-hidden="true" /> New bracket</button>
+        <p>Nothing is published yet.</p>
+        <button type="button" className="arena-primary" onClick={() => openTab('new')}><Plus size={16} aria-hidden="true" /> New</button>
       </div>}
 
-      {live.length > 0 && <div className="lbd-picker" role="radiogroup" aria-label="Choose a live bracket">
+      {live.length > 0 && <div className="lbd-picker" role="radiogroup" aria-label="Choose a published bracket">
         {live.map(entry => {
-          const progress = bracketProgress(entry);
+          const progress = progressOf(entry);
           const image = art(entry);
           const chosen = entry.id === bracket?.id;
           return <button key={entry.id} type="button" role="radio" aria-checked={chosen} data-bracket-id={entry.id}
-            className={`lbd-card${chosen ? ' is-chosen' : ''}`} onClick={() => { setBracketId(entry.id); setMatchId(null); }}>
+            className={`lbd-card${chosen ? ' is-chosen' : ''}${progress.champion ? ' is-finished' : ''}`} onClick={() => { setBracketId(entry.id); setMatchId(null); }}>
             {image ? <img src={image} alt="" /> : <span className="lbd-card-blank"><GitBranch size={26} /></span>}
             <span className="lbd-card-body">
               <span className="lbd-card-top">
-                {progress.live > 0 ? <span className="adp-pill is-live"><i className="lbd-live-dot" /> {progress.live} live</span>
-                  : progress.champion ? <span className="adp-pill is-success"><Trophy size={12} /> Finished</span>
-                  : <span className="adp-pill is-neutral">Published</span>}
+                <span className="lbd-card-game">{gameLabel(entry)}</span>
+                {progress.live > 0 && <span className="adp-pill is-live"><i className="lbd-live-dot" /> {progress.live} live</span>}
               </span>
               <strong>{entry.title}</strong>
-              <small>{entry.gameName}</small>
-              <span className="lbd-progress" aria-label={`${progress.played} of ${progress.total} matches played`}>
+              {progress.champion ? <small className="lbd-card-champ"><Trophy size={12} aria-hidden="true" /> {progress.champion}</small> : <small>{kind(entry)}</small>}
+              <span className="lbd-progress" aria-label={`${progress.played} of ${progress.total} ${entry.placement ? 'games' : 'matches'} played`}>
                 <i style={{ width: `${progress.total ? (progress.played / progress.total) * 100 : 0}%` }} />
               </span>
-              <small>{progress.played} of {progress.total} played</small>
+              <small>{progress.played} of {progress.total} {entry.placement ? 'games played' : 'played'}</small>
             </span>
           </button>;
         })}
       </div>}
 
-      {bracket && <div className="lbd-work">
+      {bracket && <div className="lbd-actions-bar">
+        <span className="lbd-actions-title"><strong>{bracket.title}</strong><small>{gameLabel(bracket)} · {kind(bracket)}</small></span>
+        <span className="lbd-board-actions">
+          {bracketChampion && <button type="button" className="arena-primary arena-sm" onClick={() => setCelebrating(bracket.id)}><Trophy size={14} aria-hidden="true" /> Champion</button>}
+          {!bracket.placement && <button type="button" className="arena-outline arena-sm" onClick={() => onEdit(bracket)}><Edit2 size={14} aria-hidden="true" /> Edit bracket</button>}
+          <a className="arena-outline arena-sm" href={`#/arena/brackets?bracket=${encodeURIComponent(bracket.id)}`} target="_blank" rel="noreferrer">
+            <ExternalLink size={14} aria-hidden="true" /> Spectator view
+          </a>
+          <button type="button" className="arena-outline arena-sm arena-danger-text" onClick={() => onRemove(bracket)}><Trash2 size={14} aria-hidden="true" /> Remove from live</button>
+        </span>
+      </div>}
+
+      {bracket?.placement && <div className="lbd-work is-br">
+        <section className="lbd-board lbd-br-board" aria-label={`${bracket.title} standings`}>
+          <PlacementStandingsView key={bracket.id} event={bracket.placement} />
+        </section>
+        <aside className="lbd-side">
+          <BrResults key={bracket.id} event={bracket}
+            onSaved={(placement, message) => { showToast(`${message} Spectators updated.`, 'success'); afterSave({ ...bracket, placement }); }}
+            onError={message => showToast(message, 'error')} />
+        </aside>
+      </div>}
+
+      {bracket && !bracket.placement && <div className="lbd-work">
         <section className="lbd-board" aria-label={`${bracket.title} bracket`}>
           <div className="viewer-bracket-board lbd-bracket">
             <TournamentBracketCanvas key={bracket.id} rounds={rounds} appearance={bracket.appearance}
@@ -146,13 +249,6 @@ export function LiveBoard({ live, drafts, versions, working, initialTab, onNew, 
           </div>
           <div className="lbd-board-bar">
             <span className="lbd-legend">Click a match to score it.</span>
-            <span className="lbd-board-actions">
-              <button type="button" className="arena-outline arena-sm" onClick={() => onEdit(bracket)}><Edit2 size={14} aria-hidden="true" /> Edit bracket</button>
-              <a className="arena-outline arena-sm" href={`#/arena/brackets?bracket=${encodeURIComponent(bracket.id)}`} target="_blank" rel="noreferrer">
-                <ExternalLink size={14} aria-hidden="true" /> Spectator view
-              </a>
-              <button type="button" className="arena-outline arena-sm arena-danger-text" onClick={() => onRemove(bracket)}><Trash2 size={14} aria-hidden="true" /> Remove from live</button>
-            </span>
           </div>
         </section>
 
@@ -161,6 +257,7 @@ export function LiveBoard({ live, drafts, versions, working, initialTab, onNew, 
             onSaved={(saved, id) => {
               const after = saved.matches.find(entry => entry.id === id);
               showToast(after?.status === 'completed' ? `${[after.team1, after.team2].find(team => team?.id === after.winnerId)?.name ?? 'Winner'} wins. Spectators updated.` : 'Score saved. Spectators updated.', 'success');
+              afterSave(saved);
             }}
             onError={message => showToast(message, 'error')} />
 
@@ -187,26 +284,8 @@ export function LiveBoard({ live, drafts, versions, working, initialTab, onNew, 
       </div>}
     </div>}
 
-    {tab === 'drafts' && <div role="tabpanel" aria-label="Drafts" className="lbd-shelf">
-      {!drafts.length && <p className="adp-empty">No saved drafts. Publishing a bracket also keeps its latest draft here.</p>}
-      {drafts.map(draft => <div key={draft.id} className="lbd-shelf-row studio-bracket-library-row">
-        {art(draft) ? <img src={art(draft)} alt="" /> : <span className="lbd-card-blank"><GitBranch size={18} /></span>}
-        <span><strong>{draft.title}</strong><small>{draft.gameName} · {draft.teamsCount} teams</small></span>
-        <span className="studio-row-actions">
-          <button type="button" className="arena-outline arena-sm" onClick={() => onEdit(draft)}>Open draft</button>
-          <button type="button" className="arena-outline arena-sm arena-danger-text studio-delete-draft" onClick={() => onDeleteDraft(draft)}>Delete draft</button>
-        </span>
-      </div>)}
-    </div>}
-
-    {tab === 'versions' && <div role="tabpanel" aria-label="Versions" className="lbd-shelf">
-      {!versions.length && <p className="adp-empty">Earlier live versions appear here after you publish a change.</p>}
-      {versions.map(version => <div key={publicationGameKey(version)} className="lbd-shelf-row studio-bracket-library-row">
-        {art(version) ? <img src={art(version)} alt="" /> : <span className="lbd-card-blank"><GitBranch size={18} /></span>}
-        <span><strong>{version.title}</strong><small>{version.gameName}</small></span>
-        <span className="studio-row-actions"><button type="button" className="arena-outline arena-sm" onClick={() => onRestore(version)}>Restore previous version</button></span>
-      </div>)}
-    </div>}
+    {champion && <ChampionCelebration champion={champion} onClose={() => setCelebrating(null)}
+      onPhoto={async photo => { await firestoreService.saveTeamPhoto(champion.bracketId, champion.teamId, photo); showToast(photo ? 'Team picture saved.' : 'Team picture removed.', 'success'); }} />}
   </div>;
 }
 

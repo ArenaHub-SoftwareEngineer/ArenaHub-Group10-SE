@@ -114,8 +114,10 @@ export const PublishBracketModal: React.FC<PublishBracketModalProps> = ({
               <label><Req>CODM mode</Req>
                 <select aria-required="true" value={codmMode?.id || ''} onChange={event => setSelectedGameId(event.target.value || 'codm')}>
                   <option value="">Choose a mode</option>
-                  {CODM_MODES.map(mode => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
+                  {/* Battle Royale is a points lobby, not a bracket: it is made from New, Battle Royale lobby. */}
+                  {CODM_MODES.filter(mode => mode.id !== 'game-codm-br' || codmMode?.id === mode.id).map(mode => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
                 </select>
+                <span className="field-hint">Battle Royale has its own points lobby: Brackets, New, Battle Royale lobby.</span>
               </label>
             </div>}
 

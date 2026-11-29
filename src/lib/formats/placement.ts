@@ -31,6 +31,12 @@ export interface PlacementConfig {
   /** pointsTable[0] is first place. Places past the end of the table score 0. */
   pointsTable: number[];
   killPoints: number;
+  /**
+   * Optional "match point" finish, as in the Garena Battle Royale Cup's Endgame rule and Free Fire / PUBG Mobile finals:
+   * a squad that starts a game on this many points or more is on match point, and wins the event by winning a game.
+   * Without it, the most points after the last game wins.
+   */
+  matchPoint?: number;
 }
 export interface PlacementEvent { config: PlacementConfig; teams: PlacementTeam[]; games: PlacementGame[] }
 
@@ -42,8 +48,12 @@ export interface PlacementStanding {
   history: Array<number | null>;
 }
 
+// Spread out the "10 / 7 x4 / 5 x10 / 3 x10" table that community CODM BR cups use (ACGL Sparkfox CODM BR rulebook).
+const COMMUNITY_TABLE = [10, 7, 7, 7, 7, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3];
+
 export const POINT_PRESETS: Array<{ id: string; label: string; config: PlacementConfig }> = [
   { id: 'standard', label: 'Standard: 10, 6, 5, 4, 3, 2, 1, 1 + 1 per elimination', config: { pointsTable: [10, 6, 5, 4, 3, 2, 1, 1], killPoints: 1 } },
+  { id: 'codm-cup', label: 'CODM BR cup: 10, 7 (2nd-5th), 5 (6th-15th), 3 (16th-25th) + 1 per elimination', config: { pointsTable: COMMUNITY_TABLE, killPoints: 1 } },
   { id: 'survival', label: 'Survival heavy: 15, 12, 10, 8, 6, 4, 2, 1 + 1 per elimination', config: { pointsTable: [15, 12, 10, 8, 6, 4, 2, 1], killPoints: 1 } },
   { id: 'kills', label: 'Elimination heavy: 10, 6, 5, 4, 3, 2, 1, 1 + 2 per elimination', config: { pointsTable: [10, 6, 5, 4, 3, 2, 1, 1], killPoints: 2 } },
 ];
@@ -57,6 +67,7 @@ export function validateConfig(config: PlacementConfig) {
   if (config.pointsTable.some(p => !Number.isInteger(p) || p < 0 || p > 100)) throw new Error('Placement points must be whole numbers from 0 to 100.');
   if (config.pointsTable.some((p, i) => i > 0 && p > config.pointsTable[i - 1])) throw new Error('A better placement can never score fewer points than a worse one.');
   if (!Number.isInteger(config.killPoints) || config.killPoints < 0 || config.killPoints > 10) throw new Error('Points per elimination must be a whole number from 0 to 10.');
+  if (config.matchPoint !== undefined && (!Number.isInteger(config.matchPoint) || config.matchPoint < 10 || config.matchPoint > 999)) throw new Error('The match point must be a whole number from 10 to 999.');
 }
 
 /** Checks one game's results. A squad that did not play is simply left out. */
@@ -104,6 +115,45 @@ export function computeStandings(event: PlacementEvent): PlacementStanding[] {
   return rows;
 }
 
+export interface PlacementChampion {
+  teamId: string;
+  /** How the title was decided, for the champion screen. */
+  how: 'points' | 'match-point';
+  /** The game that decided it (match point), or the last game. */
+  gameLabel?: string;
+}
+
+/**
+ * The event's champion, or null while it is still open.
+ * - Match point: the first squad that wins a game after starting it on the match point or more.
+ * - Points: the leader once every game is final (a shared first place leaves it open).
+ */
+export function placementChampion(event: PlacementEvent): PlacementChampion | null {
+  const completed = event.games.filter(g => g.status === 'completed');
+  if (!completed.length) return null;
+  const threshold = event.config.matchPoint;
+  if (threshold) {
+    for (let i = 0; i < completed.length; i++) {
+      const winner = completed[i].results.find(r => r.placement === 1);
+      if (!winner) continue;
+      const before = computeStandings({ ...event, games: completed.slice(0, i) }).find(row => row.teamId === winner.teamId);
+      if (before && before.total >= threshold) return { teamId: winner.teamId, how: 'match-point', gameLabel: completed[i].label };
+    }
+    return null;
+  }
+  if (completed.length < event.games.length) return null;
+  const [first, second] = computeStandings(event);
+  if (!first || (second && second.rank === first.rank)) return null;
+  return { teamId: first.teamId, how: 'points', gameLabel: completed[completed.length - 1].label };
+}
+
+/** Squads that start the next game on match point. */
+export function onMatchPoint(event: PlacementEvent): string[] {
+  const threshold = event.config.matchPoint;
+  if (!threshold || placementChampion(event)) return [];
+  return computeStandings(event).filter(row => row.total >= threshold).map(row => row.teamId);
+}
+
 /** Which tiebreaker separated two adjacent squads, for the standings footnote. */
 export function tiebreakReason(above: PlacementStanding, below: PlacementStanding): string | null {
   if (above.total !== below.total) return null;
@@ -131,7 +181,7 @@ export function createPlacementEvent(input: { title: string; teams: Array<{ name
   const id = `br-${stamp}`;
   const teams: PlacementTeam[] = names.map((t, i) => ({ id: `${id}-${i + 1}-${slug(t.name)}`, name: t.name, collegeCode: t.collegeCode }));
   const placement: PlacementEvent = {
-    config: { pointsTable: [...input.config.pointsTable], killPoints: input.config.killPoints },
+    config: { pointsTable: [...input.config.pointsTable], killPoints: input.config.killPoints, ...(input.config.matchPoint ? { matchPoint: input.config.matchPoint } : {}) },
     teams,
     games: Array.from({ length: input.games }, (_, i) => ({ id: `${id}-G${i + 1}`, label: `Game ${i + 1}`, status: 'upcoming' as const, results: [] })),
   };

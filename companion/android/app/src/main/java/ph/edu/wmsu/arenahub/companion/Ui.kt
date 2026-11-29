@@ -164,4 +164,30 @@ class Ui(private val context: Context, val c: Palette) {
         body.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         addView(body)
     }
+
+    /** Numbered stops for a one-step-at-a-time flow. Stops before [at] are ticked green; [allDone] ticks every stop. */
+    fun rail(labels: List<String>, at: Int, allDone: Boolean = false) = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(4), 0, dp(14))
+        labels.forEachIndexed { index, label ->
+            val done = index < at || allDone
+            val current = index == at && !allDone
+            val tint = when { done -> c.ok; current -> c.brand; else -> c.lineStrong }
+            if (index > 0) addView(View(context).apply {
+                setBackgroundColor(if (index <= at) c.soft(c.ok, 0x99) else c.line)
+                layoutParams = LinearLayout.LayoutParams(0, dp(2), 1f).apply { marginStart = dp(6); marginEnd = dp(6) }
+            })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(TextView(context).apply {
+                    text = if (done) "✓" else (index + 1).toString()
+                    textSize = 12f; gravity = Gravity.CENTER
+                    setTextColor(if (done || current) c.onBrand else c.muted)
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (done || current) tint else 0); setStroke(dp(1), tint) }
+                    layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(6) }
+                })
+                addView(text(label, 13f, if (current) c.text else c.muted, if (current) 650 else 500).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT) })
+            })
+        }
+    }
 }

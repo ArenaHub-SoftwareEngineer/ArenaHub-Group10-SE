@@ -21,7 +21,7 @@ import { canScoreMatch, scoredMatch } from './liveResults';
 import { watchCommunityReports, resolveCommunityReport } from './communityReports';
 import { collegeStandings } from './colleges';
 import { DEFAULT_CATEGORIES, DEFAULT_GAMES } from './catalogDefaults';
-import { bracketTeams, contentFingerprint, toTournamentDoc } from './data/tournamentDocs';
+import { assertDocSize, bracketTeams, contentFingerprint, toTournamentDoc } from './data/tournamentDocs';
 import { assertUniqueTeamNames } from './teamNames';
 import {
   publishTournament, restoreTournament, saveTournament, setTournamentFeatured, unpublishTournament,
@@ -231,11 +231,12 @@ class FirestoreService {
     this.addAuditLog(`Updated schedule for ${updates.length} matches`);
   }
 
-  public async publishMatchBroadcast(matchId: string, { url, title, thumbnailUrl }: { url: string; title: string; thumbnailUrl: string }): Promise<void> {
-    const broadcast = liveBroadcastFields(url, thumbnailUrl);
+  public async publishMatchBroadcast(matchId: string, { url, title, thumbnailUrl, delaySeconds }: { url: string; title: string; thumbnailUrl?: string; delaySeconds?: number }): Promise<void> {
+    const broadcast = liveBroadcastFields(url, thumbnailUrl, delaySeconds);
     await this.persistMatchChange(matchId, match => {
       if (!canBroadcastMatch(match)) throw new Error('This match is no longer available to broadcast.');
-      return { ...match, ...broadcast, streamTitle: title.trim().slice(0, 160) };
+      const next: Match = { ...match, ...broadcast, streamTitle: title.trim().slice(0, 160) };
+      return next;
     });
     this.addAuditLog(`Live stream connected to match ${matchId}`);
   }
@@ -289,6 +290,27 @@ class FirestoreService {
     });
     this.addAuditLog(`${image ? 'Updated' : 'Removed'} the logo for ${team.name}`);
     this.emit();
+  }
+
+  /** Sets (or removes) the optional team picture that the champion screen shows. Only this bracket changes. */
+  public async saveTeamPhoto(bracketId: string, teamId: string, photo: string | undefined): Promise<BracketDraft> {
+    this.requireSignedIn('change team pictures');
+    const bracket = this.published.find(b => b.id === bracketId);
+    const cloud = bracket && this.cloud.get(bracketId);
+    const team = bracket && bracketTeams(bracket).find(t => t.id === teamId);
+    if (!bracket || !cloud || !team) throw new Error('This team is no longer in a published bracket. Reload and try again.');
+    const teams = { ...bracket.appearance?.teams };
+    const { photo: _old, ...rest } = teams[teamId] || {};
+    if (photo) teams[teamId] = { ...rest, photo };
+    else if (Object.keys(rest).length) teams[teamId] = rest;
+    else delete teams[teamId];
+    const next: BracketDraft = { ...bracket, appearance: { ...bracket.appearance, teams } };
+    assertDocSize({ draft: next }, 'This bracket with its team picture');
+    await this.guarded(() => this.writeTournament(next, cloud.revision, false));
+    this.published = this.published.map(b => b.id === next.id ? next : b);
+    this.addAuditLog(`${photo ? 'Updated' : 'Removed'} the champion picture for ${team.name}`);
+    this.emit();
+    return next;
   }
 
   public async setMatchStatus(matchId: string, status: Match['status']): Promise<void> {

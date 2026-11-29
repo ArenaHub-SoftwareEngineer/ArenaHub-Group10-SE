@@ -10,6 +10,9 @@ import { PublishedScheduleDialog } from '../common/SchedulePage';
 import { FAIR_PLAY_GAMES } from '../../lib/fairPlayGames';
 import { ArrowLeft, Calendar, Check, ChevronDown, ChevronRight, Plus, Radio } from '../ui/Icons';
 import { matchName } from '../../lib/matchName';
+import { championOf, championSeenKey } from '../../lib/champion';
+import { ChampionCelebration } from '../common/ChampionCelebration';
+import { Trophy } from '../ui/Icons';
 
 interface BracketsViewProps {
   tournament: Tournament;
@@ -34,8 +37,9 @@ export const BracketsView: React.FC<BracketsViewProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'bracket' | 'standings'>('bracket');
   const [showScheduleModal, setShowScheduleModal] = useState(false);
+  // Battle Royale lobbies are listed too, as their own event next to CODM Multiplayer.
   const [publishedBrackets, setPublishedBrackets] = useState<BracketDraft[]>(() =>
-    firestoreService.getPublishedBrackets()
+    firestoreService.getPublishedEvents()
   );
   const [allMatches, setAllMatches] = useState<Match[]>(() => firestoreService.getMatches());
   const [selectedBracketId, setSelectedBracketId] = useState<string | null>(initialBracketId || null);
@@ -47,7 +51,7 @@ export const BracketsView: React.FC<BracketsViewProps> = ({
   // Real-time synchronization with FirestoreService
   useEffect(() => {
     const unsub = firestoreService.subscribe(() => {
-      setPublishedBrackets([...firestoreService.getPublishedBrackets()]);
+      setPublishedBrackets([...firestoreService.getPublishedEvents()]);
       setAllMatches([...firestoreService.getMatches()]);
     });
     return unsub;
@@ -105,6 +109,18 @@ export const BracketsView: React.FC<BracketsViewProps> = ({
 
   const liveMatches = currentBracketMatches.filter((m) => m.status === 'live');
 
+  // Champion moment: plays by itself the first time this browser sees a champion, then from the Champion button.
+  const champion = React.useMemo(() => activeBracket.status === 'published' ? championOf(activeBracket) : null, [activeBracket]);
+  const [celebrating, setCelebrating] = useState(false);
+  useEffect(() => {
+    if (!champion) return;
+    try {
+      if (localStorage.getItem(championSeenKey(champion))) return;
+      localStorage.setItem(championSeenKey(champion), '1');
+    } catch { return; }
+    setCelebrating(true);
+  }, [champion?.bracketId, champion?.teamId]);
+
   return (
     <div className="space-y-6 min-w-0 animate-in fade-in duration-150">
       {activeBracket.status !== 'published' && tournament.format !== 'single-elimination' && <p className="field-hint">The organizer hasn’t published a full bracket yet. These are the scheduled matches.</p>}
@@ -144,6 +160,13 @@ export const BracketsView: React.FC<BracketsViewProps> = ({
         })()}
       </section>
 
+      {champion && <button type="button" className="champ-banner" onClick={() => setCelebrating(true)}>
+        <Trophy size={20} aria-hidden="true" />
+        <span><small>Champion</small><strong>{champion.name}</strong></span>
+        <span className="champ-banner-cta">Watch the moment</span>
+      </button>}
+      {champion && celebrating && <ChampionCelebration champion={champion} onClose={() => setCelebrating(false)} />}
+
       {/* Switch tournament: pick by the game's picture. */}
       {publishedBrackets.length > 1 && <div className="bracket-switcher" role="group" aria-labelledby="bracket-switcher-title">
         <span id="bracket-switcher-title" className="bracket-switcher-title">Switch tournament</span>
@@ -151,7 +174,7 @@ export const BracketsView: React.FC<BracketsViewProps> = ({
           {publishedBrackets.map(bracket => {
             const art = FAIR_PLAY_GAMES.find(game => `game-${game.id}` === publicationGameKey(bracket))?.image;
             const active = activeBracket.status === 'published' && bracket.id === activeBracket.id;
-            const liveCount = bracket.matches.filter(match => match.status === 'live').length;
+            const liveCount = bracket.placement ? bracket.placement.games.filter(game => game.status === 'live').length : bracket.matches.filter(match => match.status === 'live').length;
             return <button key={bracket.id} type="button" className={`bracket-switch-card${active ? ' is-active' : ''}`} aria-pressed={active} onClick={() => setSelectedBracketId(bracket.id)}>
               <span className="bracket-switch-art">
                 {art ? <img src={art} alt="" loading="lazy" /> : <span className="bracket-switch-art-blank" />}

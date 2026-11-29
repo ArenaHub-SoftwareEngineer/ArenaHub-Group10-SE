@@ -161,7 +161,8 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
   const monitorEvents = useMemo(() => firestoreService.getPublishedEvents(), [publishedBrackets]);
   const viewerLiveMatch = officialMatches.find(isWatchableLiveMatch);
   const activeTournament = tournaments.find(t => t.id === routeParams.get('tournament')) || tournaments[0];
-  const missingBracket = selectedPublishedBracketId && !publishedBrackets.some(bracket => bracket.id === selectedPublishedBracketId);
+  // The Brackets page lists Battle Royale lobbies too, so a BR link is not "missing".
+  const missingBracket = selectedPublishedBracketId && !monitorEvents.some(bracket => bracket.id === selectedPublishedBracketId);
   const requestedMatch = routeParams.get('match');
   const activeMatch = requestedMatch ? officialMatches.find(match => match.id === requestedMatch) : viewerLiveMatch;
   const activeMatchBracket = activeMatch && publishedBrackets.find(bracket => bracket.matches.some(match => match.id === activeMatch.id));

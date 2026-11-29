@@ -86,16 +86,18 @@ function fixedAddress() {
 }
 
 /**
- * Android/PC video through a TLS-terminating TCP tunnel instead of bore: `--turn host:port` (Tailscale Funnel
- * --tls-terminated-tcp <port> tcp://127.0.0.1:<port>). LiveKit's own TURN server listens on that port without
- * TLS, and players reach it as turns://host:port. `--turn bore` goes back to bore.
+ * Android/PC video through a TLS-terminating TCP tunnel instead of bore: `--turn host`. LiveKit (1.13) always tells
+ * players its TURN server is at turns://<host>:443, so the tunnel must take port 443 publicly and forward it to
+ * this laptop's TURN port: `tailscale funnel --bg --tls-terminated-tcp 443 tcp://127.0.0.1:8443`. TURN listens
+ * there without TLS (the tunnel does TLS with a real certificate). `--turn bore` goes back to bore.
  */
+const TURN_LOCAL_PORT = 8443;
 function turnSetting() {
   const flag = process.argv.indexOf('--turn');
   if (flag < 0) return savedSettings().turn || '';
-  const value = (process.argv[flag + 1] || '').trim().replace(/^turns?:\/\//i, '');
-  const turn = value === 'bore' ? '' : /^[a-z0-9.-]+\.[a-z]{2,}:\d{2,5}$/i.test(value) ? value : '';
-  if (value !== 'bore' && !turn) fail('--turn needs host:port (for example laptop.tailnet.ts.net:8443) or the word bore.');
+  const value = (process.argv[flag + 1] || '').trim().replace(/^turns?:\/\//i, '').replace(/:443$/, '');
+  const turn = value === 'bore' ? '' : /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(value) ? value : '';
+  if (value !== 'bore' && !turn) fail('--turn needs the tunnel host name (for example laptop.tailnet.ts.net; its port 443 must reach 127.0.0.1:8443) or the word bore.');
   saveSetting({ turn });
   return turn;
 }
@@ -293,15 +295,15 @@ const keepLog = (chunk: Buffer) => { mtxLog = (mtxLog + chunk).slice(-4000); };
 mtx.stdout!.on('data', keepLog); mtx.stderr!.on('data', keepLog);
 mtx.on('exit', code => fail(`The relay program (MediaMTX) stopped (exit ${code}).\n${mtxLog}`));
 
-// A fixed HTTPS address for the wall (for example Tailscale Funnel: `tailscale funnel --bg 443 http://127.0.0.1:8890`)
-// instead of a Cloudflare quick tunnel, which gets a new name every start and is refused (429) after many starts.
-// `--web https://host` saves it; `--web cloudflare` goes back to the quick tunnel.
+// A fixed HTTPS address for the wall (Tailscale Funnel: `tailscale funnel --bg --https=8443 http://127.0.0.1:8890`;
+// 443 is taken by TURN, see turnSetting) instead of a Cloudflare quick tunnel, which gets a new name every start and
+// is refused (429) after many starts. `--web https://host:port` saves it; `--web cloudflare` goes back.
 function webSetting() {
   const flag = process.argv.indexOf('--web');
   if (flag < 0) return savedSettings().web || '';
   const value = (process.argv[flag + 1] || '').trim().replace(/\/+$/, '');
-  const fixed = value === 'cloudflare' ? '' : /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}$/i.test(value) ? value : '';
-  if (value !== 'cloudflare' && !fixed) fail('--web needs an https address with no path (for example https://laptop.tailnet.ts.net) or the word cloudflare.');
+  const fixed = value === 'cloudflare' ? '' : /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(:\d{2,5})?$/i.test(value) ? value : '';
+  if (value !== 'cloudflare' && !fixed) fail('--web needs an https address with no path (for example https://laptop.tailnet.ts.net:8443) or the word cloudflare.');
   saveSetting({ web: fixed });
   return fixed;
 }
@@ -455,7 +457,7 @@ let livekitOn = false;
 // With --turn (Tailscale Funnel), video goes through LiveKit's own TURN server behind the TLS tunnel; no bore.
 const turn = livekitWanted ? turnSetting() : '';
 const videoTunnel = livekitWanted && !turn ? boreTunnel('Android/PC video', 'livekitPort', port => port, () => void checkIn()) : null;
-const videoLabel = () => turn ? `turns://${turn} (Tailscale Funnel)` : `video port ${videoTunnel!.port} through bore`;
+const videoLabel = () => turn ? `turns://${turn}:443 (Tailscale Funnel)` : `video port ${videoTunnel!.port} through bore`;
 if (livekitWanted) {
   try {
     const exe = join(tools, 'livekit', 'livekit-server.exe');
@@ -463,7 +465,7 @@ if (livekitWanted) {
     const config = join(tools, 'livekit', 'arenahub-laptop.yaml');
     let rtcConfig: string;
     if (turn) {
-      const [turnHost, turnPort] = [turn.slice(0, turn.lastIndexOf(':')), turn.slice(turn.lastIndexOf(':') + 1)];
+      const turnHost = turn;
       const lan = lanAddress();
       rtcConfig = `rtc:
   # Phones on this laptop's Wi-Fi connect straight to these local ports; everyone else goes through TURN below.
@@ -472,13 +474,15 @@ if (livekitWanted) {
   port_range_end: 50200
   use_external_ip: false
 ${lan ? `  node_ip: ${lan}\n` : ''}turn:
-  # The Funnel tunnel (tls-terminated-tcp ${turnPort} -> 127.0.0.1:${turnPort}) handles TLS with a real certificate,
-  # so TURN listens on that port without TLS (external_tls) and players reach it as turns://${turnHost}:${turnPort}.
+  # LiveKit tells players turns://${turnHost}:443. The Funnel tunnel (tls-terminated-tcp 443 -> 127.0.0.1:${TURN_LOCAL_PORT})
+  # handles TLS with a real certificate, so TURN listens here without TLS (external_tls).
   enabled: true
   domain: ${turnHost}
-  tls_port: ${turnPort}
+  tls_port: ${TURN_LOCAL_PORT}
   external_tls: true
-  relay_range_start: 50300
+  # LiveKit's TURN refuses to relay to private addresses (10.x, 192.168.x, ...), and this laptop's LiveKit is on
+  # one. Allow exactly this laptop's own address, nothing else on the network.
+${lan ? `  allow_restricted_peer_cidrs: [${lan}/32]\n` : ''}  relay_range_start: 50300
   relay_range_end: 50500`;
     } else {
       const videoAddress = await videoTunnel!.start();

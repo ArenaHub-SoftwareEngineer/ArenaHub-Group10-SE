@@ -207,31 +207,7 @@ class PovActivity : Activity() {
     }
 
     /** Three numbered stops: Link, Match, Live. Finished ones turn green. */
-    private fun rail() = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        setPadding(0, ui.dp(4), 0, ui.dp(14))
-        val at = when (step) { Step.LINK, Step.CHECKING -> 0; Step.MATCH, Step.CONNECTING -> 1; Step.LIVE, Step.ENDED -> 2 }
-        listOf("Link", "Match", "Live").forEachIndexed { index, label ->
-            val done = index < at || step == Step.ENDED
-            val current = index == at && step != Step.ENDED
-            val tint = when { done -> ui.c.ok; current -> ui.c.brand; else -> ui.c.lineStrong }
-            if (index > 0) addView(View(context).apply {
-                setBackgroundColor(if (index <= at) ui.c.soft(ui.c.ok, 0x99) else ui.c.line)
-                layoutParams = LinearLayout.LayoutParams(0, ui.dp(2), 1f).apply { marginStart = ui.dp(6); marginEnd = ui.dp(6) }
-            })
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                addView(TextView(context).apply {
-                    text = if (done) "✓" else (index + 1).toString()
-                    textSize = 12f; gravity = Gravity.CENTER
-                    setTextColor(if (done || current) ui.c.onBrand else ui.c.muted)
-                    background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(if (done || current) tint else 0) ; setStroke(ui.dp(1), tint) }
-                    layoutParams = LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)).apply { marginEnd = ui.dp(6) }
-                })
-                addView(ui.text(label, 13f, if (current) ui.c.text else ui.c.muted, if (current) 650 else 500).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT) })
-            })
-        }
-    }
+    private fun rail() = ui.rail(listOf("Link", "Match", "Live"), when (step) { Step.LINK, Step.CHECKING -> 0; Step.MATCH, Step.CONNECTING -> 1; Step.LIVE, Step.ENDED -> 2 }, allDone = step == Step.ENDED)
 
     private fun stepCard(iconRes: Int?, tone: Tone, title: String, text: String?) = ui.card(top = 0).apply {
         setPadding(ui.dp(20), ui.dp(26), ui.dp(20), ui.dp(22))

@@ -181,6 +181,8 @@ export interface Match {
   streamTitle?: string;
   /** The picture viewers see on the match card: the stream's own frame (YouTube), the game artwork, or an uploaded image. */
   thumbnail?: { source: 'stream' | 'artwork' | 'custom'; url?: string };
+  /** Anti stream-sniping delay the organizer chose (seconds, 0 = none). The video itself is delayed in OBS; ArenaHub holds the score back by the same amount. */
+  broadcastDelaySeconds?: number;
   liveTime?: string; // e.g. "G2 · 08:42"
   winnerId?: string;
   nextMatchId?: string;

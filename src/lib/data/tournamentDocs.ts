@@ -92,7 +92,7 @@ export function bracketTeams(bracket: BracketDraft): Team[] {
 }
 
 export function toTournamentDoc(bracket: BracketDraft, revision: number, options: { status?: TournamentStatus; featured?: boolean } = {}): TournamentDoc {
-  const appearance = publicBracketAppearance(bracket.appearance, bracket.matches);
+  const appearance = publicBracketAppearance(bracket.appearance, bracket.matches, bracket.placement?.teams.map(team => team.id));
   return clean({
     id: bracket.id, title: bracket.title, gameId: bracket.gameId || '', gameName: bracket.gameName,
     gameKey: publicationGameKey(bracket), format: bracket.format, matchFormat: bracket.matchFormat,
@@ -105,14 +105,14 @@ export function toTournamentDoc(bracket: BracketDraft, revision: number, options
   });
 }
 
-function publicBracketAppearance(appearance: BracketAppearance | undefined, matches: Array<Pick<PublicMatch, 'team1' | 'team2'>>): BracketAppearance | undefined {
+function publicBracketAppearance(appearance: BracketAppearance | undefined, matches: Array<Pick<PublicMatch, 'team1' | 'team2'>>, squadIds: string[] = []): BracketAppearance | undefined {
   if (!appearance) return undefined;
-  const ids = new Set(matches.flatMap(match => [match.team1, match.team2]).filter(team => team && !team.isBye).map(team => team!.id));
+  const ids = new Set([...matches.flatMap(match => [match.team1, match.team2]).filter(team => team && !team.isBye).map(team => team!.id), ...squadIds]);
   const teams = Object.fromEntries(Object.entries(appearance.teams ?? {}).flatMap(([id, badge]) => {
     if (!ids.has(id) || !badge) return [];
-    const color = teamBadgeColor(badge.color), image = teamBadgeImage(badge.image);
+    const color = teamBadgeColor(badge.color), image = teamBadgeImage(badge.image), photo = teamBadgeImage(badge.photo);
     const motif = typeof badge.motif === 'string' ? badge.motif.trim().slice(0, 80) : '';
-    return color || image || motif ? [[id, { ...(color && { color }), ...(image && { image }), ...(motif && { motif }) }]] : [];
+    return color || image || motif || photo ? [[id, { ...(color && { color }), ...(image && { image }), ...(motif && { motif }), ...(photo && { photo }) }]] : [];
   }));
   const result: BracketAppearance = {
     ...(appearance.theme === 'navy-gold' && { theme: appearance.theme }),
@@ -126,7 +126,7 @@ function publicBracketAppearance(appearance: BracketAppearance | undefined, matc
 /** Only the scoring fields leave the client; anything else on the object is dropped. */
 function publicPlacement(event: PlacementEvent): PlacementEvent {
   return {
-    config: { pointsTable: event.config.pointsTable.map(Number), killPoints: Number(event.config.killPoints) },
+    config: { pointsTable: event.config.pointsTable.map(Number), killPoints: Number(event.config.killPoints), ...(event.config.matchPoint ? { matchPoint: Number(event.config.matchPoint) } : {}) },
     teams: event.teams.map(t => ({ id: t.id, name: t.name, collegeCode: t.collegeCode || '' })),
     games: event.games.map(g => ({
       id: g.id, label: g.label, status: g.status,
@@ -182,7 +182,7 @@ export function normalizeSeededTournament(tournament: TournamentDoc): Tournament
 /** Rebuilds the in-app bracket from its public documents. */
 export function fromDocs(stored: TournamentDoc, roster?: RosterDoc | null): BracketDraft {
   const tournament = normalizeSeededTournament(stored);
-  const appearance = publicBracketAppearance(tournament.appearance, tournament.matches || []);
+  const appearance = publicBracketAppearance(tournament.appearance, tournament.matches || [], tournament.placement?.teams.map(team => team.id));
   const rosters = new Map((roster?.teams || []).map(team => [team.id, team]));
   const matches: Match[] = (tournament.matches || []).map(match => ({
     ...match, team1: hydrateTeam(match.team1, rosters), team2: hydrateTeam(match.team2, rosters),

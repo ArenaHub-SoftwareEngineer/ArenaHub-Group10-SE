@@ -47,6 +47,8 @@ class MainActivity : Activity() {
     private var server = ""
     private var code = ""
     private var editingServer = false
+    /** Home is on its second step (scan) after sharing started or the player skipped ahead. */
+    private var homeScan = false
     private var formError: String? = null
     /** The code's player, match and settings, looked up before asking for consent. */
     private var pairing: JSONObject? = null
@@ -66,7 +68,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         val palette = Palette.of(this)
         ui = Ui(this, palette)
-        server = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SERVER, "") ?: ""
+        server = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SERVER, "")?.takeIf { it.isNotBlank() } ?: DEFAULT_SERVER
 
         // Draw behind the system bars on every version (Android 15 does this anyway) and pad for them here.
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
@@ -99,7 +101,12 @@ class MainActivity : Activity() {
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); readLink(intent) }
-    override fun onResume() { super.onResume(); handler.post(tick) }
+    override fun onResume() {
+        super.onResume()
+        // Coming back from screen sharing moves home on to the scan step.
+        if (screen == Screen.HOME && LiveShare.running && !homeScan) go(Screen.HOME)
+        handler.post(tick)
+    }
     override fun onPause() { handler.removeCallbacks(tick); super.onPause() }
 
     @Deprecated("Platform Activity API; no AndroidX dependency in this app.")
@@ -121,12 +128,14 @@ class MainActivity : Activity() {
             if (!Api.validServer(address)) {
                 formError = "This link has an unsupported server address. Use the tournament’s HTTPS address."
                 editingServer = true
+                homeScan = true
                 return go(Screen.HOME)
             }
             server = address
         }
         if (uri.host == "pair") {
             code = (uri.getQueryParameter("c") ?: "").uppercase()
+            homeScan = true
             if (CODE.matches(code)) lookup() else go(Screen.HOME)
         } else choosePracticeGame(uri.getQueryParameter("g")?.takeIf { it in PRACTICE_GAMES.map { game -> game.second } })
     }
@@ -145,7 +154,8 @@ class MainActivity : Activity() {
         content.removeAllViews()
         chip.text = when (screen) {
             Screen.PRACTICE, Screen.PRACTICE_RESULT -> "Practice scan"
-            Screen.HOME, Screen.MESSAGE -> "This phone"
+            Screen.HOME -> if (homeScan) "Step 2 of 2" else "Step 1 of 2"
+            Screen.MESSAGE -> "This phone"
             else -> "Match scan"
         }
         when (screen) {
@@ -158,7 +168,7 @@ class MainActivity : Activity() {
             Screen.PRACTICE_RESULT -> practiceResult()
             Screen.MESSAGE -> message?.let { m ->
                 hero(m.tone.icon(), m.tone, m.title, m.text)
-                content.addView(ui.primary("Back to start") { MonitorState.ended = null; go(Screen.HOME) })
+                content.addView(ui.primary("Back") { MonitorState.ended = null; go(Screen.HOME) })
             }
         }
     }
@@ -186,51 +196,61 @@ class MainActivity : Activity() {
         })
     }
 
+    /**
+     * One step at a time, in the same order as the website: share your screen, then scan.
+     * The server is never asked for: links carry it, and it defaults to the ArenaHub site.
+     */
     private fun home() {
-        content.addView(ui.title("Scan before you play").apply { setPadding(0, ui.dp(10), 0, 0) })
-        content.addView(ui.muted("Scan the QR code from your organizer, or type the 8-character scan code for your match.", 15f))
+        if (LiveShare.running && !homeScan) homeScan = true
+        content.addView(ui.rail(listOf("Share screen", "Scan phone"), if (homeScan) 1 else 0))
+        if (!homeScan) shareStep() else scanStep()
+        content.addView(ui.link("No match yet? Try a practice scan") { choosePracticeGame() }.apply { gravity = Gravity.CENTER; setPadding(0, ui.dp(18), 0, 0) })
+    }
 
-        lateinit var codeField: EditText
-        var serverField: EditText? = null
-        content.addView(ui.card().apply {
-            addView(ui.heading("Match scan"))
-            addView(ui.label("Scan code", top = 0))
-            codeField = ui.input("ABCD2345", code = true).apply { setText(code) }
-            addView(codeField)
-            if (server.isBlank() || editingServer) {
-                addView(ui.label("Tournament server"))
-                serverField = ui.input("https://...").apply { setText(server) }
-                addView(serverField)
-                addView(ui.muted("It is on your organizer's QR code or the ArenaHub Anti-cheat page.", 12.5f))
-            } else {
-                addView(ui.note(R.drawable.ic_server, ui.column().apply {
-                    addView(ui.text("Tournament server", 12.5f, ui.c.muted))
-                    addView(ui.text(server, 14f, ui.c.text, 600))
-                }))
-                addView(ui.link("Change server") { code = codeField.text.toString(); editingServer = true; go(Screen.HOME) })
-            }
-            formError?.let { addView(ui.text(it, 14f, ui.c.bad, 600, top = 10)) }
-            addView(ui.primary("Continue", R.drawable.ic_arrow) {
-                code = codeField.text.toString().trim().uppercase()
-                serverField?.let { server = it.text.toString().trim().trimEnd('/') }
-                formError = when {
-                    !CODE.matches(code) -> "Enter the 8-character scan code from your organizer."
-                    !Api.validServer(server) -> "Enter the tournament server address, starting with https://"
-                    else -> null
-                }
-                if (formError != null) go(Screen.HOME) else { editingServer = false; lookup() }
-            }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(16) })
-        })
+    private fun stepCard(iconRes: Int, title: String, text: String) = ui.card(top = 0).apply {
+        setPadding(ui.dp(20), ui.dp(26), ui.dp(20), ui.dp(22))
+        addView(ui.badge(iconRes, Tone.INFO, 64))
+        addView(ui.title(title, center = true, size = 24f))
+        addView(ui.muted(text, 15f, top = 8, center = true))
+    }.also { content.addView(it) }
 
-        content.addView(ui.ghost("Share game screen", R.drawable.ic_video) {
+    private fun shareStep() {
+        val card = stepCard(R.drawable.ic_video, "Share your screen", "Your match staff watch your game screen while you play. Start this first.")
+        card.addView(ui.primary("Share my screen", R.drawable.ic_arrow) {
             startActivity(Intent(this, PovActivity::class.java))
-        })
-        content.addView(ui.card().apply {
-            addView(ui.row(ui.icon(R.drawable.ic_shield, ui.c.brandInk), ui.c.brand, "Practice scan", "Check this phone now, with no code. Nothing is saved and it does not count for a match."))
-            addView(ui.ghost("Start practice scan") {
-                serverField?.let { field -> field.text.toString().trim().trimEnd('/').takeIf { it.isNotBlank() }?.let { server = it } }
-                choosePracticeGame()
-            })
+        }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(18) })
+        card.addView(ui.link("I am already sharing, next step") { homeScan = true; formError = null; go(Screen.HOME) }.apply { gravity = Gravity.CENTER })
+    }
+
+    private fun scanStep() {
+        val card = stepCard(R.drawable.ic_shield, "Scan this phone", "On your check-in page, tap Scan this phone. This app opens with your code already filled in.")
+        if (LiveShare.running) card.addView(ui.note(R.drawable.ic_check, ui.text("Your screen is being shared.", 14f, ui.c.text, 600)))
+        card.addView(ui.label("Or type your 8-character scan code", top = 18))
+        val codeField = ui.input("ABCD2345", code = true).apply { setText(code) }
+        card.addView(codeField)
+        var serverField: EditText? = null
+        if (editingServer) {
+            // Only reached from a link with an unusable address, or from "Use a different server".
+            card.addView(ui.label("Server address"))
+            serverField = ui.input("https://...").apply { setText(server) }
+            card.addView(serverField)
+        }
+        formError?.let { card.addView(ui.text(it, 14f, ui.c.bad, 600, top = 10)) }
+        card.addView(ui.primary("Start scan", R.drawable.ic_arrow) {
+            code = codeField.text.toString().trim().uppercase()
+            serverField?.let { server = it.text.toString().trim().trimEnd('/') }
+            formError = when {
+                !CODE.matches(code) -> "Enter the 8-character scan code from your check-in page."
+                !Api.validServer(server) -> "Enter the server address, starting with https://"
+                else -> null
+            }
+            if (formError != null) go(Screen.HOME) else { editingServer = false; lookup() }
+        }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(16) })
+        card.addView(ui.link(if (LiveShare.running) "Back to my live screen" else "Back: share screen") {
+            if (LiveShare.running) startActivity(Intent(this, PovActivity::class.java)) else { homeScan = false; formError = null; go(Screen.HOME) }
+        }.apply { gravity = Gravity.CENTER })
+        if (!editingServer) card.addView(ui.text("Use a different server", 12.5f, ui.c.muted, 500, top = 10, center = true).apply {
+            setOnClickListener { code = codeField.text.toString(); editingServer = true; go(Screen.HOME) }
         })
     }
 
@@ -369,7 +389,7 @@ class MainActivity : Activity() {
 
     private fun choosePracticeGame(game: String? = null) {
         if (MonitorState.running) return go(Screen.MONITOR)
-        if (!Api.validServer(server)) { formError = "Enter the tournament server address first. It is on the ArenaHub Anti-cheat page."; editingServer = true; return go(Screen.HOME) }
+        if (!Api.validServer(server)) server = DEFAULT_SERVER
         if (game != null) return runPractice(game)
         AlertDialog.Builder(this)
             .setTitle("Which game do you play?")
@@ -387,7 +407,7 @@ class MainActivity : Activity() {
                 val policy = Api.postJson(target, "/practice/policy", JSONObject().put("game", game))
                 val lists = policy.json().optJSONObject("monitor")
                 if (!policy.ok || lists == null || (lists.optJSONArray("gamePackages")?.length() ?: 0) == 0) {
-                    Result.failure(Exception(policy.error("This server did not supply the game scan policy. Check the tournament server address.")))
+                    Result.failure(Exception(policy.error("The server did not send the game scan list. Try again in a moment.")))
                 }
                 else {
                     val facts = DeviceChecks(this).collect(lists.optJSONArray("gamePackages").strings(), lists.optJSONArray("blockedPackages").strings(), recording = false, recordingRefused = false, blockedCertificates = lists.optJSONArray("blockedCertificates").strings())
@@ -398,7 +418,13 @@ class MainActivity : Activity() {
                         Result.success(result)
                     } else Result.failure(Exception(check.error("The server did not return a practice result. Try again.")))
                 }
-            } catch (_: Exception) { Result.failure(Exception("Cannot reach $target. Check your internet connection and the address.")) }
+            } catch (e: java.io.IOException) {
+                android.util.Log.w("ArenaHub", "practice scan: network", e)
+                Result.failure(Exception("Cannot reach $target. Check your internet connection and the address."))
+            } catch (e: Exception) {
+                android.util.Log.w("ArenaHub", "practice scan failed", e)
+                Result.failure(Exception("The practice scan stopped with an error on this phone (${e.javaClass.simpleName}). Try again."))
+            }
             runOnUiThread {
                 if (screen != Screen.PRACTICE || target != server || practiceGame != game) return@runOnUiThread
                 outcome.onFailure { say(Tone.BAD, "Practice scan failed", it.message ?: "The practice scan failed.") }
@@ -496,6 +522,8 @@ class MainActivity : Activity() {
         const val REQUEST_NOTIFICATIONS = 42
         const val PREFS = "arenahub"
         const val KEY_SERVER = "server"
+        /** The hosted ArenaHub site and API. Links from a different event server still override it. */
+        const val DEFAULT_SERVER = "https://arenahub-live.vercel.app"
         private val CODE = Regex("^[A-Z2-9]{8}$")
         /** CODM Battle Royale and Multiplayer are the same app, so one practice choice covers both. */
         val PRACTICE_GAMES = listOf("Mobile Legends" to "mlbb", "Call of Duty: Mobile" to "codm-mp")

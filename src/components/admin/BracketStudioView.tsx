@@ -363,8 +363,9 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
     }
   };
 
+  // Every published event, Battle Royale lobbies included, so CODM BR sits next to CODM Multiplayer.
   const [publishedBrackets, setPublishedBrackets] = useState<BracketDraft[]>(() =>
-    firestoreService.getPublishedBrackets()
+    firestoreService.getPublishedEvents()
   );
   const [showPublishGameModal, setShowPublishGameModal] = useState(false);
   const [publishedGame, setPublishedGame] = useState<string | null>(null);
@@ -374,7 +375,7 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
   const [versionToRestore, setVersionToRestore] = useState<BracketDraft | null>(null);
 
   useEffect(() => firestoreService.subscribe(() => {
-    setPublishedBrackets(firestoreService.getPublishedBrackets());
+    setPublishedBrackets(firestoreService.getPublishedEvents());
     setPreviousVersions(firestoreService.getPreviousPublishedBrackets());
     setDrafts(firestoreService.getSavedBracketDrafts());
   }), []);
@@ -475,7 +476,7 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
       console.error('[ArenaHub] Bracket unpublish failed:', error);
       throw new Error(getBracketSyncErrorMessage(error, 'Unpublished'));
     }
-    setPublishedBrackets(firestoreService.getPublishedBrackets());
+    setPublishedBrackets(firestoreService.getPublishedEvents());
     setBracketToUnpublish(null);
     // The editor keeps the bracket open as a draft that can be published again.
     if (currentDraft?.id === bracket.id) {
@@ -596,10 +597,10 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
 
   return (
     <div className="bracket-studio module-page">
-      {view === 'home' ? <LiveBoard live={publishedBrackets} drafts={drafts} versions={previousVersions}
+      {view === 'home' ? <LiveBoard live={publishedBrackets} drafts={drafts}
         working={currentDraft && currentDraft !== loadedBracket.current ? currentDraft : null}
         onNew={startNewBracket} onContinue={() => setView('editor')} onEdit={requestBracket}
-        onRemove={setBracketToUnpublish} onDeleteDraft={setDraftToDelete} onRestore={setVersionToRestore} /> : <>
+        onRemove={setBracketToUnpublish} onDeleteDraft={setDraftToDelete} /> : <>
       <button type="button" className="studio-back" onClick={() => setView('home')}>
         <ChevronLeft size={16} aria-hidden="true" /> All brackets
       </button>

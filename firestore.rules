@@ -102,7 +102,8 @@ service cloud.firestore {
     // Battle Royale placement scoring: one lobby of up to 25 squads, up to 24 games. No player data.
     function validPlacement(p) {
       return p is map && p.keys().hasOnly(['config', 'teams', 'games'])
-        && p.config is map && p.config.keys().hasOnly(['pointsTable', 'killPoints'])
+        && p.config is map && p.config.keys().hasOnly(['pointsTable', 'killPoints', 'matchPoint'])
+        && p.config.get('matchPoint', 10) is int && p.config.get('matchPoint', 10) >= 10 && p.config.get('matchPoint', 10) <= 999
         && p.config.pointsTable is list && p.config.pointsTable.size() >= 1 && p.config.pointsTable.size() <= 25
         && p.config.killPoints is int && p.config.killPoints >= 0 && p.config.killPoints <= 10
         && p.teams is list && p.teams.size() >= 2 && p.teams.size() <= 25

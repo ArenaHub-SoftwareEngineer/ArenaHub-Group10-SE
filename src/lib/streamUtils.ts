@@ -95,17 +95,27 @@ export function embeddedBroadcastSource(input: string) {
   return source?.embedUrl ? { ...source, embedUrl: source.embedUrl } : null;
 }
 
-/** Validate the link and uploaded thumbnail together before putting a match on air. */
-export function liveBroadcastFields(link: string, thumbnailUrl: string) {
+/** Delay choices for a broadcast, in seconds. 0 is no delay. */
+export const BROADCAST_DELAYS = [0, 30, 60, 120, 180, 300] as const;
+export const broadcastDelayLabel = (seconds: number) => seconds <= 0 ? 'No delay' : seconds < 60 ? `${seconds} sec` : `${seconds / 60} min`;
+export const safeBroadcastDelay = (value: unknown): number => typeof value === 'number' && (BROADCAST_DELAYS as readonly number[]).includes(value) ? value : 0;
+
+/**
+ * Validate the link, thumbnail choice and delay before putting a match on air.
+ * With no uploaded picture, the card uses the live's own thumbnail (YouTube) or the game artwork.
+ */
+export function liveBroadcastFields(link: string, thumbnailUrl?: string, delaySeconds = 0) {
   const source = embeddedBroadcastSource(link);
   if (!source) throw new Error('Use a public YouTube or Facebook video link that can play in ArenaHub.');
-  const url = safeThumbnailUrl(thumbnailUrl);
-  if (!url) throw new Error('Upload a thumbnail before going live.');
+  const url = thumbnailUrl ? safeThumbnailUrl(thumbnailUrl) : null;
+  if (thumbnailUrl && !url) throw new Error('That thumbnail could not be used. Upload it again or use the live thumbnail.');
+  const thumbnail: { source: 'custom' | 'stream'; url?: string } = url ? { source: 'custom', url } : { source: 'stream' };
   return {
     status: 'live' as const,
     streamUrl: source.embedUrl,
     broadcastLinks: [{ platform: source.platform, url: source.url }],
-    thumbnail: { source: 'custom' as const, url },
+    thumbnail,
+    broadcastDelaySeconds: safeBroadcastDelay(delaySeconds),
   };
 }
 

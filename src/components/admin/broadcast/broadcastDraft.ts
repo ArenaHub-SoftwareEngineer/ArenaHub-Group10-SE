@@ -14,6 +14,9 @@ interface BroadcastDraft {
   url?: string;
   title?: string;
   customThumb?: string;
+  /** 'stream' = use the live's own thumbnail; 'custom' = the uploaded picture. */
+  thumbChoice?: 'stream' | 'custom';
+  delay?: number;
 }
 
 const fallback = new Map<string, string | null>();
