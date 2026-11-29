@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { Check, Maximize2, Minus, Plus, Radio } from '../ui/Icons';
 import { bracketScheduleLabel } from '../../lib/calendar';
 import { Match } from '../../lib/types';
-import { bracketFitZoom, CARD_H, CARD_W, CHAMP_H, CHAMP_W, COL_GAP, layoutBracket } from '../../lib/bracketLayout';
+import { bracketFitZoom, CARD_H, CARD_W, CHAMP_H, CHAMP_W, COL_GAP, championLineY, layoutBracket, linkPaths } from '../../lib/bracketLayout';
 import { CollegeLogo } from '../common/CollegeLogo';
 import { matchName } from '../../lib/matchName';
 import { canBroadcastMatch } from '../../lib/streamUtils';
@@ -42,6 +42,7 @@ export const TournamentBracketCanvas: React.FC<Props> = ({ rounds, appearance, o
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const matches = useMemo(() => rounds.flat(), [rounds]);
   const layout = useMemo(() => layoutBracket(matches), [matches]);
+  const paths = useMemo(() => linkPaths(layout, CARD_H), [layout]);
   const byId = useMemo(() => new Map(matches.map(match => [match.id, match])), [matches]);
   const format = matches.find(match => match.tournamentFormat)?.tournamentFormat;
   const title = format === 'double-elimination' || layout.laneLabels.length ? 'Upper, lower and finals'
@@ -106,14 +107,25 @@ export const TournamentBracketCanvas: React.FC<Props> = ({ rounds, appearance, o
         <div style={{ width: layout.width * zoom, height: layout.height * zoom }}>
           <div className="relative origin-top-left" style={{ width: layout.width, height: layout.height, transform: `scale(${zoom})` }}>
             <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${layout.width} ${layout.height}`} fill="none" aria-hidden="true">
-              {layout.links.map(({ from, to, advanced }) => {
+              {/* Every path first in grey, then the winners' paths on top, traced from the winner's row and drawn in. */}
+              {paths.map(({ from, to, fromY, toY, advanced, teamId }) => {
                 const startX = from.x + CARD_W, targetX = to.x;
                 const elbowX = targetX - COL_GAP / 2;
-                return <path key={`${from.match.id}-${to.match.id}`} d={`M ${startX} ${from.y} H ${elbowX} V ${to.y} H ${targetX}`}
-                  stroke={advanced ? 'var(--brand)' : 'var(--border-strong)'} strokeWidth={advanced ? 2 : 1.5} strokeLinecap="round" strokeLinejoin="round" opacity={advanced ? .85 : .72} />;
+                const d = `M ${startX} ${fromY} H ${elbowX} V ${toY} H ${targetX}`;
+                return advanced
+                  ? <g key={`${from.match.id}-${to.match.id}-${teamId ?? 'done'}`} className="bracket-link is-won">
+                    <path d={d} className="bracket-link-halo" />
+                    <path d={d} pathLength={1} className="bracket-link-line" />
+                  </g>
+                  : <path key={`${from.match.id}-${to.match.id}`} d={d} className="bracket-link" />;
               })}
-              {layout.champion?.from && <path d={`M ${layout.champion.from.x + CARD_W} ${layout.champion.from.y} H ${layout.champion.x}`}
-                stroke={layout.champion.team ? 'var(--brand)' : 'var(--border-strong)'} strokeWidth={layout.champion.team ? 2 : 1.5} strokeDasharray={layout.champion.team ? undefined : '4 6'} strokeLinecap="round" />}
+              {layout.champion?.from && (() => {
+                const y = championLineY(layout.champion, CARD_H);
+                const d = `M ${layout.champion.from.x + CARD_W} ${y} H ${layout.champion.x}`;
+                return layout.champion.team
+                  ? <g key={`champ-${layout.champion.team.id}`} className="bracket-link is-won"><path d={d} className="bracket-link-halo" /><path d={d} pathLength={1} className="bracket-link-line" /></g>
+                  : <path d={d} className="bracket-link is-pending" />;
+              })()}
             </svg>
 
             {layout.laneLabels.map(label => <span key={label.lane} className="bracket-lane-label" style={{ left: 36, top: label.y }}>{label.title}</span>)}

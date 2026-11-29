@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { BracketDraft } from '../../lib/types';
-import { isFirebaseConfigured } from '../../lib/firebase';
-import { watchArchivedTournaments } from '../../lib/data/tournamentStore';
+import { useArchivedBrackets } from '../../lib/data/useArchivedBrackets';
 import {
   buildPlayerLeaderboards, formatKda, rankLeaderboard, KDA_MIN_GAMES, LEADERBOARD_SORTS,
   type GameLeaderboard, type LeaderboardRow, type LeaderboardSort,
@@ -12,20 +11,6 @@ import { Modal } from '../ui/Modal';
 import { Search, ChevronRight } from 'lucide-react';
 import { Crown } from '../ui/Icons';
 import './leaderboard.css';
-
-/** Past events, loaded only while the leaderboard is open. Local (offline) mode has none. */
-function useArchivedBrackets() {
-  const [state, setState] = useState<{ brackets: BracketDraft[]; loaded: boolean; failed: boolean }>(
-    { brackets: [], loaded: !isFirebaseConfigured, failed: false });
-  useEffect(() => {
-    if (!isFirebaseConfigured) return;
-    return watchArchivedTournaments(
-      items => setState({ brackets: items.map(item => item.bracket), loaded: true, failed: false }),
-      () => setState(prior => ({ ...prior, loaded: true, failed: true })),
-    );
-  }, []);
-  return state;
-}
 
 const SORTS = new Set(LEADERBOARD_SORTS.map(s => s.id));
 const plural = (n: number, word: string) => `${n} ${n === 1 ? word : word.endsWith('ch') ? `${word}es` : `${word}s`}`;

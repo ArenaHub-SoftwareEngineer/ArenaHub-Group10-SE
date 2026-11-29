@@ -84,8 +84,8 @@ export function championOf(bracket: BracketDraft): Champion | null {
     const standings = computeStandings(bracket.placement);
     const row = standings.find(entry => entry.teamId === won.teamId);
     const played = bracket.placement.games.filter(entry => entry.status === 'completed').length;
-    const detail = won.how === 'match-point'
-      ? `Won ${won.gameLabel} on match point · ${row?.total ?? 0} points`
+    const detail = won.how !== 'points'
+      ? `Won ${won.gameLabel} on match point${won.how === 'endgame' ? ' (EndGame)' : ''} · ${row?.total ?? 0} points`
       : `${row?.total ?? 0} points over ${played} game${played === 1 ? '' : 's'} · ${row?.kills ?? 0} eliminations`;
     const runnerUp = standings.find(entry => entry.teamId !== won.teamId)?.name;
     return { ...base(squad.id, squad.name, squad.collegeCode), detail, runnerUp };

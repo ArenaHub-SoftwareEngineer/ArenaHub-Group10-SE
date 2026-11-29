@@ -275,6 +275,8 @@ export interface BracketDraft {
   teamsCount: number;
   matchFormat: string;
   seedingRule: string;
+  /** The season this event belongs to, such as "Palaro 2025". Older brackets have none; see seasonOf. */
+  season?: string;
   matches: Match[];
   teams: ExtractedTeam[];
   parsedParams: AIParsedBracketParams;

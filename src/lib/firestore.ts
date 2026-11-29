@@ -22,6 +22,8 @@ import { watchCommunityReports, resolveCommunityReport } from './communityReport
 import { collegeStandings } from './colleges';
 import { DEFAULT_CATEGORIES, DEFAULT_GAMES } from './catalogDefaults';
 import { assertDocSize, bracketTeams, contentFingerprint, toTournamentDoc } from './data/tournamentDocs';
+import { renameRosterTeam } from './data/teamRosterStore';
+import { addSquad, removeSquad, renameTeamInBracket, validTeamName } from './teamEdits';
 import { assertUniqueTeamNames } from './teamNames';
 import {
   publishTournament, restoreTournament, saveTournament, setTournamentFeatured, unpublishTournament,
@@ -289,6 +291,61 @@ class FirestoreService {
       }
     });
     this.addAuditLog(`${image ? 'Updated' : 'Removed'} the logo for ${team.name}`);
+    this.emit();
+  }
+
+  /**
+   * Renames a team. With `everyGame`, the same college's team in every other published event gets the new name too
+   * (one college, one team name across MLBB, Dota 2 and CODM). Ids stay, so results, logos and players stay attached.
+   */
+  public async renameTeam(bracketId: string, teamId: string, name: string, everyGame = true): Promise<void> {
+    this.requireSignedIn('rename teams');
+    const source = this.published.find(b => b.id === bracketId);
+    const team = source && bracketTeams(source).find(t => t.id === teamId);
+    if (!source || !team) throw new Error('This team is no longer in a published event. Reload and try again.');
+    const code = (team.collegeCode || '').trim().toUpperCase();
+    const targets = this.published.flatMap(bracket => {
+      const ids = bracket.id === bracketId ? [teamId]
+        : everyGame && code ? bracketTeams(bracket).filter(t => (t.collegeCode || '').trim().toUpperCase() === code).map(t => t.id) : [];
+      return ids.length && this.cloud.has(bracket.id) ? [{ bracket, ids }] : [];
+    });
+    // Check every game first, so a clash in one game does not leave the others half renamed.
+    const planned = targets.map(({ bracket, ids }) => ({ next: ids.reduce((b, id) => renameTeamInBracket(b, id, name), bracket), ids }));
+    await this.guarded(async () => {
+      for (const { next, ids } of planned) {
+        await this.writeTournament(next, this.cloud.get(next.id)!.revision, false);
+        for (const id of ids) await renameRosterTeam(next.id, id, validTeamName(name));
+        this.published = this.published.map(b => b.id === next.id ? next : b);
+      }
+    });
+    this.addAuditLog(`Renamed ${team.name} to ${validTeamName(name)}${planned.length > 1 ? ` in ${planned.length} games` : ''}`);
+    this.emit();
+  }
+
+  /** Adds a squad to a published Battle Royale lobby. */
+  public async addLobbySquad(bracketId: string, input: { name: string; collegeCode?: string }): Promise<void> {
+    this.requireSignedIn('add squads');
+    const bracket = this.published.find(b => b.id === bracketId);
+    const cloud = bracket && this.cloud.get(bracketId);
+    if (!bracket || !cloud) throw new Error('This Battle Royale lobby is not published. Reload and try again.');
+    const next = addSquad(bracket, input);
+    await this.guarded(() => this.writeTournament(next, cloud.revision, false));
+    this.published = this.published.map(b => b.id === next.id ? next : b);
+    this.addAuditLog(`Added ${validTeamName(input.name)} to "${bracket.title}"`);
+    this.emit();
+  }
+
+  /** Removes a squad that has no results yet from a published Battle Royale lobby. */
+  public async removeLobbySquad(bracketId: string, teamId: string): Promise<void> {
+    this.requireSignedIn('remove squads');
+    const bracket = this.published.find(b => b.id === bracketId);
+    const cloud = bracket && this.cloud.get(bracketId);
+    if (!bracket || !cloud) throw new Error('This Battle Royale lobby is not published. Reload and try again.');
+    const name = bracket.placement?.teams.find(t => t.id === teamId)?.name || 'squad';
+    const next = removeSquad(bracket, teamId);
+    await this.guarded(() => this.writeTournament(next, cloud.revision, false));
+    this.published = this.published.map(b => b.id === next.id ? next : b);
+    this.addAuditLog(`Removed ${name} from "${bracket.title}"`);
     this.emit();
   }
 

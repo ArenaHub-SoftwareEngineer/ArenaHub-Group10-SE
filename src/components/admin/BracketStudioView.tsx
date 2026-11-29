@@ -417,9 +417,9 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
     }
   };
 
-  const handleConfirmPublishToGame = async (gameName: string, gameId: string) => {
+  const handleConfirmPublishToGame = async (gameName: string, gameId: string, season: string) => {
     if (!currentDraft) throw new Error('Load a bracket before publishing.');
-    const saved = await firestoreService.saveBracketDraft(currentDraft);
+    const saved = await firestoreService.saveBracketDraft({ ...currentDraft, season });
     const published = await firestoreService.publishBracket(saved, gameName, gameId);
     loadedBracket.current = published;
     setCurrentDraft(published);

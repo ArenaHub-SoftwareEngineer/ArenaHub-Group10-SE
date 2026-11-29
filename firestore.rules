@@ -102,7 +102,8 @@ service cloud.firestore {
     // Battle Royale placement scoring: one lobby of up to 25 squads, up to 24 games. No player data.
     function validPlacement(p) {
       return p is map && p.keys().hasOnly(['config', 'teams', 'games'])
-        && p.config is map && p.config.keys().hasOnly(['pointsTable', 'killPoints', 'matchPoint'])
+        && p.config is map && p.config.keys().hasOnly(['pointsTable', 'killPoints', 'matchPoint', 'matchPointAfter'])
+        && p.config.get('matchPointAfter', 1) is int && p.config.get('matchPointAfter', 1) >= 1 && p.config.get('matchPointAfter', 1) <= 23
         && p.config.get('matchPoint', 10) is int && p.config.get('matchPoint', 10) >= 10 && p.config.get('matchPoint', 10) <= 999
         && p.config.pointsTable is list && p.config.pointsTable.size() >= 1 && p.config.pointsTable.size() <= 25
         && p.config.killPoints is int && p.config.killPoints >= 0 && p.config.killPoints <= 10
@@ -112,7 +113,8 @@ service cloud.firestore {
     // One document per published bracket. Every update must raise the revision by exactly one,
     // so two organizers cannot silently overwrite each other.
     function validTournament(data, id) {
-      return data.keys().hasOnly(['id', 'title', 'gameId', 'gameName', 'gameKey', 'format', 'matchFormat', 'teamsCount', 'seedingRule', 'createdAt', 'status', 'revision', 'featured', 'demo', 'matches', 'placement', 'appearance', 'updatedAt'])
+      return data.keys().hasOnly(['id', 'title', 'gameId', 'gameName', 'gameKey', 'format', 'matchFormat', 'teamsCount', 'seedingRule', 'createdAt', 'season', 'status', 'revision', 'featured', 'demo', 'matches', 'placement', 'appearance', 'updatedAt'])
+        && (!data.keys().hasAny(['season']) || (data.season is string && data.season.size() > 0 && data.season.size() <= 40))
         && (!data.keys().hasAny(['placement']) || validPlacement(data.placement))
         && (!data.keys().hasAny(['appearance']) || (
           data.appearance is map && data.appearance.keys().hasOnly(['theme', 'wideImage', 'exportFooter', 'teams'])

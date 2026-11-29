@@ -33,6 +33,14 @@ test('every tournament update must raise the revision by exactly one', async () 
   await assertFails(deleteDoc(doc(staff, 'tournaments/t1')));
 });
 
+test('a tournament may carry a short season label', async () => {
+  const staff = campus('staff', true);
+  await assertSucceeds(setDoc(doc(staff, 'tournaments/s1'), tournament('s1', { season: 'Palaro 2025' })));
+  await assertFails(setDoc(doc(staff, 'tournaments/s2'), tournament('s2', { season: '' })));
+  await assertFails(setDoc(doc(staff, 'tournaments/s3'), tournament('s3', { season: 'x'.repeat(41) })));
+  await assertFails(setDoc(doc(staff, 'tournaments/s4'), tournament('s4', { season: 2025 })));
+});
+
 test('students and banned staff cannot write tournaments', async () => {
   await assertFails(setDoc(doc(campus('student'), 'tournaments/t2'), tournament('t2')));
   await assertFails(setDoc(doc(campus('banned', true), 'tournaments/t2'), tournament('t2')));

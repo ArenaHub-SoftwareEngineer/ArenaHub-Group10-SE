@@ -1,3 +1,4 @@
+import { isRetiredGame } from './lib/gameRanks';
 import { CAMPUS_SHORT_NAME } from './lib/institution';
 import { scheduleMatches } from './lib/formats/placement';
 import { isWatchableLiveMatch } from './lib/streamUtils';
@@ -30,7 +31,6 @@ import { CurrentLiveView } from './components/spectator/CurrentLiveView';
 import { liveRailItem, upNext, watchGames } from './lib/watchCards';
 import { ChooseTournamentView } from './components/spectator/ChooseTournamentView';
 import { BracketsView } from './components/spectator/BracketsView';
-const TeamsView = lazy(() => import('./components/spectator/TeamsView').then(m => ({ default: m.TeamsView })));
 const SpectatorAIView = lazy(() => import('./components/spectator/SpectatorAIView').then(m => ({ default: m.SpectatorAIView })));
 
 // Organizer / Admin Shell
@@ -159,6 +159,8 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
   const eventMatches = publishedBrackets.flatMap(scheduleMatches);
   // publishedBrackets leaves out Battle Royale events; Anti-cheat check-in lists their lobby games as well.
   const monitorEvents = useMemo(() => firestoreService.getPublishedEvents(), [publishedBrackets]);
+  // Viewers see bracket games only: Battle Royale stays off public pages, and retired games are hidden.
+  const viewerTeamEvents = useMemo(() => publishedBrackets.filter(bracket => !bracket.placement && !isRetiredGame(bracket)), [publishedBrackets]);
   const viewerLiveMatch = officialMatches.find(isWatchableLiveMatch);
   const activeTournament = tournaments.find(t => t.id === routeParams.get('tournament')) || tournaments[0];
   // The Brackets page lists Battle Royale lobbies too, so a BR link is not "missing".
@@ -425,7 +427,7 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
           )}
 
           {spectatorTab === 'teams' && (
-            <TeamsView colleges={colleges} teams={teams} />
+            <TeamsManager readOnly events={viewerTeamEvents} />
           )}
 
           {spectatorTab === 'ai-assistant' && (

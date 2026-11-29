@@ -1,5 +1,6 @@
 // Publish dialog: choose the game (and CODM mode) a bracket is published under.
 import React, { useState, useEffect } from 'react';
+import { cleanSeason, suggestedSeason, SEASON_MAX } from '../../../lib/seasons';
 import { BracketDraft } from '../../../lib/types';
 import { Modal } from '../../ui/Modal';
 import { publicationGameKey } from '../../../lib/bracketPublication';
@@ -16,7 +17,8 @@ export interface PublishBracketModalProps {
   draft: BracketDraft | null;
   publishedBrackets: BracketDraft[];
   onClose: () => void;
-  onConfirm: (gameName: string, gameId: string) => Promise<void>;
+  /** season: the label the event is filed under, such as "Palaro 2026". */
+  onConfirm: (gameName: string, gameId: string, season: string) => Promise<void>;
 }
 
 export const PRESET_GAMES = [
@@ -41,6 +43,8 @@ export const PublishBracketModal: React.FC<PublishBracketModalProps> = ({
   const [isCustom, setIsCustom] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState('');
+  const [season, setSeason] = useState('');
+  useEffect(() => { if (isOpen) setSeason(suggestedSeason(draft, publishedBrackets)); }, [isOpen, draft?.id]);
 
   useEffect(() => {
     if (!isOpen || !draft) return;
@@ -75,7 +79,7 @@ export const PublishBracketModal: React.FC<PublishBracketModalProps> = ({
     if (publishing || !canPublish) return;
     setPublishing(true); setPublishError('');
     try {
-      await onConfirm(finalGameName, gameId);
+      await onConfirm(finalGameName, gameId, cleanSeason(season) || suggestedSeason(draft, publishedBrackets));
     } catch (error) {
       setPublishError(errorMessage(error, 'Publishing failed. Try again.'));
     } finally { setPublishing(false); }
@@ -150,11 +154,19 @@ export const PublishBracketModal: React.FC<PublishBracketModalProps> = ({
             </div>
           </div>
 
+          <label className="studio-season">
+            <span className="studio-label">Season</span>
+            <input value={season} maxLength={SEASON_MAX} onChange={e => setSeason(e.target.value)} placeholder="Palaro 2026" />
+            <small className="field-hint">Results and teams are kept under this season after the next one starts.</small>
+          </label>
+
           <section className="studio-publish-summary">
             <h3 className="studio-label">Bracket summary</h3>
             <dl>
               <dt>Tournament</dt>
               <dd>{draft.title}</dd>
+              <dt>Season</dt>
+              <dd>{cleanSeason(season) || 'Not set'}</dd>
               <dt>Game</dt>
               <dd>{codmSelected && !codmMode ? 'Choose a CODM mode' : finalGameName}</dd>
               <dt>Format</dt>

@@ -30,3 +30,18 @@ export async function saveTeamRoster(tournamentId: string, team: Pick<Team, 'id'
     tx.set(privateRosterRef(tournamentId), { teams: { [team.id]: { teamName: team.name, collegeCode: team.collegeCode || '', players: privatePlayers } } }, { merge: true });
   });
 }
+
+/** Keeps the roster documents' copy of a team name in step after a rename. Missing entries are left alone. */
+export async function renameRosterTeam(tournamentId: string, teamId: string, name: string): Promise<void> {
+  await runTransaction(db, async tx => {
+    const publicSnap = await tx.get(rosterRef(tournamentId));
+    const privateSnap = await tx.get(privateRosterRef(tournamentId));
+    if (publicSnap.exists()) {
+      const teams = (publicSnap.data() as RosterDoc).teams || [];
+      if (teams.some(t => t.id === teamId)) tx.set(rosterRef(tournamentId), { teams: teams.map(t => t.id === teamId ? { ...t, name } : t) });
+    }
+    if (privateSnap.exists() && (privateSnap.data() as { teams?: Record<string, unknown> }).teams?.[teamId]) {
+      tx.set(privateRosterRef(tournamentId), { teams: { [teamId]: { teamName: name } } }, { merge: true });
+    }
+  });
+}

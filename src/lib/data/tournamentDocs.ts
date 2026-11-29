@@ -11,6 +11,7 @@
  * and downloads only that tournament instead of every published bracket.
  * Pure functions only: no Firebase imports, so everything here is unit-tested.
  */
+import { cleanSeason } from '../seasons';
 import type { BracketDraft, Match, Player, Team } from '../types';
 import { publicationGameKey } from '../bracketPublication';
 import { safePlayerImage } from '../playerProfiles';
@@ -30,6 +31,8 @@ export interface TournamentDoc {
   appearance?: BracketAppearance;
   id: string; title: string; gameId: string; gameName: string; gameKey: string;
   format: string; matchFormat: string; teamsCount: number; seedingRule: string; createdAt: string;
+  /** "Palaro 2025". Optional: brackets published before seasons existed have none. */
+  season?: string;
   status: TournamentStatus; revision: number; featured: boolean; demo?: boolean;
   matches: PublicMatch[];
   /** Battle Royale placement scoring: squad names and college codes only, no players. */
@@ -97,6 +100,7 @@ export function toTournamentDoc(bracket: BracketDraft, revision: number, options
     id: bracket.id, title: bracket.title, gameId: bracket.gameId || '', gameName: bracket.gameName,
     gameKey: publicationGameKey(bracket), format: bracket.format, matchFormat: bracket.matchFormat,
     teamsCount: bracket.teamsCount, seedingRule: bracket.seedingRule || '', createdAt: bracket.createdAt || '',
+    ...(cleanSeason(bracket.season) ? { season: cleanSeason(bracket.season) } : {}),
     status: options.status ?? 'published', revision, featured: options.featured === true,
     ...(bracket.demo ? { demo: true } : {}),
     ...(appearance && { appearance }),
@@ -126,7 +130,7 @@ function publicBracketAppearance(appearance: BracketAppearance | undefined, matc
 /** Only the scoring fields leave the client; anything else on the object is dropped. */
 function publicPlacement(event: PlacementEvent): PlacementEvent {
   return {
-    config: { pointsTable: event.config.pointsTable.map(Number), killPoints: Number(event.config.killPoints), ...(event.config.matchPoint ? { matchPoint: Number(event.config.matchPoint) } : {}) },
+    config: { pointsTable: event.config.pointsTable.map(Number), killPoints: Number(event.config.killPoints), ...(event.config.matchPoint ? { matchPoint: Number(event.config.matchPoint) } : {}), ...(event.config.matchPointAfter ? { matchPointAfter: Number(event.config.matchPointAfter) } : {}) },
     teams: event.teams.map(t => ({ id: t.id, name: t.name, collegeCode: t.collegeCode || '' })),
     games: event.games.map(g => ({
       id: g.id, label: g.label, status: g.status,
@@ -195,6 +199,7 @@ export function fromDocs(stored: TournamentDoc, roster?: RosterDoc | null): Brac
     teams: teams.map(t => ({ id: t.id, name: t.name, college: t.collegeCode, seed: t.seed })),
     parsedParams: { game: tournament.gameName, format: tournament.format, seeding: tournament.seedingRule, constraint: 'None', teamsCount: tournament.teamsCount, matchFormat: (tournament.matchFormat as any) || 'Bo3' },
     rawPrompt: '', createdAt: tournament.createdAt, status: 'published',
+    ...(tournament.season ? { season: tournament.season } : {}),
     ...(tournament.demo ? { demo: true } : {}),
     ...(appearance && { appearance }),
     ...(tournament.placement ? { placement: tournament.placement, rosterTeams: tournament.placement.teams.map((t, i) => hydrateTeam({ id: t.id, name: t.name, collegeId: '', collegeCode: t.collegeCode, gameId: 'game-codm-br', gameMode: 'br', seed: i + 1 }, rosters)!), teams: tournament.placement.teams.map((t, i) => ({ id: t.id, name: t.name, college: t.collegeCode, seed: i + 1 })) } : {}),

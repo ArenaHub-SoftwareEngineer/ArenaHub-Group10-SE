@@ -6,7 +6,7 @@
 // - Drag the empty canvas to pan; zoom with the toolbar; "Fit" shows the whole bracket.
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MATCH_FORMATS, type Match, type MatchFormat } from '../../../lib/types';
-import { bracketFitZoom, DEFAULT_DIMS as D, layoutBracket } from '../../../lib/bracketLayout';
+import { bracketFitZoom, championLineY, DEFAULT_DIMS as D, layoutBracket, linkPaths } from '../../../lib/bracketLayout';
 import { canEditRoundFormat } from '../../../lib/tournamentFormats';
 import { swissComplete } from '../../../lib/formats/swiss';
 import { AlertCircle, Check, ChevronRight, Lock, Maximize2, Minus, Plus, Trophy } from '../../ui/Icons';
@@ -116,11 +116,20 @@ export function StudioBracketBoard({ matches, appearance, selectedMatchId, onSel
       <div style={{ width: layout.width * zoom, height: layout.height * zoom }}>
         <div className="sb-canvas" style={{ width: layout.width, height: layout.height, transform: `scale(${zoom})` }}>
           <svg className="sb-links" viewBox={`0 0 ${layout.width} ${layout.height}`} width={layout.width} height={layout.height} fill="none" aria-hidden="true">
-            {layout.links.map(({ from, to, advanced }) => {
+            {linkPaths(layout, D.cardH).map(({ from, to, fromY, toY, advanced, teamId }) => {
               const elbow = to.x - D.colGap / 2;
-              return <path key={`${from.match.id}-${to.match.id}`} d={`M ${from.x + D.cardW} ${from.y} H ${elbow} V ${to.y} H ${to.x}`} className={advanced ? 'is-advanced' : ''} />;
+              const d = `M ${from.x + D.cardW} ${fromY} H ${elbow} V ${toY} H ${to.x}`;
+              return advanced
+                ? <g key={`${from.match.id}-${to.match.id}-${teamId ?? 'done'}`} className="bracket-link is-won"><path d={d} className="bracket-link-halo" /><path d={d} pathLength={1} className="bracket-link-line" /></g>
+                : <path key={`${from.match.id}-${to.match.id}`} d={d} />;
             })}
-            {layout.champion?.from && <path d={`M ${layout.champion.from.x + D.cardW} ${layout.champion.from.y} H ${layout.champion.x}`} className={layout.champion.team ? 'is-advanced' : 'is-pending'} />}
+            {layout.champion?.from && (() => {
+              const y = championLineY(layout.champion, D.cardH);
+              const d = `M ${layout.champion.from.x + D.cardW} ${y} H ${layout.champion.x}`;
+              return layout.champion.team
+                ? <g key={`champ-${layout.champion.team.id}`} className="bracket-link is-won"><path d={d} className="bracket-link-halo" /><path d={d} pathLength={1} className="bracket-link-line" /></g>
+                : <path d={d} className="is-pending" />;
+            })()}
           </svg>
 
           {layout.laneLabels.map(label => <span key={label.lane} className="bracket-lane-label" style={{ left: D.pad, top: label.y }}>{label.title}</span>)}

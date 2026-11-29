@@ -37,6 +37,12 @@ export interface PlacementConfig {
    * Without it, the most points after the last game wins.
    */
   matchPoint?: number;
+  /**
+   * EndGame finish (Garena Battle Royale Cup 2026, PMGC grand finals): after this many games ("Day 1") the threshold
+   * is set to the leader's total + 10. A squad on the threshold or above when a later game starts wins the event
+   * by winning that game. Takes the place of a fixed `matchPoint`.
+   */
+  matchPointAfter?: number;
 }
 export interface PlacementEvent { config: PlacementConfig; teams: PlacementTeam[]; games: PlacementGame[] }
 
@@ -52,7 +58,8 @@ export interface PlacementStanding {
 const COMMUNITY_TABLE = [10, 7, 7, 7, 7, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3];
 
 export const POINT_PRESETS: Array<{ id: string; label: string; config: PlacementConfig }> = [
-  { id: 'standard', label: 'Standard: 10, 6, 5, 4, 3, 2, 1, 1 + 1 per elimination', config: { pointsTable: [10, 6, 5, 4, 3, 2, 1, 1], killPoints: 1 } },
+  // The pro table: PUBG Mobile (PMGC, PMWC) and the Garena Battle Royale Cup 2026 (CODM). Places 9th and below score 0.
+  { id: 'standard', label: 'Pro (PMGC, Garena BR Cup): 10, 6, 5, 4, 3, 2, 1, 1 + 1 per elimination', config: { pointsTable: [10, 6, 5, 4, 3, 2, 1, 1], killPoints: 1 } },
   { id: 'codm-cup', label: 'CODM BR cup: 10, 7 (2nd-5th), 5 (6th-15th), 3 (16th-25th) + 1 per elimination', config: { pointsTable: COMMUNITY_TABLE, killPoints: 1 } },
   { id: 'survival', label: 'Survival heavy: 15, 12, 10, 8, 6, 4, 2, 1 + 1 per elimination', config: { pointsTable: [15, 12, 10, 8, 6, 4, 2, 1], killPoints: 1 } },
   { id: 'kills', label: 'Elimination heavy: 10, 6, 5, 4, 3, 2, 1, 1 + 2 per elimination', config: { pointsTable: [10, 6, 5, 4, 3, 2, 1, 1], killPoints: 2 } },
@@ -68,6 +75,8 @@ export function validateConfig(config: PlacementConfig) {
   if (config.pointsTable.some((p, i) => i > 0 && p > config.pointsTable[i - 1])) throw new Error('A better placement can never score fewer points than a worse one.');
   if (!Number.isInteger(config.killPoints) || config.killPoints < 0 || config.killPoints > 10) throw new Error('Points per elimination must be a whole number from 0 to 10.');
   if (config.matchPoint !== undefined && (!Number.isInteger(config.matchPoint) || config.matchPoint < 10 || config.matchPoint > 999)) throw new Error('The match point must be a whole number from 10 to 999.');
+  if (config.matchPointAfter !== undefined && (!Number.isInteger(config.matchPointAfter) || config.matchPointAfter < 1 || config.matchPointAfter > MAX_GAMES - 1)) throw new Error(`Day 1 needs 1 to ${MAX_GAMES - 1} games.`);
+  if (config.matchPoint !== undefined && config.matchPointAfter !== undefined) throw new Error('Choose a fixed match point or the EndGame rule, not both.');
 }
 
 /** Checks one game's results. A squad that did not play is simply left out. */
@@ -118,7 +127,7 @@ export function computeStandings(event: PlacementEvent): PlacementStanding[] {
 export interface PlacementChampion {
   teamId: string;
   /** How the title was decided, for the champion screen. */
-  how: 'points' | 'match-point';
+  how: 'points' | 'match-point' | 'endgame';
   /** The game that decided it (match point), or the last game. */
   gameLabel?: string;
 }
@@ -128,18 +137,35 @@ export interface PlacementChampion {
  * - Match point: the first squad that wins a game after starting it on the match point or more.
  * - Points: the leader once every game is final (a shared first place leaves it open).
  */
+/** EndGame threshold: the leader's total after the Day 1 games, plus 10. Null until Day 1 is over. */
+export function endgameThreshold(event: PlacementEvent): number | null {
+  const after = event.config.matchPointAfter;
+  if (!after) return null;
+  const completed = event.games.filter(g => g.status === 'completed');
+  if (completed.length < after) return null;
+  const [leader] = computeStandings({ ...event, games: completed.slice(0, after) });
+  return (leader?.total ?? 0) + 10;
+}
+
+/** The points a squad needs to be on match point, or null when the event has no match point (or it is not set yet). */
+export function matchPointOf(event: PlacementEvent): number | null {
+  return event.config.matchPoint ?? endgameThreshold(event);
+}
+
 export function placementChampion(event: PlacementEvent): PlacementChampion | null {
   const completed = event.games.filter(g => g.status === 'completed');
   if (!completed.length) return null;
-  const threshold = event.config.matchPoint;
+  const threshold = matchPointOf(event);
+  if (event.config.matchPointAfter && threshold === null) return null;
   if (threshold) {
-    for (let i = 0; i < completed.length; i++) {
+    for (let i = event.config.matchPointAfter ?? 0; i < completed.length; i++) {
       const winner = completed[i].results.find(r => r.placement === 1);
       if (!winner) continue;
       const before = computeStandings({ ...event, games: completed.slice(0, i) }).find(row => row.teamId === winner.teamId);
-      if (before && before.total >= threshold) return { teamId: winner.teamId, how: 'match-point', gameLabel: completed[i].label };
+      if (before && before.total >= threshold) return { teamId: winner.teamId, how: event.config.matchPointAfter ? 'endgame' : 'match-point', gameLabel: completed[i].label };
     }
-    return null;
+    // Nobody converted match point before the last scheduled game: most points wins, as with a points finish.
+    if (completed.length < event.games.length) return null;
   }
   if (completed.length < event.games.length) return null;
   const [first, second] = computeStandings(event);
@@ -149,7 +175,7 @@ export function placementChampion(event: PlacementEvent): PlacementChampion | nu
 
 /** Squads that start the next game on match point. */
 export function onMatchPoint(event: PlacementEvent): string[] {
-  const threshold = event.config.matchPoint;
+  const threshold = matchPointOf(event);
   if (!threshold || placementChampion(event)) return [];
   return computeStandings(event).filter(row => row.total >= threshold).map(row => row.teamId);
 }
@@ -181,7 +207,7 @@ export function createPlacementEvent(input: { title: string; teams: Array<{ name
   const id = `br-${stamp}`;
   const teams: PlacementTeam[] = names.map((t, i) => ({ id: `${id}-${i + 1}-${slug(t.name)}`, name: t.name, collegeCode: t.collegeCode }));
   const placement: PlacementEvent = {
-    config: { pointsTable: [...input.config.pointsTable], killPoints: input.config.killPoints, ...(input.config.matchPoint ? { matchPoint: input.config.matchPoint } : {}) },
+    config: { pointsTable: [...input.config.pointsTable], killPoints: input.config.killPoints, ...(input.config.matchPoint ? { matchPoint: input.config.matchPoint } : {}), ...(input.config.matchPointAfter ? { matchPointAfter: input.config.matchPointAfter } : {}) },
     teams,
     games: Array.from({ length: input.games }, (_, i) => ({ id: `${id}-G${i + 1}`, label: `Game ${i + 1}`, status: 'upcoming' as const, results: [] })),
   };

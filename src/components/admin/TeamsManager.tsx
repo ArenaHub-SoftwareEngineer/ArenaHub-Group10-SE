@@ -3,6 +3,9 @@
 //   - a tab per game the college plays, each with that game's team name and roster status,
 //   - the players for the chosen game, edited in place: photo, full name, in-game name, role and school email.
 // Teams come from the published brackets, so there is nothing to type twice.
+// The user Teams page uses the same design with readOnly: no logo, rename, squad or player edits, public roster only.
+// Seasons: "This season" is the published brackets. Each past season (archived brackets, grouped by their season label)
+// opens the same crest grid, view-only for everyone, with that season's champions on top.
 import React, { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import type { BracketDraft, Team } from '../../lib/types';
@@ -17,7 +20,14 @@ import { blankRows, emptyRow, gameRoles, maxPlayersFor, nextRole, rosterProblem,
 import { errorMessage } from '../../lib/errors';
 import { bracketArt } from '../common/TournamentPicker';
 import { TeamCrest } from '../three/TeamCrest';
-import { ArrowLeft, Camera, Check, LoaderCircle, Plus, Trash2, Upload, X } from '../ui/Icons';
+import { PlayerRoster } from '../spectator/PlayerRoster';
+import { useArchivedBrackets } from '../../lib/data/useArchivedBrackets';
+import { groupSeasons, seasonOf, NO_SEASON } from '../../lib/seasons';
+import { championOf } from '../../lib/champion';
+import { isRetiredGame } from '../../lib/gameRanks';
+import { Crown } from '../ui/Icons';
+import { ArrowLeft, Camera, Check, Edit2, LoaderCircle, Plus, Trash2, Upload, X } from '../ui/Icons';
+import { squadHasResults } from '../../lib/teamEdits';
 import { Req } from '../ui/Req';
 import { useToast } from '../ui/Toast';
 import './adminPoster.css';
@@ -72,8 +82,25 @@ function buildColleges(events: BracketDraft[], pendingLogos: Record<string, stri
 
 const gameLabel = (event: BracketDraft) => event.gameName || event.title;
 const readyCount = (college: College) => college.games.filter(game => game.status === 'ready').length;
+const playerCount = (college: College) => college.games.reduce((sum, game) => sum + (game.team.players?.length || 0), 0);
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export function TeamsManager({ events }: { events: BracketDraft[] }) {
+export function TeamsManager({ events: currentEvents, readOnly: viewer = false }: { events: BracketDraft[]; readOnly?: boolean }) {
+  const archived = useArchivedBrackets();
+  // Viewers never see Battle Royale on public pages; nobody sees retired games.
+  const pastSeasons = useMemo(() => groupSeasons(archived.brackets.filter(event => !isRetiredGame(event) && !(viewer && event.placement))), [archived.brackets, viewer]);
+  const [seasonName, setSeasonName] = useState<string | null>(null);
+  const past = pastSeasons.find(season => season.name === seasonName);
+  const events = past ? past.events : currentEvents;
+  // Past seasons are a record, so they are view-only for staff too.
+  const readOnly = viewer || !!past;
+  const currentSeason = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const event of currentEvents) counts.set(seasonOf(event), (counts.get(seasonOf(event)) || 0) + 1);
+    const name = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    return name === NO_SEASON ? undefined : name;
+  }, [currentEvents]);
+  const champions = useMemo(() => events.map(event => ({ event, champion: championOf(event) })).filter(entry => entry.champion), [events]);
   const { showToast } = useToast();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [pendingLogos, setPendingLogos] = useState<Record<string, string>>({});
@@ -82,10 +109,17 @@ export function TeamsManager({ events }: { events: BracketDraft[] }) {
   const rosters = colleges.reduce((sum, college) => sum + college.games.length, 0);
   const ready = colleges.reduce((sum, college) => sum + readyCount(college), 0);
   const logos = colleges.filter(college => college.logo).length;
+  const lobbies = events.filter(event => event.placement);
+  const [adding, setAdding] = useState(false);
 
   // Once the published brackets carry the new logo, stop overriding them (a later Bracket Studio change wins).
   useEffect(() => { setPendingLogos({}); }, [events]);
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }); }, [openKey]);
+  const pickSeason = (name: string | null) => { setSeasonName(name); setOpenKey(null); };
+  const seasonBar = pastSeasons.length > 0 && <div className="ah-chips tm-seasons" role="group" aria-label="Season">
+    <button type="button" className="ah-chip" aria-pressed={!past} onClick={() => pickSeason(null)}>This season{currentSeason ? ` · ${currentSeason}` : ''}</button>
+    {pastSeasons.map(season => <button key={season.name} type="button" className="ah-chip" aria-pressed={past?.name === season.name} onClick={() => pickSeason(season.name)}>{season.name}</button>)}
+  </div>;
 
   async function uploadLogo(college: College, file: File) {
     if (!college.logoTarget) throw new Error('Add this college to a bracket game first. Battle Royale squads use the logo from a bracket game.');
@@ -107,19 +141,44 @@ export function TeamsManager({ events }: { events: BracketDraft[] }) {
       {!events.length ? <>
         <header className="adp-head"><span className="adp-giant" aria-hidden="true">Teams</span>
           <div className="adp-title"><h2>Teams</h2></div></header>
-        <p className="module-notice">Publish a bracket first. Its teams appear here.</p>
-      </> : open ? <CollegeView key={open.key} college={open} onBack={() => setOpenKey(null)} onUploadLogo={uploadLogo} onRemoveLogo={removeLogo} />
+        {seasonBar}
+        <p className="module-notice">{readOnly ? 'No teams yet. Teams appear here once a tournament is published.' : 'Publish a bracket first. Its teams appear here.'}</p>
+      </> : open ? <CollegeView key={open.key} college={open} readOnly={readOnly} onBack={() => setOpenKey(null)} onUploadLogo={uploadLogo} onRemoveLogo={removeLogo} />
         : <>
           <header className="adp-head">
             <span className="adp-giant" aria-hidden="true">Teams</span>
             <div className="adp-title">
               <h2><span className="adp-count">{colleges.length}</span> <span className="is-thin">teams</span></h2>
-              <p>{ready} of {rosters} rosters ready · {logos} of {colleges.length} logos</p>
+              {readOnly ? <p>{plural(rosters, 'game team')} · {plural(colleges.reduce((sum, college) => sum + playerCount(college), 0), 'player')}</p>
+                : <p title="Full roster: at least 5 players (4 in Battle Royale) entered for that game. Counted from the saved rosters.">
+                {ready} of {rosters} game rosters full · {logos} of {colleges.length} logos</p>}
             </div>
+            {!readOnly && lobbies.length > 0 && <div className="adp-head-actions">
+              <button type="button" className="arena-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> Add squad</button>
+            </div>}
           </header>
+          {seasonBar}
+          {past && <p className="tm-season-note">{past.name} · a past season. Teams, players and results are kept as they were when it ended.</p>}
+          {champions.length > 0 && <section className="tm-champs" aria-labelledby="tm-champs-title">
+            <h3 id="tm-champs-title" className="tm-champs-title"><Crown size={16} aria-hidden="true" /> {past ? `${past.name} champions` : 'Champions'}</h3>
+            <ul>
+              {champions.map(({ event, champion }) => <li key={event.id} className="tm-champ" style={{ '--crest': champion!.color } as CSSProperties}>
+                {bracketArt(event) && <img className="tm-champ-art" src={bracketArt(event)} alt="" />}
+                <span className={`tm-champ-badge${champion!.logo ? '' : ' is-empty'}`} aria-hidden="true">
+                  {champion!.logo ? <img src={champion!.logo} alt="" /> : <b>{champion!.collegeCode || champion!.name.slice(0, 3).toUpperCase()}</b>}
+                </span>
+                <span className="tm-champ-text">
+                  <small>{gameLabel(event)}</small>
+                  <strong>{champion!.name}</strong>
+                  <span>{champion!.detail}{champion!.runnerUp && !champion!.detail.includes(champion!.runnerUp) ? ` · Runner-up ${champion!.runnerUp}` : ''}</span>
+                </span>
+              </li>)}
+            </ul>
+          </section>}
+          {adding && <AddSquad lobbies={lobbies} onClose={() => setAdding(false)} />}
           <ul className="tm-grid" aria-label="Teams">
             {colleges.map((college, index) => <li key={college.key} style={{ '--i': index } as CSSProperties}>
-              <CrestCard college={college} onOpen={() => setOpenKey(college.key)} />
+              <CrestCard college={college} readOnly={readOnly} onOpen={() => setOpenKey(college.key)} />
             </li>)}
           </ul>
         </>}
@@ -128,7 +187,7 @@ export function TeamsManager({ events }: { events: BracketDraft[] }) {
 }
 
 /** A big crest: tilts toward the pointer, a light follows it, and a shine sweeps across now and then. */
-function CrestCard({ college, onOpen }: { college: College; onOpen: () => void }) {
+function CrestCard({ college, readOnly, onOpen }: { college: College; readOnly: boolean; onOpen: () => void }) {
   const card = useRef<HTMLButtonElement>(null);
   const reduced = useReducedMotion();
   const done = readyCount(college);
@@ -145,7 +204,8 @@ function CrestCard({ college, onOpen }: { college: College; onOpen: () => void }
   const leave = () => { const el = card.current; if (el) { el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); } };
   return <button ref={card} type="button" className="tm-card" style={{ '--crest': college.color } as CSSProperties}
     onPointerMove={move} onPointerLeave={leave} onClick={onOpen}
-    aria-label={`${college.teamName}, ${college.name}. ${done} of ${college.games.length} games ready. Open`}>
+    aria-label={readOnly ? `${college.teamName}, ${college.name}. Plays ${plural(college.games.length, 'game')}. Open`
+      : `${college.teamName}, ${college.name}. Full rosters in ${done} of ${college.games.length} games. Open`}>
     <span className="tm-card-glare" aria-hidden="true" />
     <motion.span layoutId={`crest-${college.key}`} className={`tm-badge${college.logo ? '' : ' is-empty'}`} aria-hidden="true">
       {college.logo ? <img src={college.logo} alt="" draggable={false} /> : <b>{college.code}</b>}
@@ -153,25 +213,27 @@ function CrestCard({ college, onOpen }: { college: College; onOpen: () => void }
     </motion.span>
     <span className="tm-card-name" aria-hidden="true">
       <strong>{college.teamName}</strong>
-      <small>{college.code}{college.logo ? '' : ' · No logo yet'}</small>
+      <small>{college.code}{college.logo || readOnly ? '' : ' · No logo yet'}</small>
     </span>
     <span className="tm-card-games" aria-hidden="true">
-      {college.games.map(game => <span key={game.event.id} className={`tm-game-dot is-${game.status}`} title={gameLabel(game.event)}>
+      {college.games.map(game => <span key={game.event.id} className={`tm-game-dot is-${readOnly ? 'ready' : game.status}`} title={gameLabel(game.event)}>
         {bracketArt(game.event) ? <img src={bracketArt(game.event)} alt="" /> : null}
       </span>)}
     </span>
   </button>;
 }
 
-function CollegeView({ college, onBack, onUploadLogo, onRemoveLogo }: {
-  college: College; onBack: () => void; onUploadLogo: (college: College, file: File) => Promise<void>;
+function CollegeView({ college, readOnly, onBack, onUploadLogo, onRemoveLogo }: {
+  college: College; readOnly: boolean; onBack: () => void; onUploadLogo: (college: College, file: File) => Promise<void>;
   onRemoveLogo: (college: College) => Promise<void>;
 }) {
-  const [gameId, setGameId] = useState(() => (college.games.find(game => game.status !== 'ready') || college.games[0]).event.id);
+  // Staff land on the first game still missing players; viewers land on the first game.
+  const [gameId, setGameId] = useState(() => (readOnly ? college.games[0] : college.games.find(game => game.status !== 'ready') || college.games[0]).event.id);
   const [dirty, setDirty] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoError, setLogoError] = useState('');
   const [spinKey, setSpinKey] = useState(0);
+  const [renaming, setRenaming] = useState(false);
   const tabs = useRef<HTMLDivElement>(null);
   const game = college.games.find(entry => entry.event.id === gameId) || college.games[0];
   const guard = (then: () => void) => { if (!dirty || window.confirm(DISCARD)) { setDirty(false); then(); } };
@@ -221,9 +283,15 @@ function CollegeView({ college, onBack, onUploadLogo, onRemoveLogo }: {
       </motion.div>
       <div className="tm-hero-text">
         <span className="tm-hero-college">{college.name}</span>
-        <h2 id="tm-hero-name">{college.teamName}</h2>
-        <p className="tm-hero-stat"><strong>{readyCount(college)}</strong>/{college.games.length} games ready</p>
-        <div className="tm-hero-actions">
+        {readOnly ? <h2 id="tm-hero-name">{college.teamName}</h2>
+          : renaming ? <RenameTeam college={college} onDone={() => setRenaming(false)} />
+          : <div className="tm-hero-name-row">
+            <h2 id="tm-hero-name">{college.teamName}</h2>
+            <button type="button" className="arena-outline arena-sm" onClick={() => guard(() => setRenaming(true))}><Edit2 size={14} aria-hidden="true" /> Rename</button>
+          </div>}
+        {readOnly ? <p className="tm-hero-stat"><strong>{college.games.length}</strong> {college.games.length === 1 ? 'game' : 'games'} · {plural(playerCount(college), 'player')}</p>
+          : <p className="tm-hero-stat" title="Full roster: at least 5 players (4 in Battle Royale) entered for that game."><strong>{readyCount(college)}</strong>/{college.games.length} games with a full roster</p>}
+        {!readOnly && <div className="tm-hero-actions">
           <label className={`arena-outline tm-logo-button${logoBusy ? ' is-busy' : ''}`} title={college.logoTarget ? undefined : 'Battle Royale squads use the logo from a bracket game.'}>
             {logoBusy ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
             {logoBusy ? 'Saving logo' : college.logo ? 'Change logo' : 'Add logo'}
@@ -234,7 +302,7 @@ function CollegeView({ college, onBack, onUploadLogo, onRemoveLogo }: {
             <Trash2 size={16} aria-hidden="true" /> Remove logo
           </button>}
           <span className="tm-hero-hint">Used in every game · PNG with a clear background looks best</span>
-        </div>
+        </div>}
         {logoError && <p className="field-error" role="alert">{logoError}</p>}
       </div>
     </section>
@@ -246,19 +314,22 @@ function CollegeView({ college, onBack, onUploadLogo, onRemoveLogo }: {
         const players = entry.team.players?.length || 0;
         return <button key={entry.event.id} type="button" role="tab" data-game={entry.event.id} id={`tm-tab-${entry.event.id}`}
           aria-selected={selected} aria-controls="tm-roster" tabIndex={selected ? 0 : -1}
-          className={`tm-game is-${entry.status}`} onClick={() => pick(entry.event.id)} onKeyDown={e => keyMove(e, index)}>
+          className={`tm-game is-${readOnly ? 'view' : entry.status}`} onClick={() => pick(entry.event.id)} onKeyDown={e => keyMove(e, index)}>
           {art && <img className="tm-game-art" src={art} alt="" />}
           <span className="tm-game-text">
             <strong>{gameLabel(entry.event)}</strong>
             <small>{entry.team.name}</small>
           </span>
-          <span className="tm-game-status">{entry.status === 'ready' ? <Check size={13} aria-hidden="true" /> : null}{players ? `${players} players` : 'No players'}</span>
+          <span className="tm-game-status">{!readOnly && entry.status === 'ready' ? <Check size={13} aria-hidden="true" /> : null}{players ? `${players} players` : 'No players'}</span>
         </button>;
       })}
     </div>
 
     <section id="tm-roster" role="tabpanel" aria-labelledby={`tm-tab-${game.event.id}`} className="tm-roster">
-      <RosterEditor key={`${game.event.id}:${game.team.id}`} event={game.event} team={game.team} onDirty={setDirty} />
+      {readOnly ? <PlayerRoster key={`${game.event.id}:${game.team.id}`} team={game.team} /> : <>
+        {game.event.placement && <RemoveSquad event={game.event} team={game.team} onRemoved={college.games.length === 1 ? onBack : () => setGameId(college.games.find(entry => entry.event.id !== game.event.id)!.event.id)} />}
+        <RosterEditor key={`${game.event.id}:${game.team.id}`} event={game.event} team={game.team} onDirty={setDirty} />
+      </>}
     </section>
   </div>;
 }
@@ -351,6 +422,94 @@ function RosterEditor({ event, team, onDirty }: { event: BracketDraft; team: Tea
       <span>{busy ? 'Saving…' : dirty ? 'Unsaved changes' : 'All changes saved'}</span>
       {dirty && !busy && <button type="button" className="arena-outline arena-sm" onClick={() => { setRows(JSON.parse(saved)); setError(''); }}>Discard</button>}
       <button className="arena-primary arena-sm" disabled={busy || !!photoBusy || !dirty}>{busy ? 'Saving…' : 'Save players'}</button>
+    </div>
+  </form>;
+}
+
+/** Rename the college's team. By default every game gets the new name; ids stay, so results and players stay. */
+function RenameTeam({ college, onDone }: { college: College; onDone: () => void }) {
+  const { showToast } = useToast();
+  const [name, setName] = useState(college.teamName);
+  const [everyGame, setEveryGame] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const first = college.games.find(entry => entry.team.name === college.teamName) || college.games[0];
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (name.trim() === college.teamName) { onDone(); return; }
+    setBusy(true); setError('');
+    try {
+      await firestoreService.renameTeam(first.event.id, first.team.id, name, everyGame);
+      showToast(`Renamed to ${name.trim()}${everyGame && college.games.length > 1 ? ` in ${college.games.length} games` : ''}.`);
+      onDone();
+    } catch (problem) { setError(errorMessage(problem, 'The team was not renamed.')); setBusy(false); }
+  };
+  return <form className="tm-rename" onSubmit={save}>
+    <label><Req>Team name</Req><input required minLength={2} maxLength={60} autoFocus value={name} onChange={e => setName(e.target.value)} /></label>
+    {college.games.length > 1 && <label className="tm-rename-every"><input type="checkbox" checked={everyGame} onChange={e => setEveryGame(e.target.checked)} /> Use in all {college.games.length} games</label>}
+    <div className="tm-rename-actions">
+      <button type="button" className="arena-outline arena-sm" disabled={busy} onClick={onDone}>Cancel</button>
+      <button className="arena-primary arena-sm" disabled={busy || name.trim().length < 2}>{busy ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : <Check size={14} aria-hidden="true" />} Save name</button>
+    </div>
+    {error && <p className="field-error" role="alert">{error}</p>}
+  </form>;
+}
+
+/** Battle Royale only: take a squad out of the lobby while it has no results. */
+function RemoveSquad({ event, team, onRemoved }: { event: BracketDraft; team: Team; onRemoved: () => void }) {
+  const { showToast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const locked = squadHasResults(event, team.id);
+  const remove = async () => {
+    if (busy || !window.confirm(`Remove ${team.name} from ${event.title}?`)) return;
+    setBusy(true);
+    try { await firestoreService.removeLobbySquad(event.id, team.id); showToast(`${team.name} removed from the lobby.`); onRemoved(); }
+    catch (problem) { showToast(errorMessage(problem, 'The squad was not removed.'), 'error'); setBusy(false); }
+  };
+  return <div className="tm-squad-bar">
+    <span>{locked ? 'Has results, so it stays in the lobby.' : 'In the Battle Royale lobby.'}</span>
+    <button type="button" className="arena-outline arena-sm arena-danger-text" disabled={busy || locked} onClick={() => void remove()}>
+      {busy ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />} Remove from lobby
+    </button>
+  </div>;
+}
+
+/** Add a squad to a Battle Royale lobby. Bracket teams are part of the draw, so they are added in Brackets. */
+function AddSquad({ lobbies, onClose }: { lobbies: BracketDraft[]; onClose: () => void }) {
+  const { showToast } = useToast();
+  const [lobbyId, setLobbyId] = useState(lobbies[0].id);
+  const lobby = lobbies.find(entry => entry.id === lobbyId) || lobbies[0];
+  const taken = new Set(lobby.placement!.teams.map(team => team.collegeCode.toUpperCase()));
+  const open = INSTITUTION_COLLEGES.filter(college => !taken.has(college.code.toUpperCase()));
+  const [code, setCode] = useState(open[0]?.code || '');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const full = lobby.placement!.teams.length >= 25;
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true); setError('');
+    try { await firestoreService.addLobbySquad(lobby.id, { name, collegeCode: code }); showToast(`${name.trim()} added. Open it to enter the players.`); onClose(); }
+    catch (problem) { setError(errorMessage(problem, 'The squad was not added.')); setBusy(false); }
+  };
+  return <form className="arena-panel module-form tm-new" onSubmit={save} aria-labelledby="tm-new-title">
+    <h3 id="tm-new-title">Add a squad to the Battle Royale lobby</h3>
+    <p className="field-hint">{lobby.placement!.teams.length} of 25 squads. Bracket teams (MLBB, Dota 2, CODM Multiplayer) are part of the draw, so add them in Brackets, Edit bracket.</p>
+    {lobbies.length > 1 && <label>Lobby<select value={lobbyId} onChange={e => setLobbyId(e.target.value)}>{lobbies.map(entry => <option key={entry.id} value={entry.id}>{entry.title}</option>)}</select></label>}
+    <div className="operations-two-fields">
+      <label><Req>College</Req>
+        <select required value={code} onChange={e => setCode(e.target.value)} disabled={!open.length}>
+          {open.length ? open.map(college => <option key={college.code} value={college.code}>{college.code} · {college.name}</option>) : <option value="">Every college has a squad</option>}
+        </select>
+      </label>
+      <label><Req>Squad name</Req><input required minLength={2} maxLength={60} value={name} onChange={e => setName(e.target.value)} placeholder={code ? `${code} Squad` : ''} /></label>
+    </div>
+    {error && <p className="module-error" role="alert">{error}</p>}
+    <div className="dialog-actions">
+      <button type="button" className="arena-outline" disabled={busy} onClick={onClose}>Cancel</button>
+      <button className="arena-primary" disabled={busy || full || !code || name.trim().length < 2}>{busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />} Add squad</button>
     </div>
   </form>;
 }

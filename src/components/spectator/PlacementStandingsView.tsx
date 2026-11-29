@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { computeStandings, placementPoints, tiebreakReason, type PlacementEvent } from '../../lib/formats/placement';
+import { computeStandings, matchPointOf, placementPoints, tiebreakReason, type PlacementEvent } from '../../lib/formats/placement';
 import { CollegeLogo } from '../common/CollegeLogo';
 import { ChevronDown } from '../ui/Icons';
 import './placement.css';
@@ -24,6 +24,8 @@ export const PlacementStandingsView: React.FC<{ event: PlacementEvent }> = ({ ev
       <div><strong>{completed}</strong><span>of {event.games.length} games final</span></div>
       <div><strong>{event.config.killPoints}</strong><span>point{event.config.killPoints === 1 ? '' : 's'} per elimination</span></div>
       <p className="placement-table-points">Placement points: {event.config.pointsTable.map((p, i) => `${ordinal(i + 1)} ${p}`).join(' · ')}{event.config.pointsTable.length < event.teams.length ? ` · ${ordinal(event.config.pointsTable.length + 1)} and below 0` : ''}</p>
+      {(event.config.matchPoint || event.config.matchPointAfter) && <div><strong>{matchPointOf(event) ?? '–'}</strong><span>{matchPointOf(event)
+        ? 'match point: on it, win a game to take the title' : `match point, set after game ${event.config.matchPointAfter} (leader + 10)`}</span></div>}
       {live && <p className="placement-live" role="status"><i aria-hidden="true" />{live.label} is live</p>}
     </section>
 

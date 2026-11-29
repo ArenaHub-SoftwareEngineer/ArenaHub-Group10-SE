@@ -8,7 +8,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { BracketDraft } from '../../../lib/types';
 import { firestoreService } from '../../../lib/firestore';
 import {
-  computeStandings, createPlacementEvent, MAX_GAMES, MAX_KILLS, MAX_LOBBY_TEAMS, onMatchPoint, placementChampion, POINT_PRESETS, recordGame,
+  computeStandings, createPlacementEvent, matchPointOf, MAX_GAMES, MAX_KILLS, MAX_LOBBY_TEAMS, onMatchPoint, placementChampion, POINT_PRESETS, recordGame,
   type PlacementConfig, type PlacementEvent, type PlacementGame, type PlacementResult,
 } from '../../../lib/formats/placement';
 import { fingerprint } from '../../../lib/data/tournamentDocs';
@@ -19,7 +19,7 @@ import { Check, LoaderCircle, Save, Trophy } from '../../ui/Icons';
 import '../../spectator/placement.css';
 
 type Row = { placement: string; kills: string };
-type Finish = 'points' | 'match-point';
+type Finish = 'points' | 'endgame' | 'match-point';
 
 /** Parses "Squad name, CCS" lines. The college code is optional. */
 export function parseSquads(text: string) {
@@ -30,8 +30,8 @@ export function parseSquads(text: string) {
 }
 
 const squadsText = (draft?: BracketDraft | null) => draft?.placement?.teams.map(team => team.collegeCode ? `${team.name}, ${team.collegeCode}` : team.name).join('\n') ?? '';
-// New CODM BR events start on the community cup table (10 / 7 / 5 / 3 + 1 per elimination).
-const DEFAULT_PRESET = POINT_PRESETS.find(p => p.id === 'codm-cup') ?? POINT_PRESETS[0];
+// New CODM BR events start on the pro table (PMGC and the Garena Battle Royale Cup 2026).
+const DEFAULT_PRESET = POINT_PRESETS.find(p => p.id === 'standard') ?? POINT_PRESETS[0];
 const presetOf = (config?: PlacementConfig) => POINT_PRESETS.find(p => config && p.config.killPoints === config.killPoints && p.config.pointsTable.join() === config.pointsTable.join())?.id ?? (config ? 'custom' : DEFAULT_PRESET.id);
 
 export function BrCreateForm({ initial, replacing, onSaved, onPublished, onCancel }: {
@@ -48,8 +48,9 @@ export function BrCreateForm({ initial, replacing, onSaved, onPublished, onCance
   const [games, setGames] = useState(initial?.placement?.games.length ?? 6);
   const [presetId, setPresetId] = useState(() => presetOf(initial?.placement?.config));
   const [config, setConfig] = useState<PlacementConfig>(() => initial?.placement?.config ?? DEFAULT_PRESET.config);
-  const [finish, setFinish] = useState<Finish>(initial?.placement?.config.matchPoint ? 'match-point' : 'points');
+  const [finish, setFinish] = useState<Finish>(initial?.placement?.config.matchPointAfter ? 'endgame' : initial?.placement?.config.matchPoint ? 'match-point' : 'points');
   const [matchPoint, setMatchPoint] = useState(String(initial?.placement?.config.matchPoint ?? 80));
+  const [dayOne, setDayOne] = useState(String(initial?.placement?.config.matchPointAfter ?? 5));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'' | 'save' | 'publish'>('');
   const [confirming, setConfirming] = useState(false);
@@ -65,7 +66,9 @@ export function BrCreateForm({ initial, replacing, onSaved, onPublished, onCance
   const build = () => {
     const event = createPlacementEvent({
       title, teams: parseSquads(squads), games,
-      config: { pointsTable: config.pointsTable, killPoints: config.killPoints, ...(finish === 'match-point' ? { matchPoint: Math.floor(Number(matchPoint)) } : {}) },
+      config: { pointsTable: config.pointsTable, killPoints: config.killPoints,
+        ...(finish === 'match-point' ? { matchPoint: Math.floor(Number(matchPoint)) } : {}),
+        ...(finish === 'endgame' ? { matchPointAfter: Math.floor(Number(dayOne)) } : {}) },
     });
     // Keep the draft's id so saving again updates the same draft instead of adding another.
     return initial ? { ...event, id: initial.id, placement: { ...event.placement!, teams: event.placement!.teams, games: event.placement!.games.map((g, i) => ({ ...g, id: `${initial.id}-G${i + 1}` })) } } : event;
@@ -91,7 +94,8 @@ export function BrCreateForm({ initial, replacing, onSaved, onPublished, onCance
 
   return <form className="arena-panel module-form brx-form" onSubmit={review} aria-labelledby="brx-create-title">
     <h2 id="brx-create-title">{initial ? 'Battle Royale draft' : 'New Battle Royale lobby'}</h2>
-    <p className="adp-note">Every squad plays every game in one lobby. Points come from placement and eliminations.</p>
+    <p className="adp-note">Every squad plays every game in one lobby (CODM BR holds 100 players: 25 squads of four). Points come from placement and eliminations.</p>
+    {finish !== 'points' && <p className="field-hint">If nobody wins on match point by the last scheduled game, the most points wins.</p>}
     <label><Req>Event title</Req><input required minLength={3} maxLength={160} value={title} onChange={e => setTitle(e.target.value)} placeholder="Intercollege Esports Week: CODM BR" /></label>
     <label><Req>Squads, one per line</Req>
       <textarea required rows={7} value={squads} onChange={e => setSquads(e.target.value)} placeholder={'CCS Codebreakers, CCS\nCOE Ironclads, COE\nCN Lifeguards, CN'} />
@@ -104,15 +108,22 @@ export function BrCreateForm({ initial, replacing, onSaved, onPublished, onCance
         <input type="radio" name="brx-finish" checked={finish === 'points'} onChange={() => setFinish('points')} />
         <strong>Most points</strong><small>Play a set number of games. Highest total wins.</small>
       </label>
+      <label className={`brx-finish-card${finish === 'endgame' ? ' is-on' : ''}`}>
+        <input type="radio" name="brx-finish" checked={finish === 'endgame'} onChange={() => setFinish('endgame')} />
+        <strong>EndGame (pro finals)</strong><small>After Day 1 the target is the leader + 10. On target, win a game to take the title.</small>
+      </label>
       <label className={`brx-finish-card${finish === 'match-point' ? ' is-on' : ''}`}>
         <input type="radio" name="brx-finish" checked={finish === 'match-point'} onChange={() => setFinish('match-point')} />
-        <strong>Match point</strong><small>Reach the target, then win a game to take the title.</small>
+        <strong>Fixed match point</strong><small>You set the target. On target, win a game to take the title.</small>
       </label>
     </fieldset>
     <div className="operations-two-fields">
-      <label><Req>{finish === 'match-point' ? 'Games scheduled (most)' : 'Games'}</Req>
+      <label><Req>{finish === 'points' ? 'Games' : 'Games scheduled (most)'}</Req>
         <select value={games} onChange={e => setGames(Number(e.target.value))}>{Array.from({ length: MAX_GAMES }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n} game{n === 1 ? '' : 's'}</option>)}</select>
       </label>
+      {finish === 'endgame' && <label><Req>Day 1 games</Req>
+        <input type="number" inputMode="numeric" required min={1} max={games - 1} value={dayOne} onChange={e => setDayOne(e.target.value)} />
+      </label>}
       {finish === 'match-point' && <label><Req>Match point (points)</Req>
         <input type="number" inputMode="numeric" required min={10} max={999} value={matchPoint} onChange={e => setMatchPoint(e.target.value)} />
       </label>}
@@ -227,7 +238,7 @@ export function BrResults({ event, onSaved, onError }: {
 
   return <form className="lbd-result brx-results" onSubmit={save} aria-label="Game results">
     <header>
-      <span><strong>{game.label}</strong><small>{placement.teams.length} squads · {placement.config.matchPoint ? `match point ${placement.config.matchPoint}` : `${placement.games.length} games`}</small></span>
+      <span><strong>{game.label}</strong><small>{placement.teams.length} squads · {matchPointOf(placement) ? `match point ${matchPointOf(placement)}` : placement.config.matchPointAfter ? `EndGame target set after game ${placement.config.matchPointAfter}` : `${placement.games.length} games`}</small></span>
       <span className={`adp-pill ${game.status === 'completed' ? 'is-success' : game.status === 'live' ? 'is-live' : 'is-neutral'}`}>{game.status === 'completed' ? 'Final' : game.status === 'live' ? 'Live' : 'Not played'}</span>
     </header>
     {champion && <p className="adp-note brx-done"><Trophy size={14} aria-hidden="true" /> {placement.teams.find(t => t.id === champion.teamId)?.name} won the event.</p>}

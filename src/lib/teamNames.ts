@@ -20,7 +20,7 @@ export function duplicateNames(entries: Array<{ id: string; name: string }>): Du
   return [...groups.values()].filter(group => group.ids.size > 1).map(group => ({ name: group.name, count: group.ids.size, ids: [...group.ids] }));
 }
 
-type DraftTeams = Pick<BracketDraft, 'matches' | 'teams'> & Partial<Pick<BracketDraft, 'rosterTeams'>>;
+type DraftTeams = Pick<BracketDraft, 'matches' | 'teams'> & Partial<Pick<BracketDraft, 'rosterTeams' | 'placement'>>;
 
 /** Every real team in a draft, one entry per team id (a team that advances appears in several matches). */
 export function draftTeamEntries(draft: DraftTeams): Array<{ id: string; name: string }> {
@@ -28,6 +28,8 @@ export function draftTeamEntries(draft: DraftTeams): Array<{ id: string; name: s
   const add = (team?: Team | null) => { if (team && !team.isBye && team.id) byId.set(team.id, team.name || ''); };
   for (const match of draft.matches || []) { add(match.team1); add(match.team2); match.lobby?.teams?.forEach(add); }
   draft.rosterTeams?.forEach(add);
+  // Battle Royale squads have no matches; the lobby list is their only record.
+  draft.placement?.teams.forEach(squad => { if (squad.id) byId.set(squad.id, squad.name || ''); });
   if (byId.size) return [...byId].map(([id, name]) => ({ id, name }));
   return (draft.teams || []).map((team, index) => ({ id: `team-${index}`, name: team.name || '' }));
 }

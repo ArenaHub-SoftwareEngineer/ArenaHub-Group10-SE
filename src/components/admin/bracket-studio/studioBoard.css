@@ -113,3 +113,6 @@
 }
 .sb-error { display: flex; align-items: flex-start; gap: 8px; margin: 0 16px 12px; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--danger-border); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-sm); }
 .sb-error svg { flex: none; margin-top: 2px; }
+/* Won paths use the shared lit connector (bracketAppearance.css); these beat the grey `.sb-links path` rule. */
+.sb-links .bracket-link-line { stroke: var(--brand); stroke-width: 2.5; }
+.sb-links .bracket-link-halo { stroke: var(--brand); stroke-width: 7; }

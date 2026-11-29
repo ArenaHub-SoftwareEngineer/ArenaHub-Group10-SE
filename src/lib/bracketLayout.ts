@@ -185,3 +185,55 @@ function treeLayout(matches: Match[], double: boolean, D: LayoutDims): BracketLa
   const width = (champion ? champion.x + D.champW : D.pad + totalColumns * (D.cardW + D.colGap) - D.colGap) + D.pad;
   return { mode: 'tree', placed, headers, laneLabels, links, champion, width, height };
 }
+
+/* ---------------------------------------------------------------- connector rows */
+
+/** Card rows above the two teams: the 32 px header and the 23 px time line (bracketAppearance.css). */
+export const CARD_HEAD = 55;
+
+/** The y of a team row's middle (slot 1 or 2), or of the line between the two rows (null). */
+export function teamRowY(centerY: number, cardH: number, slot: 1 | 2 | null) {
+  const top = centerY - cardH / 2 + 1 + CARD_HEAD;
+  const row = (cardH - 2 - CARD_HEAD) / 2;
+  return slot ? top + row * (slot - .5) : top + row;
+}
+
+export interface LinkPath { from: Placed; to: Placed; fromY: number; toY: number; advanced: boolean; teamId?: string }
+
+const realTeam = (team?: Team) => Boolean(team && !team.isBye && team.name !== 'BYE');
+
+/**
+ * Connector ends for every link. A team that moved on is traced row to row: out of its own row in the
+ * earlier match and into the row it fills in the next one, so the lit line points at whoever won.
+ * Undecided links leave between the two rows and enter the slot they will fill.
+ */
+export function linkPaths(layout: Pick<BracketLayout, 'links'>, cardH: number): LinkPath[] {
+  const incoming = new Map<string, Link[]>();
+  for (const link of layout.links) incoming.set(link.to.match.id, [...(incoming.get(link.to.match.id) || []), link]);
+  return layout.links.map(link => {
+    const parent = link.from.match, target = link.to.match;
+    const sides = [[parent.team1, 1], [parent.team2, 2]] as const;
+    const moved = sides.find(([team]) => realTeam(team) && (target.team1?.id === team!.id || target.team2?.id === team!.id));
+    if (moved) {
+      const id = moved[0]!.id;
+      return { from: link.from, to: link.to, advanced: true, teamId: id,
+        fromY: teamRowY(link.from.y, cardH, moved[1]), toY: teamRowY(link.to.y, cardH, target.team1?.id === id ? 1 : 2) };
+    }
+    // Which slot this link will fill: the target's own source list, else top feeder to the top slot.
+    const sourceIndex = (target.sources || []).findIndex(source => source?.matchId === parent.id);
+    const siblings = [...(incoming.get(target.id) || [])].sort((a, b) => a.from.y - b.from.y);
+    const emptySlots = ([1, 2] as const).filter(slot => !(slot === 1 ? target.team1 : target.team2));
+    const slot: 1 | 2 | null = sourceIndex >= 0 ? (sourceIndex === 0 ? 1 : 2)
+      : siblings.length === 2 ? (siblings[0] === link ? 1 : 2)
+      : emptySlots.length === 1 ? emptySlots[0] : null;
+    return { from: link.from, to: link.to, advanced: link.advanced, fromY: teamRowY(link.from.y, cardH, null), toY: teamRowY(link.to.y, cardH, slot) };
+  });
+}
+
+/** The champion line leaves the final from the winner's row. */
+export function championLineY(champion: ChampionSlot, cardH: number) {
+  const final = champion.from?.match;
+  if (!champion.from || !final) return champion.y;
+  const slot = champion.team ? (final.team1?.id === champion.team.id ? 1 : final.team2?.id === champion.team.id ? 2 : null) : null;
+  return teamRowY(champion.from.y, cardH, slot);
+}

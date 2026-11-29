@@ -17,8 +17,12 @@ import { PlacementStandingsView } from '../../spectator/PlacementStandingsView';
 import { BracketTeamBadge } from '../../common/BracketTeamBadge';
 import { ChampionCelebration } from '../../common/ChampionCelebration';
 import { BrCreateForm, BrResults } from './BrEvent';
+import { canEditMatchSchedule } from '../../../lib/streamSchedule';
+import { clockLabel } from '../../../lib/matchTiming';
+import { TimeField } from '../../ui/TimeField';
+import { Req } from '../../ui/Req';
 import { useToast } from '../../ui/Toast';
-import { Check, Edit2, ExternalLink, GitBranch, LoaderCircle, Minus, Plus, RotateCcw, Trash2, Trophy } from '../../ui/Icons';
+import { Calendar, Check, Edit2, ExternalLink, GitBranch, LoaderCircle, Minus, Plus, RotateCcw, Trash2, Trophy } from '../../ui/Icons';
 import '../adminPoster.css';
 import './liveBoard.css';
 
@@ -248,7 +252,7 @@ export function LiveBoard({ live, drafts, working, initialTab, onNew, onContinue
               onSelectMatch={entry => pick(entry.id)} />
           </div>
           <div className="lbd-board-bar">
-            <span className="lbd-legend">Click a match to score it.</span>
+            <span className="lbd-legend">Click a match to score it or set its time.</span>
           </div>
         </section>
 
@@ -260,6 +264,8 @@ export function LiveBoard({ live, drafts, working, initialTab, onNew, onContinue
               afterSave(saved);
             }}
             onError={message => showToast(message, 'error')} />
+          {match && <SchedulePanel key={`${bracket.id}:${match.id}:${match.scheduledDate}:${match.scheduledTime}:${match.scheduledEndTime ?? ''}`} bracket={bracket} match={match}
+            onSaved={message => showToast(message, 'success')} onError={message => showToast(message, 'error')} />}
 
           <div className="lbd-list">
             <div className="ah-chips lbd-filters" role="group" aria-label="Show matches">
@@ -347,5 +353,39 @@ function ResultPanel({ bracket, match, onSaved, onError }: {
       {!changed && (match.score.team1Score > 0 || match.score.team2Score > 0) && <button type="button" className="arena-outline" disabled={saving}
         onClick={() => setScores([0, 0])}><RotateCcw size={14} aria-hidden="true" /> Reset to 0–0</button>}
     </div>}
+  </section>;
+}
+
+/** Date and time for the picked match, saved straight to the live bracket. Only matches that have not started. */
+function SchedulePanel({ bracket, match, onSaved, onError }: {
+  bracket: BracketDraft; match: Match; onSaved: (message: string) => void; onError: (message: string) => void;
+}) {
+  const [date, setDate] = useState(match.scheduledDate && /^\d{4}-\d{2}-\d{2}$/.test(match.scheduledDate) ? match.scheduledDate : '');
+  const [start, setStart] = useState(/^\d{2}:\d{2}$/.test(match.scheduledTime || '') ? match.scheduledTime! : '');
+  const [end, setEnd] = useState(match.scheduledEndTime || '');
+  const [saving, setSaving] = useState(false);
+  if (!canEditMatchSchedule(match)) return null;
+  const changed = date !== (match.scheduledDate || '') || start !== (match.scheduledTime || '') || end !== (match.scheduledEndTime || '');
+  const badEnd = Boolean(start && end && end <= start);
+  const save = async () => {
+    if (saving || !date || !start || badEnd) return;
+    setSaving(true);
+    try {
+      await firestoreService.savePublishedMatchSchedules(bracket.id, [{ id: match.id, scheduledDate: date, scheduledTime: start, scheduledEndTime: end }]);
+      onSaved(`${matchName(match)} set for ${date}, ${clockLabel(Number(start.slice(0, 2)) * 60 + Number(start.slice(3)))}. Spectators updated.`);
+    } catch (problem) { onError(errorMessage(problem, 'The time was not saved. Try again.')); }
+    finally { setSaving(false); }
+  };
+  return <section className="lbd-when" aria-label="Match schedule">
+    <strong><Calendar size={15} aria-hidden="true" /> When</strong>
+    <div className="lbd-when-fields">
+      <label><Req>Date</Req><input type="date" required value={date} onChange={e => setDate(e.target.value)} /></label>
+      <label><Req>Start</Req><TimeField required value={start} onChange={setStart} /></label>
+      <label><span>End <small>optional</small></span><TimeField value={end} onChange={setEnd} /></label>
+    </div>
+    {badEnd && <p className="adp-note lbd-when-error" role="alert">End must be after the start.</p>}
+    <button type="button" className="arena-outline" disabled={!changed || !date || !start || badEnd || saving} onClick={() => void save()}>
+      {saving ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />} Save time
+    </button>
   </section>;
 }
