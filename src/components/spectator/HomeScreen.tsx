@@ -21,7 +21,7 @@ interface HomeScreenProps {
   liveMatch?: Match; matches: Match[]; publishedBrackets: BracketDraft[];
   onViewLiveMatch: (m: Match) => void;
   onNavigateTab: (tab: string, params?: Record<string, string>) => void; onSelectPublishedBracket: (bracket: BracketDraft) => void;
-  /** False for invited guests: no Arena AI or Anti-cheat sections. */
+  /** False for invited guests: no Arena AI or Fair play check sections. */
   campusMember?: boolean;
 }
 
@@ -315,8 +315,8 @@ function FairBand({ n, calm, onOpen }: { n: number; calm: boolean; onOpen: () =>
       <h2 id="home-fair" className="hp-h2 is-stack">
         <RiseLine line={{ text: 'Scan in.', tone: 'thin' }} i={0} calm={calm} />{' '}<RiseLine line={{ text: 'Play' }} i={1} calm={calm} />{' '}<RiseLine line={{ text: 'clean.', tone: 'brand' }} i={2} calm={calm} />
       </h2>
-      <p className="hp-body">Run the required anti-cheat scan before your match and follow your case.</p>
-      <button type="button" className="arena-outline hp-cta" onClick={onOpen}><ShieldCheck size={16} aria-hidden="true" />Open anti-cheat</button>
+      <p className="hp-body">Run the required fair play check before your match and follow your case.</p>
+      <button type="button" className="arena-outline hp-cta" onClick={onOpen}><ShieldCheck size={16} aria-hidden="true" />Open fair play check</button>
     </div>
   </section>;
 }

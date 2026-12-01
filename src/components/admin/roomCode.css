@@ -26,7 +26,7 @@
   .room-player-actions { justify-content: flex-start; }
 }
 
-/* Anti-cheat check-in: game, bracket, match, then the QR and rotating code. */
+/* Fair play check-in: game, bracket, match, then the QR and rotating code. */
 .ac-crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; font-size: var(--fs-sm); color: var(--text-muted); }
 .ac-crumbs button { background: none; border: 0; padding: 2px 0; color: var(--text-secondary); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font: inherit; }
 .ac-crumbs button:hover { color: var(--text-primary); }

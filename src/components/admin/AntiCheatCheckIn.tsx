@@ -1,4 +1,4 @@
-// Anti-cheat check-in, step by step: choose a game, then click a match on the published bracket (the same bracket
+// Fair play check-in, step by step: choose a game, then click a match on the published bracket (the same bracket
 // players see) that has both teams and has not finished.
 // Opening check-in for a match gives one QR/link plus an 8-digit code that changes every 3 minutes.
 // Players sign in with their ArenaHub school account; their email finds their roster seat, so nobody types names.
@@ -89,7 +89,7 @@ function checkInLink(room: RoomView, device?: MonitorPlatform) {
 }
 /** One QR per device, because each device has its own setup: the Android app, the iPhone PRISM steps, the PC agent. */
 const DEVICE_QRS: { id: MonitorPlatform; label: string; setup: string; Icon: typeof Smartphone }[] = [
-  { id: 'android', label: 'Android', setup: 'Anti-cheat app, then share screen', Icon: Smartphone },
+  { id: 'android', label: 'Android', setup: 'Fair Play Check app, then share screen', Icon: Smartphone },
   { id: 'ios', label: 'iPhone', setup: 'Share screen with the PRISM app', Icon: Smartphone },
   { id: 'pc', label: 'Windows PC', setup: 'Share screen, then the PC scan', Icon: Monitor },
 ];
@@ -294,7 +294,7 @@ export function AntiCheatCheckIn({ brackets, onReport, onWatch }: { brackets: Br
 
   return <section className="operations-section ac-section" aria-labelledby="ac-checkin-heading">
     <div className="operations-section-heading"><QrCode size={20} /><div><h2 id="ac-checkin-heading">Player check-in</h2>
-      <p>Choose a game, then click a match on its bracket. Show the QR and code so players can set up anti-cheat.</p></div></div>
+      <p>Choose a game, then click a match on its bracket. Show the QR and code so players can start their fair play check.</p></div></div>
     <ol className="lw-steps" aria-label="Steps">
       {['Game', 'Bracket', 'Check-in'].map((label, i) =>
         <li key={label} className={step === i + 1 ? 'is-current' : step > i + 1 ? 'is-done' : ''} aria-current={step === i + 1 ? 'step' : undefined}><span>{i + 1}</span>{label}</li>)}

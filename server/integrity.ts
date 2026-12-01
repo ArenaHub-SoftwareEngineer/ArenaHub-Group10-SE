@@ -656,7 +656,7 @@ export function createIntegrityRouter(env: Record<string, string | undefined>, d
     if (!inScope(req, String(req.params.id))) { res.status(403).json({ error: NOT_ASSIGNED }); return; }
     try {
       const readiness = await matchScanReadiness(await freshPublished(staffBearer(req)), String(req.params.id), store);
-      if (!readiness.canStart) { res.status(409).json({ error: `Anti-cheat scan required: ${readiness.ready} of ${readiness.total} players are ready. Open Anti-cheat and resolve the remaining scans.`, readiness }); return; }
+      if (!readiness.canStart) { res.status(409).json({ error: `Fair play check required: ${readiness.ready} of ${readiness.total} players are ready. Open Fair play check and resolve the remaining scans.`, readiness }); return; }
       const validUntil = Math.min(...readiness.players.map(player => player.scan.validUntil!));
       await store.audit(uidOf(req), 'match-scan-admission', readiness.matchId, `${readiness.ready} roster players met the current scan requirements`);
       res.json({ admitted: true, matchId: readiness.matchId, validUntil });

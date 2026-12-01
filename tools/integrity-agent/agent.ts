@@ -35,7 +35,7 @@ const api = (path: string, init: RequestInit & { token?: string } = {}) => fetch
 const powershell = (script: string) => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { windowsHide: true, timeout: 20000, maxBuffer: 1024 * 1024 });
 
 const OFFICIAL_NOTICE = `
-ArenaHub Anti-cheat (PC)
+ArenaHub Fair Play Check (PC)
 Run this scan before joining your official match. Keep this window open while playing.
 While this window is open and the match is running, ArenaHub will:
   - check running programs and registered installed software against the tournament lists,
@@ -130,7 +130,7 @@ async function main() {
   await openWindow(!!link, practiceMode);
   // Double-clicking a plain download gives nothing to go on, so the player chooses here.
   if (!practiceMode && !code && link?.mode !== 'scan' && (interactive || win)) {
-    console.log('\nArenaHub Anti-cheat (PC)\n  1  Official match scan (needs your 8-character scan code from staff)\n  2  Practice scan (check this PC now, no code needed)');
+    console.log('\nArenaHub Fair Play Check (PC)\n  1  Official match scan (needs your 8-character scan code from staff)\n  2  Practice scan (check this PC now, no code needed)');
     const choice = await answer(interactive ? 'Type 1 or 2: ' : null, 'choose');
     if ('typed' in choice) practiceMode = choice.typed === '2';
     else if (choice.action.mode === 'practice') practiceMode = true;

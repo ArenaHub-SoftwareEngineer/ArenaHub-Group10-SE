@@ -20,7 +20,7 @@ interface Props {
     /** A small label on a card, such as "Up next". */
     badge?: (match: Match) => string | undefined;
   };
-  /** Staff check-in: any match that `canPick` allows is selectable, live or not (Anti-cheat page). */
+  /** Staff check-in: any match that `canPick` allows is selectable, live or not (Fair play check page). */
   pick?: {
     canPick: (match: Match) => boolean;
     selectedMatchId?: string;

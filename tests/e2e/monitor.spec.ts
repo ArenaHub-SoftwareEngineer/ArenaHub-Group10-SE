@@ -6,11 +6,11 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
 });
 
-test('anti-cheat check-in: game, then a match on the bracket, then a QR and an 8-digit code the player types after signing in', async ({ page, browser }, testInfo) => {
+test('fair play check-in: game, then a match on the bracket, then a QR and an 8-digit code the player types after signing in', async ({ page, browser }, testInfo) => {
   test.setTimeout(180_000);
   await signIn(page, ORGANIZER);
   await page.evaluate(() => { location.hash = '#/admin/match-monitor'; });
-  await expect(page.getByRole('heading', { name: 'Anti-cheat', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Fair play check', exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('tab', { name: 'Check-in' })).toHaveAttribute('aria-selected', 'true');
   const section = page.getByRole('region', { name: 'Player check-in' });
   await section.locator('[data-game="mlbb"]').click();
@@ -277,7 +277,7 @@ test('a player who declines is shown to staff as an alert', async ({ page, brows
   const label = `Decline test ${Date.now() % 100000}`;
   await signIn(page, ORGANIZER);
   await openMonitorScans(page);
-  await expect(page.getByRole('heading', { name: /^anti-cheat$/i })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: /^fair play check$/i })).toBeVisible({ timeout: 20_000 });
 
   const pair = await (await request.post('/api/integrity/pairings', { headers: staff, data: { matchId, matchLabel: label, game: 'mlbb', platform: 'ios', team: 'COE Titans', playerName: 'Fable', serverUrl: 'http://192.168.50.10:3210' } })).json();
   const phone = await browser.newPage({ userAgent: IPHONE });

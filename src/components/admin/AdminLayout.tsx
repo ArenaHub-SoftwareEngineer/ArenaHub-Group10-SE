@@ -24,7 +24,7 @@ interface AdminLayoutProps {
 export const AdminLayout: React.FC<AdminLayoutProps> = ({
   currentUser, activeTab, routeKey, onTabChange, onNotificationNavigate, onExitToSpectator, onLogout, onOpenAccountPanel, openReportsCount, live = [], children,
 }) => {
-  // Invited facilitators see Anti-cheat and their own account pages only.
+  // Invited facilitators see Fair play check and their own account pages only.
   const facilitator = currentUser.role === 'facilitator';
   const groups = useMemo<ShellGroup[]>(() => ([
     { label: 'Events', items: [
@@ -41,7 +41,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       { id: 'games', label: 'Games', title: 'Game catalog', icon: Gamepad2, keywords: 'categories titles' },
       { id: 'reports', label: 'Reports', title: 'Community reports', icon: AlertTriangle, badge: { kind: 'count', value: openReportsCount }, keywords: 'issues flags match cases appeals evidence' },
       { id: 'logs', label: 'Logs', title: 'System log', icon: History, keywords: 'activity audit history events what happened' },
-      { id: 'match-monitor', label: 'Anti-cheat', title: 'Anti-cheat', icon: ShieldAlert, keywords: 'monitor live player screens anti-cheat check-in code device scan pairing qr phone cheating prism' },
+      { id: 'match-monitor', label: 'Fair play', title: 'Fair play check', icon: ShieldAlert, keywords: 'fair play check anti-cheat monitor live player screens check-in code device scan pairing qr phone cheating prism' },
     ] },
     { label: 'Account', items: [
       { id: 'ai-assistant', label: 'Assistant', title: 'Arena AI', icon: Sparkles, keywords: 'assistant ask' },

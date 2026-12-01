@@ -5,7 +5,7 @@ import type { GateMode, GatePalette } from './CheckInGateStage';
 const CheckInGateStage = lazy(() => import('./CheckInGateStage'));
 
 /**
- * The 3D check-in gate (CheckInGateStage) behind the anti-cheat check-in poster. Decorative and hidden from assistive
+ * The 3D check-in gate (CheckInGateStage) behind the fair play check-in poster. Decorative and hidden from assistive
  * technology; the page says the same in text. Falls back to a CSS arch without WebGL or on data saver; pauses off screen.
  */
 export function CheckInGate({ mode, passed = 0, total = 0 }: { mode: GateMode; passed?: number; total?: number }) {

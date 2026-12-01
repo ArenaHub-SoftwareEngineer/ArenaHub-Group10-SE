@@ -6,14 +6,14 @@ Updated 17 November 2026 for the confirmed public website/API deployment. This r
 
 Live screens run through LiveKit (WebRTC). Video goes from each player's device to LiveKit and on to the facilitators, never through the ArenaHub server, so it works on the event laptop and the hosted API alike. Setup, limits and the free-plan numbers are in [LIVE_SCREENS.md](LIVE_SCREENS.md).
 
-Staff open **Anti-cheat → Live screens**, choose the game and then the match. Organizers assign up to four facilitators per match; facilitators see only their matches. Players pick their match during check-in, then choose **Open screen sharing**: PCs share from Chrome or Edge, Android phones through the companion, and iPhones through the ArenaHub POV app (needs a signed build). [Android setup](../companion/android/README.md) · [iPhone setup](../companion/ios/README.md)
+Staff open **Fair play check → Live screens**, choose the game and then the match. Organizers assign up to four facilitators per match; facilitators see only their matches. Players pick their match during check-in, then choose **Open screen sharing**: PCs share from Chrome or Edge, Android phones through the companion, and iPhones through the ArenaHub POV app (needs a signed build). [Android setup](../companion/android/README.md) · [iPhone setup](../companion/ios/README.md)
 
 ## Required pre-match scans (3.1)
 
-The primary flow is now **Anti-cheat**, not filing a manual cheating report. In the player workspace, Anti-cheat opens the required companion scan; disputes and appeals are secondary. In the staff workspace, Anti-cheat lists every player in a published match and whether admission is locked.
+The primary flow is now **Fair play check**, not filing a manual cheating report. In the player workspace, Fair play check opens the required companion scan; disputes and appeals are secondary. In the staff workspace, Fair play check lists every player in a published match and whether admission is locked.
 
 1. Publish complete rosters first. For CODM BR, captains can now register their squads through My team; staff approve/lock them, and all squad rosters are hydrated for each lobby game. A lobby scan covers every squad, not just two teams.
-2. Use **Anti-cheat → Check-in**: choose game, bracket and match, then open check-in. Players scan the QR, sign in with their school account and type the 8-digit code (it changes every 3 minutes). Their school email finds their seat on the published roster, and each seat can be held by one device until staff reset it.
+2. Use **Fair play check → Check-in**: choose game, bracket and match, then open check-in. Players scan the QR, sign in with their school account and type the 8-digit code (it changes every 3 minutes). Their school email finds their seat on the published roster, and each seat can be held by one device until staff reset it.
 3. Each player downloads the verified 3.1 Windows agent or Android companion and consents locally. It scans automatically. Restricted tools show **Action required**; close/remove them and let the app scan again. Old findings remain in history but do not permanently block a corrected current scan.
 4. Open the published match under **Broadcast → Match scan readiness** for roster-linked scan results. Android readiness requires a current report with the configured trusted publisher certificate. iPhone readiness requires a current referee inspection and supervised clearance.
 5. **Go live does not check scans** (changed 23 November 2026, Kerr's decision). The organizer confirms all players passed before match time, about 30 minutes ahead, using the panel above. Go live, resume and the live-stream controls only change the match state. The panel still shows who passed and still drops a player if their companion reports a restricted tool during the match.
@@ -103,7 +103,7 @@ See [ANTI_CHEAT_COVERAGE.md](ANTI_CHEAT_COVERAGE.md) for the source-backed threa
 
 Update the Windows agent and Android companion together with the API. Windows players can double-click the app and enter the tournament server address and their match scan code, then explicitly consent. Command-line arguments remain supported.
 
-Staff can edit Dota 2 restricted-library names in Anti-cheat settings. Name patterns use the same exact/prefix rules and severity levels as process indicators. Optional PC SHA-256 fingerprints now apply to accessible executables and normally loaded Dota libraries. Keep the companion open after launching Dota. A restricted DLL blocks current readiness, and a library-access failure keeps the scan incomplete while the game runs. Remove the restricted tool and restart the game if its library remains loaded.
+Staff can edit Dota 2 restricted-library names in Fair play check settings. Name patterns use the same exact/prefix rules and severity levels as process indicators. Optional PC SHA-256 fingerprints now apply to accessible executables and normally loaded Dota libraries. Keep the companion open after launching Dota. A restricted DLL blocks current readiness, and a library-access failure keeps the scan incomplete while the game runs. Remove the restricted tool and restart the game if its library remains loaded.
 
 Android 3.1 sends the current session/policy stamp independently of cached observations and updates its ongoing notification with scan status. Official regional game certificates remain required for admission. Run `npm run test:companion` for JVM JSON regression tests, Android lint and an APK build. The production APK includes no added runtime libraries from these tests.
 
@@ -128,7 +128,7 @@ When a player is blocked for a file finding, ask them to close Dota 2, run **Ste
 
 **Unsigned libraries from user folders.** While Dota 2 runs, the agent checks the Authenticode signature of every library Dota loaded from outside Windows, Program Files and the audited game folder. A library that is not validly signed (typical of injected cheats in Downloads, Temp or AppData) blocks admission with its name, status and SHA-256. Signed overlays such as Steam, Discord and NVIDIA pass. Some small unsigned overlay or hotkey tools will also be flagged; the player closes that program and restarts Dota 2. A cheat installed into Program Files, or one signed with a certificate the player trusted locally, is not covered.
 
-**Cheat-file folder check (off by default).** **Cheat-file folder check on player PCs** in Anti-cheat settings makes the agent ask the player for a second permission. It then looks in Desktop, Downloads, Documents and Temp, including OneDrive-redirected Desktop and Documents, up to four levels deep, with limits of 40,000 entries and 25 seconds. It reports:
+**Cheat-file folder check (off by default).** **Cheat-file folder check on player PCs** in Fair play check settings makes the agent ask the player for a second permission. It then looks in Desktop, Downloads, Documents and Temp, including OneDrive-redirected Desktop and Documents, up to four levels deep, with limits of 40,000 entries and 25 seconds. It reports:
 
 - Cheat Engine tables (`.CT`) that target `dota2.exe`, and Cheat Engine trainers named for Dota;
 - AutoHotkey scripts that target `dota2.exe`;
@@ -145,7 +145,7 @@ Only the file name, a folder label and the reason are sent. A player who decline
 
 ## Collector 3.3: content-based detection (17 November 2026)
 
-**Tournament rule:** the cheat-file folder check is **on by default** (Kerr's decision, 17 November 2026). Players are still asked for permission, and a player who declines cannot pass the pre-match scan. Staff can switch it off in Anti-cheat settings.
+**Tournament rule:** the cheat-file folder check is **on by default** (Kerr's decision, 17 November 2026). Players are still asked for permission, and a player who declines cannot pass the pre-match scan. Staff can switch it off in Fair play check settings.
 
 **Why 3.3 exists.** Name lists are easy to evade: renaming `cheatengine-x86_64.exe` to `chrome_updater.exe`, or a `.CT` table to `notes.txt`, hid it from 3.2. Version 3.3 judges files by what they contain:
 

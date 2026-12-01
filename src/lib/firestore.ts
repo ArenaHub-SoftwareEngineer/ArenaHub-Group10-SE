@@ -440,7 +440,7 @@ class FirestoreService {
 
   // --- Published brackets ---
   public getPublishedBrackets(): BracketDraft[] { return sortByGameOrder(this.published.filter(b => !b.placement && !isRetiredGame(b))); }
-  /** Every published event, Battle Royale lobbies included (Anti-cheat check-in needs the lobby games too). */
+  /** Every published event, Battle Royale lobbies included (Fair play check-in needs the lobby games too). */
   public getPublishedEvents(): BracketDraft[] { return sortByGameOrder(this.published.filter(b => !isRetiredGame(b))); }
   public getPublishedBracketById(id: string): BracketDraft | undefined { return this.getPublishedBrackets().find(b => b.id === id); }
   public getPreviousPublishedBrackets(): BracketDraft[] { return this.previous.filter(b => !b.placement); }

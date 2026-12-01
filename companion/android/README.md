@@ -69,7 +69,7 @@ The first scan carries its session challenge and current policy version. The app
 
 The scan-stamp serializer now has JVM tests using real org.json serialization. Run `npm run test:companion` from the repository root to execute those tests, Android lint and the HTTPS-only APK build. Test dependencies are excluded from the production app.
 
-The app identifies itself as ArenaHub Anti-cheat, shows the required-scan workflow and updates its ongoing notification with the latest scan result. Installed-package match overflow remains incomplete. The API requires actual game-certificate evidence for admission even if a coverage flag claims the check succeeded. Hardware validation is still pending an available Android device.
+The app identifies itself as ArenaHub Fair Play Check, shows the required-scan workflow and updates its ongoing notification with the latest scan result. Installed-package match overflow remains incomplete. The API requires actual game-certificate evidence for admission even if a coverage flag claims the check succeeded. Hardware validation is still pending an available Android device.
 
 ## Companion 3.3 (20 Nov 2026)
 

@@ -1,6 +1,6 @@
 // Facilitators: people an organizer invites by school email to watch screens and check players in.
 // The role is the Firebase claim `role: 'facilitator'`. It is NOT a staff role: the Firestore rules treat a
-// facilitator as a normal campus account, and the API only lets them use Anti-cheat for their assigned matches
+// facilitator as a normal campus account, and the API only lets them use Fair play check for their assigned matches
 // (server/integrity.ts `inScope`, server/screenWall.ts `watcher`).
 //
 // Invite flow: the organizer adds an email. If that account already exists it gets the role at once; otherwise the
@@ -70,7 +70,7 @@ export interface FacilitatorView { email: string; status: 'invited' | 'active' |
 export function facilitatorRouter(store: MonitorStore, verify: VerifyCaller, roles: RoleAdmin | null, allowOrigin: (req: express.Request) => boolean) {
   const router = express.Router();
   const route = (fn: Handler): express.RequestHandler => (req, res) => {
-    if (!allowOrigin(req)) { res.status(403).json({ error: 'Open Anti-cheat from your ArenaHub website.' }); return; }
+    if (!allowOrigin(req)) { res.status(403).json({ error: 'Open Fair play check from your ArenaHub website.' }); return; }
     fn(req, res).catch(error => {
       const status = error instanceof FacilitatorError || error instanceof AuthError ? error.status : 503;
       res.status(status).json({ error: status === 503 ? 'Facilitators could not be updated. Try again in a moment.' : error.message });

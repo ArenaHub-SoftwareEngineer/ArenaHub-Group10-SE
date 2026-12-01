@@ -8,7 +8,7 @@ const PAGE = String.raw`<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>ArenaHub Anti-cheat</title>
+<title>ArenaHub Fair Play Check</title>
 <style>
   :root {
     color-scheme: dark;
@@ -113,7 +113,7 @@ const PAGE = String.raw`<!doctype html>
 <div class="wrap">
   <div class="top">
     <svg class="logo" viewBox="0 0 424 508" aria-hidden="true"><path fill="#ff6600" fill-rule="evenodd" d="M212 0 288 18V134L340 179V30L424 51V315C424 372 366 425 212 508C58 425 0 372 0 315V51L84 30V179L136 134V18ZM20 67 40 61V368Q20 343 20 315ZM384 61 404 67V315Q404 343 384 368ZM195 144H229Q239 144 244 156L276 234Q282 251 296 251H314Q329 251 332 267L346 338Q350 356 334 356H295Q282 356 278 343L262 305Q256 289 243 289H181Q168 289 162 305L146 343Q142 356 129 356H90Q74 356 78 338L92 267Q95 251 110 251H128Q142 251 148 234L180 156Q185 144 195 144ZM212 190 188 251H236Z"/></svg>
-    <strong>ArenaHub Anti-cheat</strong>
+    <strong>ArenaHub Fair Play Check</strong>
     <span class="chip" id="chip">This PC</span>
   </div>
   <main id="view" aria-live="polite"><div class="card hero info"><div class="badge"><div class="spin"></div></div><h1>Starting</h1></div></main>
@@ -177,7 +177,7 @@ const PAGE = String.raw`<!doctype html>
     var s = state;
     chip.textContent = s.mode === 'practice' ? 'Practice scan' : s.mode === 'official' ? 'Match scan' : 'This PC';
     var html = '';
-    var title = 'ArenaHub Anti-cheat';
+    var title = 'ArenaHub Fair Play Check';
 
     if (s.phase === 'choose') {
       html = '<section class="card"><h1>Scan this PC</h1><p class="sub">Check for cheats before you play. Pick what you came to do.</p><div class="options">' +

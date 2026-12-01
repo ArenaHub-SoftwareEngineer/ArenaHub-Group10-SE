@@ -4,7 +4,7 @@ import { GUEST, ORGANIZER, STUDENT, signIn } from './helpers';
 const routes = {
   arena: ['home', 'current-live', 'live', 'choose-tournament', 'brackets', 'teams', 'schedule', 'standings', 'integrity', 'ai-assistant', 'support', 'settings'],
   admin: ['overview', 'bracket-studio', 'teams', 'schedule', 'live-stream', 'users', 'logs', 'games', 'reports', 'match-monitor', 'ai-assistant', 'support', 'settings'],
-  // Invited guests watch and comment; Anti-cheat and Arena AI are not theirs (those routes open Home).
+  // Invited guests watch and comment; Fair play check and Arena AI are not theirs (those routes open Home).
   guest: ['home', 'current-live', 'live', 'choose-tournament', 'brackets', 'teams', 'schedule', 'standings', 'support', 'settings'],
 };
 // Phones (small Android, iPhone mini/standard/Plus) on the mobile project; tablets and laptops on the desktop one.
@@ -37,14 +37,14 @@ for (const workspace of ['arena', 'admin', 'guest'] as const) {
   });
 }
 
-test('an invited guest has no Arena AI or Anti-cheat', async ({ page }) => {
+test('an invited guest has no Arena AI or Fair play check', async ({ page }) => {
   await signIn(page, GUEST);
   for (const tab of ['ai-assistant', 'integrity']) {
     await page.evaluate(hash => { window.location.hash = hash; }, `#/arena/${tab}`);
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible({ timeout: 12_000 });
     await expect(page.getByRole('main').getByText(/Just\s+ask|Arena AI answers/)).toHaveCount(0);
   }
-  await expect(page.getByRole('navigation', { name: 'Viewer navigation' }).getByRole('button', { name: /Assistant|Anti-cheat/ })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Viewer navigation' }).getByRole('button', { name: /Assistant|Fair play/ })).toHaveCount(0);
 });
 
 test('standalone match check-in shows a readable room-code form', async ({ page }) => {

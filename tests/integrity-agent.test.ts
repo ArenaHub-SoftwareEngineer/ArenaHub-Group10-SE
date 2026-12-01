@@ -84,7 +84,7 @@ test('agent window: only its own tab can read it or answer, and answers are vali
     const page = await fetch(win.url);
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-security-policy') || '', /connect-src 'self'/);
-    assert.match(await page.text(), /ArenaHub Anti-cheat/);
+    assert.match(await page.text(), /ArenaHub Fair Play Check/);
     assert.equal((await fetch(`${url.origin}/state`)).status, 404, 'no secret, no state');
     assert.equal((await fetch(`${url.origin}/wrong-secret/state`)).status, 404);
     // DNS rebinding: a page on another name that resolves to 127.0.0.1 still sends its own Host.

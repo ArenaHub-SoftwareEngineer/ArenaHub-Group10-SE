@@ -1,5 +1,5 @@
 /*
- * Anti-cheat check-in, poster edition (admin/AntiCheatCheckIn.tsx). Same type system as Home (spectator/homePoster.css):
+ * Fair play check-in, poster edition (admin/AntiCheatCheckIn.tsx). Same type system as Home (spectator/homePoster.css):
  * ultra black 1000 uppercase display lines beside hairline 150, giant outlined background words, numbered chapters.
  * Text does the navigation: the step strip is three big numbered words, the headline says what to do next.
  * Selectors start at .app-shell .acp so they beat the shell's generic h2/h3 rules without !important.

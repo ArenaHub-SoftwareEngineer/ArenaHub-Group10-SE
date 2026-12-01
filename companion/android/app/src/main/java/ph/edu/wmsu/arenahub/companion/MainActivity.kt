@@ -177,7 +177,7 @@ class MainActivity : Activity() {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         setPadding(0, ui.dp(8), 0, ui.dp(10))
         addView(ImageView(context).apply { setImageResource(R.drawable.ic_logo); layoutParams = LinearLayout.LayoutParams(ui.dp(26), ui.dp(26)).apply { marginEnd = ui.dp(10) } })
-        addView(ui.text("ArenaHub Anti-cheat", 16f, ui.c.text, 700).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
+        addView(ui.text("ArenaHub Fair Play Check", 16f, ui.c.text, 700).apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
         chip = ui.text("This phone", 12f, ui.c.muted, 600).apply {
             background = ui.shape(0x00000000, 999, ui.c.lineStrong); setPadding(ui.dp(10), ui.dp(3), ui.dp(10), ui.dp(3))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)

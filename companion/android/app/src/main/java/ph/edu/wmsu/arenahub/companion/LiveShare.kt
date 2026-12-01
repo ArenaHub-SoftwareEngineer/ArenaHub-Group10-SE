@@ -64,9 +64,10 @@ object LiveShare {
         val next = LiveKit.create(app, RoomOptions(
             // Dynacast: layers no facilitator is watching are not encoded, which saves the phone's battery and data.
             dynacast = true,
-            screenShareTrackCaptureDefaults = LocalVideoTrackOptions(isScreencast = true, captureParams = VideoCaptureParameter(1280, 720, 30)),
+            screenShareTrackCaptureDefaults = LocalVideoTrackOptions(isScreencast = true, captureParams = VideoCaptureParameter(1280, 720, 60)),
             screenShareTrackPublishDefaults = VideoTrackPublishDefaults(
-                videoEncoding = VideoEncoding(2_500_000, 30),
+                // 720p at 60 fps: fast game motion stays smooth for staff and for replays.
+                videoEncoding = VideoEncoding(4_000_000, 60),
                 // One encode only: a second (360p) copy would take encoder time from the game.
                 simulcast = false,
                 // Every Android phone has a hardware H.264 encoder, so sharing does not take CPU from the game.
@@ -137,7 +138,7 @@ object LiveShare {
         wake = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "arenahub:live").apply { acquire(4 * 60 * 60_000L) }
     }
 
-    /** A hot phone slows the game down, so the share gives way first: 24 fps when warm, 540p and 24 fps when hot. */
+    /** A hot phone slows the game down, so the share gives way first: 30 fps when warm, 540p and 30 fps when hot. */
     private fun watchHeat(app: Context) {
         val power = app.getSystemService(PowerManager::class.java)
         val listener = PowerManager.OnThermalStatusChangedListener { status -> scope.launch { applyHeat(status) } }
@@ -153,8 +154,8 @@ object LiveShare {
         val encoding = params.encodings.firstOrNull() ?: return
         val hot = status >= PowerManager.THERMAL_STATUS_SEVERE
         val warm = status >= PowerManager.THERMAL_STATUS_MODERATE
-        encoding.maxFramerate = if (warm) 24 else 30
-        encoding.maxBitrateBps = if (hot) 1_300_000 else if (warm) 2_000_000 else 2_500_000
+        encoding.maxFramerate = if (warm) 30 else 60
+        encoding.maxBitrateBps = if (hot) 1_500_000 else if (warm) 2_500_000 else 4_000_000
         encoding.scaleResolutionDownBy = if (hot) 4.0 / 3.0 else 1.0
         sender.parameters = params
     }

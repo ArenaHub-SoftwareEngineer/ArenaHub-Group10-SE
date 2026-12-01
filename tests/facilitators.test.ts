@@ -1,4 +1,4 @@
-// Facilitators: invited by email, granted on first sign-in, and limited to Anti-cheat for their assigned matches.
+// Facilitators: invited by email, granted on first sign-in, and limited to Fair play check for their assigned matches.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';

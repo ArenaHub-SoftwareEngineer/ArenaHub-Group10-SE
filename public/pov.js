@@ -42,7 +42,8 @@
         // H.264 lets most PCs use the graphics card's video encoder instead of the CPU the game needs.
         // Browsers built without H.264 (some Chromium builds) fall back to VP8.
         videoCodec: (window.RTCRtpSender?.getCapabilities?.('video')?.codecs || []).some(codec => /h264/i.test(codec.mimeType)) ? 'h264' : 'vp8',
-        screenShareEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 },
+        // 720p at 60 fps: fast game motion stays smooth for staff and for replays.
+        screenShareEncoding: { maxBitrate: 4_000_000, maxFramerate: 60 },
         // One encode only, so the game keeps the rest of the PC.
         simulcast: false,
         degradationPreference: 'maintain-framerate',
@@ -64,7 +65,7 @@
       const publication = await next.localParticipant.setScreenShareEnabled(true, {
         audio: false,
         video: { displaySurface: 'monitor' },
-        resolution: { width: 1280, height: 720, frameRate: 30 },
+        resolution: { width: 1280, height: 720, frameRate: 60 },
         contentHint: 'motion',
         selfBrowserSurface: 'exclude',
         surfaceSwitching: 'exclude',

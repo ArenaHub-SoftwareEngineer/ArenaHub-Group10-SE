@@ -1,5 +1,5 @@
 /*
- * Anti-cheat "Watch screens" (ScreenWall.tsx) and Facilitators (FacilitatorsPanel.tsx).
+ * Fair play check "Watch screens" (ScreenWall.tsx) and Facilitators (FacilitatorsPanel.tsx).
  * Little text: a day strip, game art buttons, then match cards that show crests, one light per player and who
  * is facilitating. Colour meanings: green = sharing, red = live, orange = the action (Watch). No left accent bars,
  * no glows outside the 3D stage, full 1px borders with -soft tints (design rules in pages.css / design.css).
@@ -198,7 +198,7 @@
   .app-shell .ws-card:hover, .app-shell .ws-day:hover { transform: none; }
 }
 
-/* ---------- Anti-cheat page header tabs (MatchMonitorView) ---------- */
+/* ---------- Fair play check page header tabs (MatchMonitorView) ---------- */
 .app-shell .ac-head { min-height: clamp(84px, 9vw, 130px); }
 .app-shell .ac-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
 .app-shell .ac-tab {

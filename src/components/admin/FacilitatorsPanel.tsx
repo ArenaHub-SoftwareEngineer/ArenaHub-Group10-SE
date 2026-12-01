@@ -1,5 +1,5 @@
 // Facilitators: invite by school email, then choose their matches. The role is set on the server
-// (server/facilitators.ts); a facilitator sees only Anti-cheat and only the matches picked here.
+// (server/facilitators.ts); a facilitator sees only Fair play check and only the matches picked here.
 import React, { useMemo, useState } from 'react';
 import { antiCheatCall } from '../../lib/antiCheatApi';
 import { errorMessage } from '../../lib/errors';
@@ -14,7 +14,7 @@ export interface Facilitator { email: string; status: 'invited' | 'active' | 'st
 export interface FacilitatorList { facilitators: Facilitator[]; canInvite: boolean }
 
 const CAN = ['Watch player screens', 'Open check-in and QR codes', 'Review scans', 'Report a player'];
-const CANNOT = ['Edit brackets or teams', 'Change users or roles', 'Change anti-cheat rules', 'See unassigned matches'];
+const CANNOT = ['Edit brackets or teams', 'Change users or roles', 'Change fair play check rules', 'See unassigned matches'];
 
 const dayLabel = (day: string) => day ? new Date(day + 'T00:00').toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }) : 'No date';
 
@@ -122,7 +122,7 @@ export function FacilitatorsPanel({ brackets, data, onChange }: { brackets: Brac
     {picking && <MatchPicker person={picking} cards={cards} onClose={() => setPicking(null)} onSaved={list => { onChange(list); setNotice(`Saved ${picking.email}'s matches.`); }} />}
     {removing && <Modal open title="Remove facilitator?" description={removing.email} busy={busy} onClose={() => setRemoving(null)} className="feature-dialog">
       <div className="feature-dialog-body">
-        <p className="field-hint">They lose Anti-cheat access and come off every match.</p>
+        <p className="field-hint">They lose Fair play check access and come off every match.</p>
         <div className="feature-dialog-actions"><button type="button" className="arena-outline" onClick={() => setRemoving(null)} disabled={busy}>Cancel</button><button type="button" className="arena-primary" onClick={() => void remove(removing)} disabled={busy}>Remove</button></div>
       </div>
     </Modal>}

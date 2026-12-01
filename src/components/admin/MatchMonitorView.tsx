@@ -31,7 +31,7 @@ interface SessionDetail extends SessionView {
   audit: { at: number; actor: string; action: string; note: string }[];
   lastFacts?: { dota?: { found: boolean; buildId?: string; manifestSha256?: string; updatePending?: boolean } } | null;
 }
-const DEVICE_LABEL: Record<MonitorPlatform, string> = { android: 'Android companion', ios: 'iPhone supervised anti-cheat', pc: 'PC agent' };
+const DEVICE_LABEL: Record<MonitorPlatform, string> = { android: 'Android companion', ios: 'iPhone supervised check', pc: 'PC agent' };
 async function mediaUrl(sessionId: string, mediaId: number) {
   const user = auth.currentUser; if (!user) throw new Error('Sign in again.');
   const response = await fetch(apiUrl(`/api/integrity/sessions/${sessionId}/media/${mediaId}`), { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
@@ -278,14 +278,14 @@ export function MatchMonitorView({ brackets = [], facilitator = false, manage = 
 
   return <div className="module-page monitor-page adp">
     <header className="adp-head ac-head">
-      <span className="adp-giant" aria-hidden="true">Anti-cheat</span>
+      <span className="adp-giant" aria-hidden="true">Fair play</span>
       <div className="adp-title">
         <h1>{live.sharing ? <><span className="adp-count">{live.sharing}</span> <span className="is-thin">sharing</span> now</>
           : <><span className="adp-count">{live.matches}</span> <span className="is-thin">{facilitator ? 'your' : ''}</span> match{live.matches === 1 ? '' : 'es'}</>}</h1>
         <p>{facilitator ? 'Facilitator · your assigned matches' : 'Watch · check in · report'}</p>
       </div>
     </header>
-    <nav className="ac-tabs" role="tablist" aria-label="Anti-cheat views">
+    <nav className="ac-tabs" role="tablist" aria-label="Fair play check views">
       {tabs.map(item => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={`ac-tab${item.id === 'scans' && alerts.length ? ' is-alert' : ''}`} onClick={() => setTab(item.id)}>
         <item.icon size={18} aria-hidden="true" /><span>{item.label}</span>{item.count ? <b>{item.count}</b> : null}
       </button>)}

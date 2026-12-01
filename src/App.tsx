@@ -99,13 +99,13 @@ const GUEST_BLOCKED_TABS = ['ai-assistant', 'integrity'];
 function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boolean; onSignIn?: () => void }) {
   const { ahUser, firebaseUser, logout, reloadUser } = useAuth();
   const { showToast } = useToast();
-  // Facilitators get the admin shell with Anti-cheat only (see AdminLayout and server/facilitators.ts).
+  // Facilitators get the admin shell with Fair play check only (see AdminLayout and server/facilitators.ts).
   const isFacilitator = ahUser?.role === 'facilitator';
 
   // Active View State
   const { hash, navigate } = useWorkspaceRoute();
   // Signed-in guests (personal email, joined with a student invite) watch and comment only:
-  // Arena AI and Anti-cheat open Home instead.
+  // Arena AI and Fair play check open Home instead.
   const guestViewer = !!firebaseUser && !hasCampusEmail(firebaseUser.email);
   const requestedSpectatorTab = readHistoryTab('arena', hash, 'home');
   const spectatorTab = guestViewer && GUEST_BLOCKED_TABS.includes(requestedSpectatorTab) ? 'home' : requestedSpectatorTab;
@@ -157,7 +157,7 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
   // Sync default tournament and match
   const officialMatches = publishedBrackets.flatMap(bracket => bracket.matches);
   const eventMatches = publishedBrackets.flatMap(scheduleMatches);
-  // publishedBrackets leaves out Battle Royale events; Anti-cheat check-in lists their lobby games as well.
+  // publishedBrackets leaves out Battle Royale events; Fair play check-in lists their lobby games as well.
   const monitorEvents = useMemo(() => firestoreService.getPublishedEvents(), [publishedBrackets]);
   // Viewers see bracket games only: Battle Royale stays off public pages, and retired games are hidden.
   const viewerTeamEvents = useMemo(() => publishedBrackets.filter(bracket => !bracket.placement && !isRetiredGame(bracket)), [publishedBrackets]);
@@ -240,7 +240,7 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
     antiCheatCall<{ role: string; changed: boolean }>('/facilitators/accept', { method: 'POST' })
       .then(result => {
         if (result.role !== 'facilitator') return;
-        return reloadUser().then(() => { showToast('You are a match facilitator now. Anti-cheat is open for your matches.', 'success'); setAdminTab('match-monitor'); });
+        return reloadUser().then(() => { showToast('You are a match facilitator now. Fair play check is open for your matches.', 'success'); setAdminTab('match-monitor'); });
       })
       .catch(() => { /* Not invited, or offline: nothing changes. */ });
   }, [firebaseUser?.uid, ahUser?.role]);

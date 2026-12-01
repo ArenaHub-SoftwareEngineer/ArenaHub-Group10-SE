@@ -1,4 +1,4 @@
-// The anti-cheat check-in gate (React Three Fiber). A tall scanning arch stands on a dark floor. Players are small
+// The fair play check-in gate (React Three Fiber). A tall scanning arch stands on a dark floor. Players are small
 // tokens: the ones still to check in queue on the left, a scan beam sweeps the arch while check-in is open, and every
 // player who passed sits on the right lit green. Closed: the arch is dim and the queue waits. Test (no sign-in): the arch
 // is amber. Decorative only: the page states the same thing in text. Loaded lazily by CheckInGate.

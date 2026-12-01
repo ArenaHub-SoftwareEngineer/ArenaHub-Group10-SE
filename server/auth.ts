@@ -11,10 +11,10 @@ import { adminApp, emulated } from './firebaseAdmin.ts';
 export const STAFF_ROLES = ['admin', 'organizer', 'school-admin', 'moderator'];
 /**
  * Facilitators are invited by email (server/facilitators.ts). They are not staff anywhere else: no Firestore staff
- * rules, no bracket or user tools. They only use Anti-cheat, and only for the matches they are assigned to.
+ * rules, no bracket or user tools. They only use Fair play check, and only for the matches they are assigned to.
  */
 export const FACILITATOR_ROLE = 'facilitator';
-/** Staff roles that run Anti-cheat for every match and invite facilitators. Moderators see assigned matches only. */
+/** Staff roles that run Fair play check for every match and invite facilitators. Moderators see assigned matches only. */
 export const MONITOR_MANAGERS = ['admin', 'school-admin', 'organizer'];
 export class AuthError extends Error { constructor(readonly status: 401 | 403, message: string) { super(message); } }
 
@@ -27,7 +27,7 @@ export interface Caller {
   admitted: boolean;
   /** Staff claim on a campus account (activeStaff in the rules). */
   staff: boolean;
-  /** Invited facilitator on a campus account: Anti-cheat only, for their assigned matches. */
+  /** Invited facilitator on a campus account: Fair play check only, for their assigned matches. */
   facilitator?: boolean;
   role: string;
 }
@@ -101,7 +101,7 @@ export function callerVerifier(env: Env, fetcher: typeof fetch = fetch): VerifyC
   };
 }
 
-/** Staff or an invited facilitator: the Anti-cheat page. Callers check `facilitator` for what it may not do. */
+/** Staff or an invited facilitator: the Fair play check page. Callers check `facilitator` for what it may not do. */
 export async function requireMonitorAccess(verify: VerifyCaller, token: string | undefined, notStaff: string) {
   const caller = await verify(token);
   if (!caller.staff && caller.facilitator !== true) throw new AuthError(403, notStaff);

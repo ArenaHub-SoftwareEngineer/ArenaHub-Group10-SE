@@ -13,8 +13,8 @@ android {
         // Android 10+: needed for the screen-recording service type and app-op checks used here.
         minSdk = 29
         targetSdk = 35
-        versionCode = 9
-        versionName = "3.6.0"
+        versionCode = 10
+        versionName = "3.6.1"
         // Public builds require TLS. A separate, explicit LAN-test build may permit local HTTP.
         val allowLan = providers.gradleProperty("allowLanHttp").orNull == "true"
         manifestPlaceholders["allowLanHttp"] = allowLan.toString()

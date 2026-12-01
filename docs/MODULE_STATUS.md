@@ -45,7 +45,7 @@ Implemented separate device/GSI credentials, scanner-only liveness, server-enfor
 
 ## Required anti-cheat admission (17 November 2026)
 
-The v3 companions run a required pre-match scan. Staff can view every published roster slot, generate its code and see current readiness. The admission API rejects missing/stale/incomplete/blocked scans, unsupported iPhone check-ins, old policy/session stamps and changed rosters. Restricted tools can be closed and cleared on the next valid scan. Official live transitions wait for this gate and a successful cloud save; stream/status/disconnect controls no longer claim success before persistence. The player Anti-cheat page puts app scanning first and keeps disputes/appeals secondary.
+The v3 companions run a required pre-match scan. Staff can view every published roster slot, generate its code and see current readiness. The admission API rejects missing/stale/incomplete/blocked scans, unsupported iPhone check-ins, old policy/session stamps and changed rosters. Restricted tools can be closed and cleared on the next valid scan. Official live transitions wait for this gate and a successful cloud save; stream/status/disconnect controls no longer claim success before persistence. The player Fair play check page puts app scanning first and keeps disputes/appeals secondary.
 
 CODM BR registration approval now recognizes placement squads. Public roster hydration preserves every squad's players and excludes private names/student IDs. BR lobby admission covers all squads. The subsequent lobby operations update below extends readiness windows and referee confirmation to every squad.
 
@@ -64,14 +64,14 @@ The remaining CODM BR integration gaps were lobby check-in, referee decisions, e
 The core module inventory above is implemented in source. Remaining optional extensions include background push delivery and a separate venue admission-pass service (both declined: the open-tab alerts and spectator QR cover them). Spectator invitation access, private inbox notifications and tournament team standings already serve their respective current workflows. Public deployment, provider availability, signed anti-cheat distribution and real-device verification remain release work.
 
 
-## Anti-cheat collector 3.1 (17 November 2026)
+## Fair play check collector 3.1 (17 November 2026)
 
 Windows supports direct address/code entry on launch and configured restricted-library inspection for Dota 2. Name and optional file-hash matches feed current scan admission. Inspection failures and inventory overflow retain incomplete status. Android fixes the session/policy JSON stamp, has executable JVM serialization regressions and shows current scan status in its ongoing notification. The server requires actual Android game-certificate evidence, and the staff page clears outdated admission notices when a player loses readiness.
 
 Both native artifacts are built locally. Windows native tests use harmless fixtures and the actual executable. Android hardware and publisher compatibility remain unverified, and release signing and deployment remain pending.
 
 
-## Anti-cheat collector 3.2 (17 November 2026)
+## Fair play check collector 3.2 (17 November 2026)
 
 Windows 3.2.0 audits the Dota 2 install against Valve's shipped SHA-1 list (`game/bin/win64/dota.signatures`). It also reports binaries Valve does not list beside the game, non-Valve content packs and search paths, restricted launch options (`-insecure`, `sv_cheats`, non-Valve `-language`), and unsigned libraries loaded into Dota from user folders. An opt-in, permission-gated folder check (Desktop, Downloads, Documents, Temp) finds Cheat Engine tables and AutoHotkey scripts that target Dota, portable copies of listed tools and fingerprint matches. Staff can pin the SHA-256 of Valve's list from a Steam-verified reference PC.
 
@@ -80,7 +80,7 @@ Android 3.2.0 adds hooking-framework and cloned/virtual-space indicators. iPhone
 Verified locally: the audit of the real Steam install on the development PC (build 26632873) reported no findings; the built `arenahub-agent.exe` completed a scan through the real API; fixture tests cover each tampering case; the Android APK builds and passes lint. Android physical-device and iPhone Safari checks remain release work. See INTEGRITY_SETUP.md ("Using collector 3.2") and ANTI_CHEAT_COVERAGE.md (coverage matrix).
 
 
-## Anti-cheat collector 3.3 (17 November 2026)
+## Fair play check collector 3.3 (17 November 2026)
 
 PC agent 3.3.0 judges files and running programs by content instead of name: internal program identity (renamed listed tools), unsigned programs that target dota2.exe, DLL-injection functions, cheat-loader protectors, Cheat Engine tables and macro scripts under any extension, and ZIP contents. The cheat-file folder check is now required by default and covers the user profile and other drives in the background. Harmless gcc-built simulators (`tests/fixtures/cheat-sim`, run by `npm run test:collector`) verify detection of renamed, re-extensioned, zipped, buried, running and DLL-loaded cheats with real Windows signature checks. A real-PC run showed no blocking false positives. See INTEGRITY_SETUP.md ("Collector 3.3").
 

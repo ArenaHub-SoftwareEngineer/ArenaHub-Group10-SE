@@ -1,6 +1,6 @@
 # Live player screens
 
-Facilitators watch every player's screen during a match on **Anti-cheat → Live screens**: choose a game, choose the match, and the wall shows all screens at once with each player's in-game name and team. Click a screen to spotlight it (big view plus a strip of the others), or open it full screen. **Pause match** shows a pause notice on every player's sharing screen.
+Facilitators watch every player's screen during a match on **Fair play check → Live screens**: choose a game, choose the match, and the wall shows all screens at once with each player's in-game name and team. Click a screen to spotlight it (big view plus a strip of the others), or open it full screen. **Pause match** shows a pause notice on every player's sharing screen.
 
 ## How it works
 

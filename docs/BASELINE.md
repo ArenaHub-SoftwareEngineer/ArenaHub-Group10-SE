@@ -163,7 +163,7 @@ Final native download fingerprints are generated in dist-agent/SHA256SUMS.txt. F
 
 ## Required pre-match scanning in v3 (17 Nov 2026)
 
-The Anti-cheat entry now runs the required companion scan flow. Staff admission is computed from every published roster slot and current device observations. Official live transitions await scan admission and confirmed cloud persistence. CODM BR roster registration, approval and public hydration now support all lobby squads.
+The Fair play check entry now runs the required companion scan flow. Staff admission is computed from every published roster slot and current device observations. Official live transitions await scan admission and confirmed cloud persistence. CODM BR roster registration, approval and public hydration now support all lobby squads.
 
 - Type checking and production web build passed. The production scan checked 58 files.
 - Unit tests passed all 236 cases. Eleven pre-match regressions cover current findings, recovery, required inspection coverage, stale or old clients, session and policy binding, Android game trust, device-state warnings and Battle Royale roster hydration.
@@ -194,7 +194,7 @@ The browser regression initially exposed the missing lobby route input and serve
 All mutations in this verification used disposable demo-arenahub emulator projects. Updated Firestore rules, the website and API still need deployment together. Physical anti-cheat device verification, release signing and live provider checks retain the limitations recorded above.
 
 
-## Anti-cheat collector 3.1 verification (17 Nov 2026)
+## Fair play check collector 3.1 verification (17 Nov 2026)
 
 The Android audit found a shadowed scan-stamp parameter that could serialize cached inventory into the protocol stamp. The collector now separates observations from a typed JSON-stamp writer, with executable JVM regressions. The API also rejects a missing game certificate despite optimistic coverage flags. Windows adds normal OS-reported Dota library inspection, configurable module-name indicators, optional module fingerprints, honest truncation/failure coverage and interactive address/code entry. Staff admission notices clear when current readiness is lost.
 

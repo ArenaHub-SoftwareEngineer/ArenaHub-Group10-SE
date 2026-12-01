@@ -96,7 +96,7 @@ class MonitorService : Service() {
             Build.VERSION.SDK_INT >= 34 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST
         }
-        MonitorState.status = "Starting anti-cheat scan"
+        MonitorState.status = "Starting fair play check"
         MonitorState.scan = null; MonitorState.problem = null; MonitorState.ended = null; MonitorState.lastReport = 0L
         MonitorState.playerName = intent.getStringExtra(EXTRA_PLAYER) ?: ""
         MonitorState.matchLabel = intent.getStringExtra(EXTRA_MATCH) ?: ""

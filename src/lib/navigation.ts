@@ -5,7 +5,7 @@ const allowed = {
   admin: ['overview', 'users', 'games', 'reports', 'logs', 'schedule', 'bracket-studio', 'ai-assistant', 'live-stream', 'match-monitor', 'teams', 'support', 'settings'],
 };
 export type Workspace = keyof typeof allowed;
-/** A facilitator's admin shell: Anti-cheat plus their own account pages. */
+/** A facilitator's admin shell: Fair play check plus their own account pages. */
 export const FACILITATOR_TABS = ['match-monitor', 'support', 'settings'];
 
 function resolveTab(scope: Workspace, tab: string) {

@@ -154,7 +154,7 @@
   .app-shell :is(.feature-summary, .organizer-summary) strong { font-size: var(--fs-2xl); }
 }
 
-/* ---------- Player anti-cheat ---------- */
+/* ---------- Player fair play check ---------- */
 .anticheat-device-icon { width: 44px; height: 44px; display: grid; place-items: center; margin-bottom: var(--sp-1); border-radius: var(--radius-sm); background: var(--surface-elevated); color: var(--text-primary); }
 /* Opening the iPhone list must not stretch the other two cards. */
 .anticheat-lead { margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.5; max-width: 70ch; }
@@ -340,7 +340,7 @@ html[data-motion=reduced] .studio-empty-art .studio-empty-lines { animation: non
 .app-shell .stats-match-picker select { width: 100%; min-width: 0; }
 @media (max-width: 400px) { .stats-savebar { padding-left: var(--sp-4); } .stats-savebar .arena-primary { padding-inline: var(--sp-4); } }
 
-/* Player Anti-cheat: one step at a time (same rail as the staff check-in). */
+/* Player Fair play check: one step at a time (same rail as the staff check-in). */
 .app-shell .anticheat-flow { display: flex; flex-direction: column; gap: var(--sp-4); }
 .anticheat-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; flex-wrap: wrap; }
 .anticheat-steps li, .anticheat-steps li > button { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-muted); font-size: var(--fs-sm); }

@@ -82,7 +82,7 @@ export const isPackaged = (execPath = process.execPath) => !/^node(\.exe)?$/i.te
 export function protocolRegistration(exePath: string): string[][] {
   const key = String.raw`HKCU\Software\Classes\arenahub`;
   return [
-    ['add', key, '/ve', '/d', 'URL:ArenaHub Anti-cheat', '/f'],
+    ['add', key, '/ve', '/d', 'URL:ArenaHub Fair Play Check', '/f'],
     ['add', key, '/v', 'URL Protocol', '/d', '', '/f'],
     ['add', String.raw`${key}\shell\open\command`, '/ve', '/d', `"${exePath}" --link "%1"`, '/f'],
   ];

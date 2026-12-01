@@ -56,7 +56,7 @@ export async function scheduleDraft(page: Page) {
   await expect(schedule.getByRole('status')).toContainText(/matches? scheduled/);
 }
 
-/** Anti-cheat opens on Screens. Device scans are on its Scans tab. */
+/** Fair play check opens on Screens. Device scans are on its Scans tab. */
 export async function openMonitorScans(page: Page) {
   await page.evaluate(() => { location.hash = '#/admin/match-monitor'; });
   await page.getByRole('tab', { name: /^Scans/ }).click({ timeout: 20_000 });

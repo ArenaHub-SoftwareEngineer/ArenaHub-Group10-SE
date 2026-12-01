@@ -257,7 +257,7 @@
 
     <div id="pc" hidden>
       <a id="startScan" class="button go" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Start my scan</a>
-      <p class="hint">If your browser asks to open ArenaHub Anti-cheat, choose Open.</p>
+      <p class="hint">If your browser asks to open ArenaHub Fair Play Check, choose Open.</p>
       <details class="more">
         <summary>First time on this PC?</summary>
         <ol class="steps">
@@ -492,7 +492,7 @@
     var detected = isAndroid ? 'android' : isApple ? 'ios' : 'pc';
     var room = null, typed = '', platform = detected, game = '', typing = false;
     $('title').textContent = 'Join your match';
-    $('subtitle').textContent = 'Check in for the anti-cheat scan before you play.';
+    $('subtitle').textContent = 'Check in for the fair play check before you play.';
     show('roomCode', true);
     var preset = (params.get('r') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (preset) $('code').value = preset;
@@ -560,7 +560,7 @@
         game = '';
         show('roomCode', false); show('register', true);
         $('title').textContent = room.label;
-        $('subtitle').textContent = room.testRoom ? 'Choose the device and game you want to test.' : room.gameLabel ? room.gameLabel + ' · Anti-cheat check-in' : 'Anti-cheat check-in';
+        $('subtitle').textContent = room.testRoom ? 'Choose the device and game you want to test.' : room.gameLabel ? room.gameLabel + ' · Fair play check-in' : 'Fair play check-in';
         show('emailBox', !room.testRoom); show('collegeBox', !room.testRoom); show('teamBox', !room.testRoom); show('testNote', room.testRoom);
         $('name').placeholder = room.testRoom ? 'MLBB Android test' : '';
         renderDevices(); renderGames();
@@ -623,7 +623,7 @@
     show('declineBox', true);
     var TEXT = {
       ios: ['Confirm your iPhone is clean', 'Apple does not let any app look inside an iPhone, so you confirm these yourself. Staff watch your screen while you play, and a referee may still check your phone.'],
-      android: ['Scan this phone', 'The ArenaHub Anti-cheat app checks this phone, then shows your result. Here is what it looks at.'],
+      android: ['Scan this phone', 'The Fair Play Check app checks this phone, then shows your result. Here is what it looks at.'],
       pc: ['Scan this PC', 'One click starts the scan. A window opens where you agree, then it shows your result.']
     }[platform];
     $('agreeTitle').textContent = TEXT[0]; $('agreeLead').textContent = TEXT[1];

@@ -13,7 +13,7 @@ import java.io.File
 
 /**
  * Records the screen in 30-second MP4 segments (no audio) and hands each finished file to [onSegment].
- * On Wi-Fi: 720p, 24 fps, 1.5 Mbit/s (about 11 MB a minute). On mobile data or a metered hotspot:
+ * On Wi-Fi: 720p, 60 fps, 3 Mbit/s (about 22 MB a minute). On mobile data or a metered hotspot:
  * 480p, 20 fps, 0.6 Mbit/s (about 4.5 MB a minute), so players on their own load are not drained.
  * The video size is fixed when recording starts; the bitrate is re-checked for every segment. Android 14 allows only one virtual display per projection, so the display is created
  * once and pointed at each new MediaRecorder's surface.
@@ -73,10 +73,10 @@ class ScreenRecorder(
             setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             setVideoEncoder(MediaRecorder.VideoEncoder.H264)
             setVideoSize(width, height)
-            // Low frame rates and bitrates keep the phone's video chip lightly loaded and uploads small.
+            // Wi-Fi gets smooth 60 fps for replays; metered networks stay small so players' data is not drained.
             val saver = metered()
-            setVideoFrameRate(if (saver) 20 else 24)
-            setVideoEncodingBitRate(if (saver) 600_000 else 1_500_000)
+            setVideoFrameRate(if (saver) 20 else 60)
+            setVideoEncodingBitRate(if (saver) 600_000 else 3_000_000)
             setOutputFile(file.absolutePath)
             prepare()
         }.also { current = file }

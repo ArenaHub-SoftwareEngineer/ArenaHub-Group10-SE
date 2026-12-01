@@ -1,6 +1,6 @@
 /*
  * Admin poster pages: Reports, Logs and Users (ReportsView, SystemLog, UsersView).
- * Same type system as Home (homePoster.css) and Anti-cheat (acPoster.css): ultra black 1000 uppercase display lines
+ * Same type system as Home (homePoster.css) and Fair play check (acPoster.css): ultra black 1000 uppercase display lines
  * beside a hairline thin word, a giant outlined word behind the header, big numbers that read at a glance.
  * One colour per meaning, set as --tone through .is-<tone> classes, so a colour means the same thing in the 3D scene,
  * the chips and the rows. Rules kept from the design system: no left accent bars, no coloured glows outside 3D,

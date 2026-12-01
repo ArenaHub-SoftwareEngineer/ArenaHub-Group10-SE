@@ -1,4 +1,4 @@
-# Anti-cheat coverage and indicator research
+# Fair play check coverage and indicator research
 
 Reviewed 17 November 2026. This document distinguishes publisher-confirmed cheat categories, defensive platform analysis, implemented checks and unverified device behavior. It is not a current cheat download catalogue or a universal detection database.
 

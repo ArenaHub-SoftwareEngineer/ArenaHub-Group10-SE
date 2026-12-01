@@ -41,7 +41,7 @@ export const SpectatorLayout: React.FC<SpectatorLayoutProps> = ({
     ] },
     // Guests who joined with a student invite watch and comment; competing and Arena AI are for campus accounts.
     ...(campus ? [{ label: 'Compete', items: [
-      { id: 'integrity', label: 'Anti-cheat', icon: ShieldCheck, keywords: 'required scan companion android windows fair play appeal' },
+      { id: 'integrity', label: 'Fair play', icon: ShieldCheck, keywords: 'fair play check anti-cheat required scan companion android windows fair play appeal' },
     ] }] : []),
     { label: 'Account', items: [
       ...(campus ? [{ id: 'ai-assistant', label: 'Assistant', title: 'Arena AI', icon: Bot, keywords: 'assistant ask' }] : []),

@@ -22,7 +22,7 @@ function thisDevice(): MonitorPlatform {
 }
 
 /**
- * The player's anti-cheat page, one step at a time (the same rail as the staff check-in):
+ * The player's fair play check page, one step at a time (the same rail as the staff check-in):
  * choose a game, then the device you play on, then an optional practice scan, then match-day check-in.
  */
 export function PlayerAntiCheat({ matches, teams, initialCaseId }: { matches: Match[]; teams?: Team[]; initialCaseId?: string | null; onSignIn?: () => void }) {
@@ -55,7 +55,7 @@ export function PlayerAntiCheat({ matches, teams, initialCaseId }: { matches: Ma
   const showJoinLink = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || apiOrigin !== location.origin;
 
   return <div className="module-page anticheat-page">
-    <header className="dashboard-page-heading"><div><h1>Anti-cheat</h1><p>Get your device cleared before an official match. Follow the steps one at a time.</p></div></header>
+    <header className="dashboard-page-heading"><div><h1>Fair play check</h1><p>Get your device cleared before an official match. Follow the steps one at a time.</p></div></header>
 
     <section className="operations-section anticheat-flow" aria-labelledby="anticheat-step-title">
       <ol className="anticheat-steps" aria-label="Steps">

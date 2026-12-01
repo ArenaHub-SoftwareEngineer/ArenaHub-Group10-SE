@@ -33,7 +33,7 @@ function integrityOrUnavailable(env: Record<string, string | undefined>): expres
   catch (error) {
     const reason = error instanceof Error ? error.message : 'The match monitor could not start.';
     console.error(`[integrity] ${reason}`);
-    return (_req, res) => { res.status(503).set('Cache-Control', 'no-store').json({ error: 'The anti-cheat server is not set up yet. Ask the organizer.' }); };
+    return (_req, res) => { res.status(503).set('Cache-Control', 'no-store').json({ error: 'The fair play check server is not set up yet. Ask the organizer.' }); };
   }
 }
 

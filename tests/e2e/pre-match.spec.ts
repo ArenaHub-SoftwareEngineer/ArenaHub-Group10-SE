@@ -18,12 +18,12 @@ test('staff can save and reload the protected-game DLL policy through the config
   }
 });
 
-test('player anti-cheat walks one step at a time: game, device, practice, check in', async ({ page }, info) => {
+test('player fair play check walks one step at a time: game, device, practice, check in', async ({ page }, info) => {
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.route('https://i.ytimg.com/**', route => route.fulfill({ status: 204 }));
   const errors = watchErrors(page);
   await signIn(page, STUDENT); await page.goto('/#/arena/integrity');
-  await expect(page.getByRole('heading', { name: 'Anti-cheat', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Fair play check', exact: true })).toBeVisible();
   await expect(page.locator('details').filter({ hasText: 'Disputes and appeals' })).not.toHaveAttribute('open', '');
   const flow = page.locator('.anticheat-flow');
   // Step 1: only the game tiles.

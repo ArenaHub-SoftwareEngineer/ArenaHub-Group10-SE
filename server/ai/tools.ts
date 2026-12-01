@@ -75,7 +75,7 @@ const HELP: Record<string, string> = {
   brackets: 'Open Brackets to see each published tournament, its rounds and results. Battle Royale events show placement standings instead of a bracket.',
   live: 'Open Match center for live matches. Each live match has a stream, the score and a live chat for signed-in campus students.',
   chat: 'Live chat is for signed-in campus students. Staff can turn on slow mode, mute or remove viewers, and pin a message. Type @Arena before a question to ask Arena AI about the match.',
-  'fair-play': 'Open Fair play to submit evidence about a match: choose the match, add a replay timestamp and a viewable link. Organizers review every report. At organized matches staff can also pair a player’s device with Match monitor, which flags known cheating tools for a referee to check; a flag is not proof, and referees decide.',
+  'fair-play': 'Open Fair play to submit evidence about a match: choose the match, add a replay timestamp and a viewable link. Organizers review every report. At organized matches staff can also pair a player’s device with the fair play check, which flags known cheating tools for a referee to check; a flag is not proof, and referees decide.',
   admission: 'Personal accounts join as spectators by scanning a campus student\'s invite QR code. Campus accounts can read everything public after signing in.',
   registration: 'Team registration and rosters are handled by facilitators on the organizer side. Only in-game names, roles and colleges are public.',
   account: 'Sign in with your campus Google account. Organizer access is granted by the project administrator only.',
