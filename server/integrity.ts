@@ -385,8 +385,14 @@ export function createIntegrityRouter(env: Record<string, string | undefined>, d
   const checkInRoom = async (req: express.Request, res: express.Response) => {
     const id = String(req.params.id);
     const room = /^[A-Za-z0-9_-]{12}$/.test(id) ? await store.room(id) : undefined;
-    if (room?.verified_checkin && roomOpen(room, store.now())) return room;
-    res.status(404).json({ error: 'This check-in link has expired or closed. Ask your organizer for the current QR.' });
+    const now = store.now();
+    if (room?.verified_checkin && roomOpen(room, now)) return room;
+    // An old QR for a match whose check-in was reopened: point the player at the open room for that match.
+    // The room id is printed in every QR, so this reveals nothing; the rotating code is still required.
+    const current = room?.verified_checkin && room.match_id
+      ? (await store.rooms()).find(item => item.id !== room.id && item.verified_checkin && item.match_id === room.match_id && roomOpen(item, now))
+      : undefined;
+    res.status(404).json({ error: 'This check-in link has expired or closed. Ask your organizer for the current QR.', ...(current ? { movedTo: current.id } : {}) });
   };
   router.get('/device/checkin/:id', h(async (req, res) => {
     if (tooManyLookups(`checkin-info:${clientAddress(req)}`, 120)) { res.status(429).json({ error: 'Wait a moment and try again.' }); return; }

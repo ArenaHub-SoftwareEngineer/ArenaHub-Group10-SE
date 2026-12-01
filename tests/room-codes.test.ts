@@ -641,3 +641,18 @@ test('one school account is one player: checking in as another name moves the ac
   assert.ok(!view.players.some((p: any) => p.flags.some((f: string) => f.startsWith('Same email'))));
   assert.ok(!view.players.find((p: any) => p.slot === 'p1').flags.some((f: string) => f.startsWith('Reset by staff')), 'moving is not a staff reset');
 });
+
+test('an old match check-in QR forwards to the reopened room', async t => {
+  const { call } = await setup(t);
+  const room = (await call('/rooms', { matchId: 'match', verifiedCheckIn: true, hours: 2 })).body;
+
+  // Reopening check-in closes the old room; its QR forwards to the open one, and the new code works on the short address.
+  const reopened = await call('/rooms', { matchId: 'match', verifiedCheckIn: true, hours: 2 });
+  assert.equal(reopened.status, 201, JSON.stringify(reopened.body));
+  const stale = await call(`/device/checkin/${room.id}`, undefined, null);
+  assert.equal(stale.status, 404); assert.equal(stale.body.movedTo, reopened.body.id);
+  const typed = await call('/device/room', { code: reopened.body.code }, null);
+  assert.match(typed.body.checkIn, new RegExp(`room=${reopened.body.id}`));
+  await call(`/rooms/${reopened.body.id}/close`, {});
+  assert.equal((await call(`/device/checkin/${room.id}`, undefined, null)).body.movedTo, undefined, 'nothing open: no forward');
+});

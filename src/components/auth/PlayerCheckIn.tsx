@@ -205,6 +205,35 @@ function PlayerForm({ profile, path }: { profile: AHUser; path: string }) {
   </>;
 }
 
+/** A dead link is not a dead end: the code on the organizer screen finds the open check-in for that match. */
+function ClosedLink() {
+  const [code, setCode] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (code.length !== 8 || busy) { setError('Type all 8 digits.'); return; }
+    setBusy(true); setError('');
+    try {
+      const found = await antiCheatCall<{ checkIn?: string }>('/device/room', { body: { code }, guest: true });
+      if (!found.checkIn) throw new Error('That code is not for a match check-in. Ask your organizer for the current QR.');
+      const next = new URL(found.checkIn), device = qrDevice();
+      if (device) next.searchParams.set('device', device);
+      location.replace(next.href);
+    } catch (err) { setError(errorMessage(err, 'That code did not work.')); setBusy(false); }
+  };
+  return <>
+    <p role="alert">This QR is old or check-in was reopened.</p>
+    <form className="module-form text-left w-full" aria-busy={busy} onSubmit={submit}>
+      <label>Check-in code
+        <input className="checkin-code" value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="00000000"
+          onChange={event => setCode(digitsOnly(event.target.value, 8))} />
+      </label>
+      <p className="field-hint">Type the 8-digit code on the organizer’s screen, or scan the QR shown there now.</p>
+      {error && <p role="alert" className="field-error">{error}</p>}
+      <button className="arena-primary" disabled={busy || code.length !== 8}>{busy ? 'Checking…' : 'Continue'}</button>
+    </form>
+  </>;
+}
+
 export default function PlayerCheckIn({ profile }: { profile?: AHUser }) {
   const [notice] = useState(takeAccountReturn);
   const id = new URLSearchParams(location.search).get('room') || '';
@@ -220,7 +249,14 @@ export default function PlayerCheckIn({ profile }: { profile?: AHUser }) {
     const controller = new AbortController();
     fetch(apiUrl(`/api/integrity${path}`), { signal: controller.signal })
       .then(async response => {
-        if (response.ok) setMatch(((await response.json().catch(() => ({}))) as { match?: MatchInfo }).match || null);
+        const data = await response.json().catch(() => ({})) as { match?: MatchInfo; movedTo?: string };
+        // An old QR for a match whose check-in was reopened: go straight to the open one (the old code is dead too).
+        if (response.status === 404 && data.movedTo && /^[A-Za-z0-9_-]{12}$/.test(data.movedTo)) {
+          const next = new URL(location.href);
+          next.searchParams.set('room', data.movedTo); next.searchParams.delete('code');
+          location.replace(next.href); return;
+        }
+        if (response.ok) setMatch(data.match || null);
         setState(response.ok ? 'open' : response.status === 404 ? 'closed' : 'unreachable');
       })
       .catch(() => { if (!controller.signal.aborted) setState('unreachable'); });
@@ -235,7 +271,7 @@ export default function PlayerCheckIn({ profile }: { profile?: AHUser }) {
       <h1>Player check-in</h1>
       {!secure && <p role="alert">Open the HTTPS check-in link from your organizer.</p>}
       {secure && state === 'loading' && <p role="status">Checking your link…</p>}
-      {state === 'closed' && <p role="alert">This link has expired or closed. Ask your organizer for the current QR.</p>}
+      {state === 'closed' && <ClosedLink />}
       {state === 'unreachable' && <><p role="alert">The check-in service could not be reached.</p><button type="button" className="arena-outline" onClick={() => location.reload()}>Try again</button></>}
       {state === 'open' && (profile ? (match ? <MatchCheckInForm profile={profile} path={path} match={match} /> : <PlayerForm profile={profile} path={path} />)
         : match?.noSignIn && <MatchCheckInForm path={path} match={match} onSignIn={() => setSignIn(true)} />)}
