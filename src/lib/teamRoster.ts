@@ -6,6 +6,7 @@
  *   public roster  -> id, IGN, role, photo        (everyone admitted can read it)
  *   private roster -> full name, school email, ... (staff only; check-in matches the school email)
  */
+import { studentKey } from './playerHistory';
 import type { PrivateRosterPlayer, PublicPlayer } from './data/tournamentDocs';
 import { publicationGameKey } from './bracketPublication';
 import { CAMPUS_DOMAIN, hasCampusEmail } from './institution';
@@ -17,8 +18,10 @@ export interface RosterRow {
   ign: string;
   role: string;
   schoolEmail: string;
-  /** Kept from the private roster so an edit never drops data this form does not show. */
+  /** Optional. Links this player's entries across seasons (lib/playerHistory). Stays in the staff-only roster. */
   studentId?: string;
+  /** The public id the student ID resolved to when this roster was last saved. */
+  personId?: string;
   section?: string;
   gameAccountId?: string;
 }
@@ -85,6 +88,7 @@ export function rowsFromRosters(publicPlayers: PublicPlayer[], privatePlayers: P
       id: player.id, photo: safePhoto(player.avatarUrl), fullName: secret?.fullName || '', ign: player.ign || '',
       role: substitute ? SUBSTITUTE : player.role || 'Player', schoolEmail: secret?.schoolEmail || '',
       ...(secret?.studentId ? { studentId: secret.studentId } : {}),
+      ...(player.personId ? { personId: player.personId } : {}),
       ...(secret?.section ? { section: secret.section } : {}),
       ...(secret?.gameAccountId ? { gameAccountId: secret.gameAccountId } : {}),
     };
@@ -101,7 +105,10 @@ export function rosterProblem(rows: RosterRow[], game: GameRef): string {
     if (!row.ign.trim()) return `Add the in-game name of player ${index + 1}.`;
     if (row.fullName.trim().length > 100 || row.ign.trim().length > 40) return `Shorten the name of ${who}.`;
     if (row.schoolEmail.trim() && !hasCampusEmail(row.schoolEmail.trim())) return `Use a @${CAMPUS_DOMAIN} email for ${who}, or leave it blank.`;
+    if (row.studentId?.trim() && !studentKey(row.studentId)) return `Check the student ID of ${who}: letters, digits and dashes only (like 2021-01234).`;
   }
+  const ids = rows.map(row => studentKey(row.studentId)).filter(Boolean);
+  if (new Set(ids).size !== ids.length) return 'Two players use the same student ID.';
   const igns = rows.map(row => key(row.ign));
   const twice = igns.find((ign, i) => igns.indexOf(ign) !== i);
   if (twice) return `Two players use the in-game name "${rows[igns.indexOf(twice)].ign.trim()}".`;
@@ -115,10 +122,11 @@ export function rosterProblem(rows: RosterRow[], game: GameRef): string {
 export function splitRoster(rows: RosterRow[]): { publicPlayers: PublicPlayer[]; privatePlayers: PrivateRosterPlayer[] } {
   const publicPlayers = rows.map(row => {
     const photo = safePhoto(row.photo);
-    return { id: row.id, ign: row.ign.trim(), role: row.role, isVerified: true, ...(photo ? { avatarUrl: photo } : {}) };
+    return { id: row.id, ign: row.ign.trim(), role: row.role, isVerified: true, ...(photo ? { avatarUrl: photo } : {}),
+      ...(row.personId && studentKey(row.studentId) ? { personId: row.personId } : {}) };
   });
   const privatePlayers = rows.map(row => ({
-    fullName: row.fullName.trim(), schoolEmail: row.schoolEmail.trim().toLowerCase(), studentId: row.studentId || '', section: row.section || '',
+    fullName: row.fullName.trim(), schoolEmail: row.schoolEmail.trim().toLowerCase(), studentId: (row.studentId || '').trim(), section: row.section || '',
     ign: row.ign.trim(), role: row.role, substitute: row.role === SUBSTITUTE,
     ...(row.gameAccountId ? { gameAccountId: row.gameAccountId } : {}),
   }));

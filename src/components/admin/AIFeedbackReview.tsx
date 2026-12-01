@@ -19,7 +19,7 @@ export function AIFeedbackReview() {
   const helpful = items.length ? Math.round(((items.length - down) / items.length) * 100) : null;
 
   return <>
-    <button type="button" className="arena-outline ai-feedback-open" onClick={() => setOpen(true)}>
+    <button type="button" className="arena-outline ai-feedback-open" aria-label={`Answer feedback${down ? ` (${down})` : ""}`} onClick={() => setOpen(true)}>
       <ThumbsDown size={15} /> Answer feedback{down ? ` (${down})` : ''}
     </button>
     <Modal open={open} title="Arena AI answer feedback" description={helpful === null ? 'No ratings yet.' : `${helpful}% of the latest ${items.length} rated answers were marked helpful.`} onClose={() => setOpen(false)} className="ai-feedback-dialog">

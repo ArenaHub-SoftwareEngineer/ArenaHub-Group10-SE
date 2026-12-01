@@ -66,7 +66,7 @@ export function publicBracket(draft: BracketDraft): BracketDraft {
   const publicTeam = (team?: Team): Team | undefined => team ? { id:team.id,name:team.name,collegeId:team.collegeId,collegeCode:team.collegeCode,
     gameId:team.gameId,gameMode:team.gameMode,seed:team.seed,winRate:team.winRate,record:team.record,isBye:team.isBye,
     players:team.players.map(player => ({ id:player.id,name:player.name,ign:player.ign,role:player.role,collegeId:player.collegeId,
-      isVerified:player.isVerified,avatarUrl:safePlayerImage(player.avatarUrl),rank:player.rank,
+      isVerified:player.isVerified,personId:player.personId,avatarUrl:safePlayerImage(player.avatarUrl),rank:player.rank,
       peakRank:player.peakRank ? {tier:player.peakRank.tier,division:player.peakRank.division,value:player.peakRank.value,unit:player.peakRank.unit} : undefined,
       yearLevel:player.yearLevel,department:player.department,program:player.program,bio:player.bio,
       samplePortrait:player.isSampleProfile ? player.samplePortrait : undefined,isSampleProfile:player.isSampleProfile,

@@ -150,6 +150,15 @@ service cloud.firestore {
         allow read, write: if activeStaff();
       }
     }
+    // Player history: student ID -> random public personId. Staff only; the id never changes once given.
+    match /people/{key} {
+      allow read: if activeStaff();
+      allow create: if activeStaff() && key.size() <= 30
+        && request.resource.data.keys().hasOnly(['personId', 'updatedAt'])
+        && request.resource.data.personId is string && request.resource.data.personId.matches('p[0-9a-f]{19}')
+        && request.resource.data.updatedAt == request.time;
+      allow update, delete: if false;
+    }
     match /publications/{key} {
       allow read: if activeStaff();
       allow write: if activeStaff()
@@ -180,11 +189,45 @@ service cloud.firestore {
         && request.resource.data.isFeatured is bool;
       allow delete: if activeStaff();
     }
+    // Hall of champions: one winner per year and game, typed by staff. A public record, so anyone can read it.
+    function optionalText(data, key, max) { return !(key in data) || (data[key] is string && data[key].size() <= max); }
+    match /hallOfFame/{id} {
+      allow read: if true;
+      allow create, update: if activeStaff()
+        && request.resource.data.keys().hasOnly(['year', 'game', 'teamName', 'collegeCode', 'runnerUp', 'detail', 'photo', 'updatedAt'])
+        && request.resource.data.year is int && request.resource.data.year >= 2000 && request.resource.data.year <= 2100
+        && request.resource.data.game in ['mlbb', 'codm-mp', 'codm-br', 'dota2']
+        && id == string(request.resource.data.year) + '_' + request.resource.data.game
+        && request.resource.data.teamName is string && request.resource.data.teamName.size() >= 2 && request.resource.data.teamName.size() <= 60
+        && optionalText(request.resource.data, 'collegeCode', 12)
+        && optionalText(request.resource.data, 'runnerUp', 60)
+        && optionalText(request.resource.data, 'detail', 120)
+        && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() <= 360000
+          && request.resource.data.photo.matches('data:image/(jpeg|webp|png);base64,.*')))
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if activeStaff();
+    }
     match /users/{uid}/drafts/{draftId} {
       allow read, delete: if ownsProfile(uid) && activeStaff();
       allow create, update: if ownsProfile(uid) && activeStaff()
         && request.resource.data.keys().hasOnly(['draft', 'savedAt'])
         && request.resource.data.draft.id == draftId && request.resource.data.savedAt == request.time;
+    }
+    // Arena AI chats, synced across the owner's devices. Private: staff and admins cannot read them.
+    match /users/{uid}/aiChats/{chatId} {
+      allow read, delete: if ownsProfile(uid);
+      allow create, update: if ownsProfile(uid) && activeAccount() && chatId.size() <= 160
+        && request.resource.data.keys().hasOnly(['title', 'createdAt', 'updatedAt', 'messages', 'savedAt'])
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
+        && request.resource.data.createdAt is number && request.resource.data.updatedAt is number
+        && request.resource.data.messages is string && request.resource.data.messages.size() <= 700000
+        && request.resource.data.savedAt == request.time;
+    }
+    match /users/{uid}/aiChatSettings/{id} {
+      allow read: if ownsProfile(uid);
+      allow create, update: if ownsProfile(uid) && activeAccount() && id == 'main'
+        && request.resource.data.keys().hasOnly(['retentionDays', 'seenAt'])
+        && request.resource.data.retentionDays in [0, 30, 90, 180] && request.resource.data.seenAt == request.time;
     }
     // ---- Live match chat ----
     // Every staff moderation write names an audit event created in the same batch.

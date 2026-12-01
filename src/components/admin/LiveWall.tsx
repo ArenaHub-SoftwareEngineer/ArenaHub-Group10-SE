@@ -22,7 +22,7 @@ export interface WallMatch {
 }
 interface RoomState { paused: boolean; by?: string; at?: number; note?: string }
 interface RelayStream { path: string; sessionId: string; name: string; team: string }
-interface Tile { id: string; name: string; team: string; color: string; sessionId?: string; participant?: Participant; track?: TrackReference; relay?: RelayFeed }
+interface Tile { id: string; name: string; team: string; color: string; sessionId?: string; participant?: Participant; track?: TrackReference; relay?: RelayFeed; lostAt?: number }
 interface Team { name: string; color: string; tiles: Tile[] }
 
 const PLATFORM: Record<string, string> = { android: 'Android', pc: 'PC', ios: 'iPhone' };
@@ -96,6 +96,14 @@ function useScrollLock() {
   }, []);
 }
 
+/** How long a screen that was live has been gone. A referee decides what it means; players can resume by themselves. */
+function LostFor({ since }: { since: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+  const seconds = Math.max(0, Math.floor((now - since) / 1000));
+  return <>Screen dropped {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} ago</>;
+}
+
 function Signal({ participant }: { participant: Participant }) {
   const { quality } = useConnectionQualityIndicator({ participant });
   if (quality !== ConnectionQuality.Poor && quality !== ConnectionQuality.Lost) return null;
@@ -164,7 +172,7 @@ function ScreenTile({ tile, spotlight, maximized, compact, size, onSpotlight, on
       ? <VideoTrack trackRef={tile.track} className="lw-video" aria-label={`${tile.name} game screen`} />
       : tile.relay ? <RelayVideo feed={tile.relay} label={`${tile.name} game screen (iPhone)`} />
       : <div className="lw-placeholder"><span className="lw-avatar" aria-hidden="true">{initials(tile.name)}</span>
-        {!compact && <span className="lw-placeholder-note">{state === 'connected' ? 'Connected, not sharing yet' : 'Not sharing'}</span>}</div>}
+        {!compact && <span className="lw-placeholder-note">{tile.lostAt ? <LostFor since={tile.lostAt} /> : state === 'connected' ? 'Connected, not sharing yet' : 'Not sharing'}</span>}</div>}
     <button type="button" className="lw-hit" onClick={tap}
       aria-label={maximized ? `Exit full screen: ${tile.name}` : spotlight ? `Back to grid from ${tile.name}` : `Spotlight ${tile.name}`} aria-pressed={maximized ? undefined : spotlight} />
     {!compact && <div className="lw-actions">
@@ -225,7 +233,16 @@ function Wall({ match, manage, facilitators, onBack, onEditFacilitators, onRepor
     }).filter(team => team.tiles.length);
   }, [participants, screens, iphones, match.seats]);
 
+  // Seen live on this wall and gone now. Keyed by player, because a seat's tile id changes when its player leaves.
+  const lost = useRef(new Map<string, number>()), seenLive = useRef(new Set<string>());
   const tiles = teams.flatMap(team => team.tiles);
+  for (const tile of tiles) {
+    const who = tile.team + '/' + tile.name;
+    if (tile.track || tile.relay) { seenLive.current.add(who); lost.current.delete(who); }
+    else if (seenLive.current.has(who) && !lost.current.has(who)) lost.current.set(who, Date.now());
+    tile.lostAt = lost.current.get(who);
+  }
+  const dropped = tiles.filter(tile => tile.lostAt);
   const sharing = tiles.filter(tile => tile.track || tile.relay).length;
   const focused = tiles.find(tile => tile.id === spotlight);
   const big = tiles.find(tile => tile.id === maximized);
@@ -271,6 +288,8 @@ function Wall({ match, manage, facilitators, onBack, onEditFacilitators, onRepor
       </div>
     </header>
     {state.paused && <p className="lw-paused" role="alert"><strong>Match paused</strong>{state.by && ` by ${state.by}`}{state.at && ` at ${new Date(state.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}. Players see a pause notice on their device.{state.note && ` Reason: ${state.note}`}</p>}
+
+    {dropped.length > 0 && <p className="lw-paused" role="alert"><strong>{dropped.length === 1 ? `${dropped[0].name}'s screen dropped` : `${dropped.length} screens dropped`}</strong>. {dropped.length > 1 ? dropped.map(tile => tile.name).join(', ') + '. ' : ''}They can resume from their phone.</p>}
 
     <div ref={area} className="lw-area">
       {big ? <div className="lw-full"><ScreenTile key={big.id} {...tileProps(big)} />

@@ -50,7 +50,7 @@ function timestamp(value: unknown, fallback: number): number {
   return Number.isFinite(date) && date > 0 ? date : fallback;
 }
 const lastMessageTime = (messages: ChatMessage[], fallback: number) => messages.reduce((latest, message) => Math.max(latest, message.timestamp), 0) || fallback;
-function parseThread(value: unknown, now: number): ChatThread | null {
+export function parseThread(value: unknown, now: number): ChatThread | null {
   if (!value || typeof value !== 'object') return null;
   const input = value as Record<string, unknown>;
   if (typeof input.id !== 'string' || !Array.isArray(input.messages)) return null;

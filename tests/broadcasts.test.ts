@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildEmbedUrl,streamWatchUrl,broadcastWatchUrl,matchBroadcasts,parseBroadcastLink,validateBroadcastLinks,updateBroadcastLinks,isWatchableLiveMatch,liveBroadcastFields,type BroadcastLink} from '../src/lib/streamUtils';
+import {buildEmbedUrl,streamWatchUrl,broadcastWatchUrl,matchBroadcasts,parseBroadcastLink,validateBroadcastLinks,updateBroadcastLinks,isWatchableLiveMatch,channelEmbedUrl,liveBroadcastFields,type BroadcastLink} from '../src/lib/streamUtils';
 import type {BracketDraft,Match} from '../src/lib/types';
 const yt='https://www.youtube.com/watch?v=0P41gTF-Nl4',fb='https://www.facebook.com/ArenaHub/videos/12345/',tt='https://www.tiktok.com/@arenahub/live';
 test('new broadcasts need one embeddable link; the thumbnail is optional and the delay is kept', () => {
@@ -10,7 +10,15 @@ test('new broadcasts need one embeddable link; the thumbnail is optional and the
   assert.equal(liveBroadcastFields(yt, undefined, 120).broadcastDelaySeconds, 120);
   assert.equal(liveBroadcastFields(yt, undefined, 999).broadcastDelaySeconds, 0);
   assert.throws(() => liveBroadcastFields(yt, 'https://evil.example/x.jpg'), /could not be used/);
-  assert.throws(() => liveBroadcastFields(tt, thumbnail), /play in ArenaHub/);
+  assert.throws(() => liveBroadcastFields('not a link'), /public link/);
+  for (const url of [tt, 'https://www.twitch.tv/arenahub', 'https://kick.com/arenahub', 'https://fb.watch/abc123/', 'https://www.facebook.com/share/v/abc123/']) {
+    const fields = liveBroadcastFields(url, thumbnail);
+    assert.equal(fields.streamUrl, '', url);
+    assert.equal(isWatchableLiveMatch(fields), true, url);
+  }
+  assert.equal(channelEmbedUrl('https://www.twitch.tv/arenahub', 'arenahub-esports.web.app'), 'https://player.twitch.tv/?channel=arenahub&parent=arenahub-esports.web.app&autoplay=true&muted=true');
+  assert.equal(channelEmbedUrl('https://kick.com/arenahub', 'localhost'), 'https://player.kick.com/arenahub?autoplay=true&muted=true');
+  for (const url of ['https://twitch.tv.evil.test/arenahub', 'https://www.twitch.tv/directory', 'https://www.twitch.tv/a/b', tt]) assert.equal(channelEmbedUrl(url, 'localhost'), null, url);
   for (const [url, platform] of [[yt, 'youtube'], [fb, 'facebook']]) {
     const fields = liveBroadcastFields(url, thumbnail);
     assert.equal(fields.status, 'live');

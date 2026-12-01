@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { Match } from '../../lib/types';
-import { broadcastPlatformLabel, preferredMatchBroadcast } from '../../lib/streamUtils';
+import { broadcastPlatformLabel, channelEmbedUrl, preferredMatchBroadcast } from '../../lib/streamUtils';
 import { ExternalLink, RotateCcw, VideoOff } from 'lucide-react';
 import './Broadcasting.css';
 import { ArenaHero } from '../three/ArenaHero';
@@ -11,7 +11,8 @@ export function BroadcastPlayer({ match, compact = false, preview = false }: { m
   const [loadedKey, setLoadedKey] = useState('');
   const current = preferredMatchBroadcast(match);
   const provider = current && broadcastPlatformLabel(current);
-  const source = current?.embedUrl ? new URL(current.embedUrl) : null;
+  const embed = current && (current.embedUrl ?? channelEmbedUrl(current.url, window.location.hostname));
+  const source = embed ? new URL(embed) : null;
   // Multi-view loads only the matches selected by the viewer, with manual playback.
   if (source && compact) source.searchParams.set('autoplay', current?.platform === 'youtube' ? '0' : 'false');
   const playerKey = source ? `${source.href}:${attempt}` : '';

@@ -2,10 +2,11 @@ import React, { useId, useState } from 'react';
 import type { Team } from '../../lib/types';
 import { publicPlayerProfile, type DisplayRank, type PublicPlayerProfile } from '../../lib/playerProfiles';
 import { Modal } from '../ui/Modal';
-import { Check, ChevronLeft, ChevronRight, BookOpen, Building2, Swords, Users, Star } from '../ui/Icons';
+import { Check, ChevronLeft, ChevronRight, BookOpen, Building2, Swords, Users, Star, Trophy } from '../ui/Icons';
 import { CollegeLogo } from '../common/CollegeLogo';
 import { rankGame } from '../../lib/gameRanks';
 import { RankGuide } from './RankGuide';
+import { historyOf, RESULT_LABEL, type HistoryEntry } from '../../lib/playerHistory';
 
 function PlayerPhoto({ profile, className = '' }: { profile: PublicPlayerProfile; className?: string }) {
   const [failed, setFailed] = useState(false);
@@ -24,7 +25,21 @@ export function RankBadge({ rank }: { rank: DisplayRank | null }) {
     {rank.value !== undefined ? <span className="player-rank-value">{rank.unit === 'stars' && <Star size={12} />}<b>{rank.value.toLocaleString('en-US')}</b>{rank.unit !== 'stars' && <small>{rank.unit}</small>}</span> : rank.image && rank.division ? <span className="player-rank-value">{rank.division}</span> : null}
   </span>;
 }
-export function PlayerRoster({ team }: { team: Team }) {
+/** The seasons one player took part in, newest first. Shown only for players linked by student ID. */
+function PlayerSeasons({ entries }: { entries: HistoryEntry[] }) {
+  if (!entries.length) return null;
+  const titles = entries.filter(entry => entry.result === 'champion').length;
+  return <section className="player-seasons" aria-label="Seasons">
+    <h3>Seasons <small>{entries.length} {entries.length === 1 ? 'event' : 'events'}{titles ? ` · ${titles} ${titles === 1 ? 'title' : 'titles'}` : ''}</small></h3>
+    <ol>{entries.map(entry => <li key={entry.bracketId} className={`is-${entry.result}`}>
+      <span className="player-season-name">{entry.season}{entry.current && entry.season !== 'This season' ? <em>Now</em> : null}</span>
+      <span className="player-season-event"><strong>{entry.gameName}</strong><small>{entry.teamName} · {entry.ign}{entry.role ? ` · ${entry.role}` : ''}</small></span>
+      <span className="player-season-result">{entry.result === 'champion' && <Trophy size={13} aria-hidden="true" />}{RESULT_LABEL[entry.result]}</span>
+    </li>)}</ol>
+  </section>;
+}
+
+export function PlayerRoster({ team, history }: { team: Team; history?: Map<string, HistoryEntry[]> }) {
   const profiles = team.players.map(player => publicPlayerProfile(player,team));
   const [selected, setSelected] = useState<number | null>(null);
   const [guide,setGuide] = useState(false);
@@ -48,6 +63,7 @@ export function PlayerRoster({ team }: { team: Team }) {
       {profile.rank?.isPeak && profile.recordedRank && <div className="player-recorded-rank"><span>Recorded rank</span><RankBadge rank={profile.recordedRank}/></div>}
       {game && <button type="button" className="profile-rank-guide-button" aria-haspopup="dialog" onClick={()=>setGuide(true)}>Explore {profile.rank?.tier || 'game'} rank <ChevronRight size={15}/></button>}
       <p className="profile-footnote">Rank supplied with the roster · not synced to the game publisher.</p>
+      {history && <PlayerSeasons entries={historyOf(history, team.players[selected ?? lastSelected] || {})} />}
       {profile.bio && <div className="player-profile-bio"><h3>About {profile.ign}</h3><p>{profile.bio}</p></div>}
       <div className="player-profile-team"><CollegeLogo code={profile.teamCode || team.collegeCode} size="sm" /><div><small>Team</small><strong>{profile.teamName}</strong></div><span>{profile.teamCode}</span></div>
       {profile.rank && !profile.rank.isPeak && <p className="profile-footnote">A career high hasn’t been added yet. This is the recorded rank.</p>}

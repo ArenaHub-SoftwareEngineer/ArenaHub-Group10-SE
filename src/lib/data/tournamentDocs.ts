@@ -41,6 +41,8 @@ export interface TournamentDoc {
 
 export interface PublicPlayer {
   id: string; ign: string; role: string; isVerified: boolean;
+  /** Links one student's entries across tournaments. Random; the student ID stays in the staff-only people collection. */
+  personId?: string;
   rank?: string; peakRank?: Player['peakRank']; avatarUrl?: string; signatureHero?: string;
   stats?: Player['stats'];
 }
@@ -69,6 +71,7 @@ export function teamRef(team?: Team): PublicTeamRef | undefined {
 export function publicPlayer(player: Player): PublicPlayer {
   return clean({
     id: player.id, ign: player.ign || 'Player', role: player.role || 'Player', isVerified: player.isVerified === true,
+    personId: player.personId,
     rank: player.rank, avatarUrl: safePlayerImage(player.avatarUrl), signatureHero: player.signatureHero,
     peakRank: player.peakRank ? { tier: player.peakRank.tier, division: player.peakRank.division, value: player.peakRank.value, unit: player.peakRank.unit } : undefined,
     stats: player.stats ? { kda: player.stats.kda, winRate: player.stats.winRate, matchesPlayed: player.stats.matchesPlayed, record: player.stats.record } : undefined,

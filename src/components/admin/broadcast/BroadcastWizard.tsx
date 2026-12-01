@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { Match, User } from '../../../lib/types';
-import { BROADCAST_DELAYS, broadcastDelayLabel, broadcastPlatformLabel, broadcastThumbnails, canBroadcastMatch, safeBroadcastDelay, embeddedBroadcastSource, isWatchableLiveMatch, preferredMatchBroadcast, safeThumbnailUrl } from '../../../lib/streamUtils';
+import { BROADCAST_DELAYS, DEFAULT_BROADCAST_DELAY, broadcastDelayLabel, broadcastPlatformLabel, broadcastThumbnails, canBroadcastMatch, safeBroadcastDelay, channelEmbedUrl, parseBroadcastLink, isWatchableLiveMatch, preferredMatchBroadcast, safeThumbnailUrl } from '../../../lib/streamUtils';
 import { uploadBroadcastThumbnail } from '../../../lib/thumbnailUpload';
 import { bracketScheduleLabel } from '../../../lib/calendar';
 import { errorMessage } from '../../../lib/errors';
@@ -36,16 +36,17 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
   const { draft, hasDraft, edit, discard } = useBroadcastDraft(userId, selected.id);
   const url = draft.url ?? preferredMatchBroadcast(selected)?.url ?? '';
   const title = draft.title ?? selected.streamTitle ?? matchTitle(selected);
-  const source = embeddedBroadcastSource(url);
+  const source = parseBroadcastLink(url);
+  const plays = Boolean(source && (source.embedUrl || channelEmbedUrl(source.url, window.location.hostname)));
   const sourceUrl = source?.url;
   const invalidLink = Boolean(url.trim() && !source);
   const savedThumbnail = selected.thumbnail?.source === 'custom' ? selected.thumbnail.url : undefined;
   const uploaded = safeThumbnailUrl(draft.customThumb ?? savedThumbnail) ?? '';
   // The live's own thumbnail is the default; an uploaded picture is optional.
   const thumbChoice = draft.thumbChoice ?? (selected.thumbnail?.source === 'custom' && uploaded ? 'custom' : 'stream');
-  const liveThumb = source ? broadcastThumbnails({ status: 'live', streamUrl: source.embedUrl })[0] : undefined;
+  const liveThumb = source ? broadcastThumbnails({ status: 'live', streamUrl: source.embedUrl ?? undefined })[0] : undefined;
   const thumbnail = thumbChoice === 'custom' ? uploaded : '';
-  const delay = safeBroadcastDelay(draft.delay ?? selected.broadcastDelaySeconds);
+  const delay = safeBroadcastDelay(draft.delay ?? selected.broadcastDelaySeconds ?? DEFAULT_BROADCAST_DELAY);
   const onAir = isWatchableLiveMatch(selected);
   const disabled = busy || uploading || !canBroadcastMatch(selected);
   const previewing = open && source && previewUrl === source.url;
@@ -108,13 +109,13 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
               </span>
             </label>
             <p id="bw-url-state" className={invalidLink ? 'field-error' : 'field-hint'} role={invalidLink ? 'status' : undefined}>
-              {invalidLink ? 'Use a public YouTube or Facebook video link that can play in ArenaHub.'
-                : source ? `${broadcastPlatformLabel(source)} · Plays in ArenaHub`
-                : 'Paste a public YouTube or Facebook live video link.'}
+              {invalidLink ? 'Paste the public link of the live itself, starting with https://.'
+                : source ? `${broadcastPlatformLabel(source)} · ${plays ? 'Plays in ArenaHub' : 'Viewers tap Watch stream to open it'}`
+                : 'Facebook, YouTube, TikTok, Twitch, Kick or any public live link.'}
             </p>
           </div>
           <section className="bw-preview" aria-label="Broadcast preview">
-            {previewing ? <BroadcastPlayer match={{ ...selected, streamUrl: source.embedUrl, broadcastLinks: undefined }} preview />
+            {previewing ? <BroadcastPlayer match={{ ...selected, streamUrl: source.embedUrl ?? undefined, broadcastLinks: source.embedUrl ? undefined : [{ platform: source.platform, url: source.url }] }} preview />
               : <div className="bw-preview-placeholder">
                 {artwork && <img src={artwork} alt="" />}
                 <span><Eye size={22} aria-hidden="true" /><strong>{source ? 'Opening preview…' : 'Preview appears when you paste a link'}</strong></span>

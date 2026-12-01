@@ -224,3 +224,40 @@
 .app-shell .tm-champ-text small { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
 .app-shell .tm-champ-text strong { font-size: var(--fs-lg, 18px); font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; }
 .app-shell .tm-champ-text span { font-size: var(--fs-sm); color: var(--text-secondary, var(--text-muted)); overflow-wrap: anywhere; }
+
+/* Under a player linked by student ID */
+.app-shell .tm-linked { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-xs); color: var(--text-muted); }
+.app-shell .tm-linked svg { flex: none; color: var(--info); }
+
+/* ---------- Add team pop-up ---------- */
+.arena-dialog.tm-add-dialog { max-width: 720px; }
+.tm-add-games { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; margin-bottom: 18px; }
+.tm-add-game {
+  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px; border-radius: 12px; cursor: pointer; text-align: left;
+  border: 1px solid var(--border); background: var(--surface-soft); color: var(--text-primary); font: inherit;
+}
+.tm-add-game:hover { border-color: var(--border-strong); }
+.tm-add-game.is-on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, var(--surface-soft)); }
+.tm-add-game:focus-visible, .tm-add-college:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tm-add-game img { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; flex: none; }
+.tm-add-game span { display: grid; gap: 1px; min-width: 0; }
+.tm-add-game strong { font-size: var(--fs-sm); font-weight: 800; line-height: 1.15; }
+.tm-add-game small { color: var(--text-muted); font-size: var(--fs-xs); }
+.tm-add-form { display: grid; gap: 14px; }
+.tm-add-count { margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); }
+.tm-add-colleges { margin: 0; padding: 0; border: 0; min-width: 0; }
+.tm-add-colleges legend { padding: 0; margin-bottom: 8px; font-size: var(--fs-sm); font-weight: 700; color: var(--text-primary); }
+.tm-add-colleges [role="radiogroup"] { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tm-add-college {
+  display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; cursor: pointer; text-align: left; font: inherit; color: var(--text-primary);
+  border: 1px solid color-mix(in srgb, var(--crest) 35%, var(--border)); background: var(--surface-soft);
+}
+.tm-add-college b { font-size: var(--fs-md); font-weight: 900; }
+.tm-add-college small { color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.25; }
+.tm-add-college.is-on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, var(--surface-soft)); }
+.tm-add-name { display: grid; gap: 6px; font-size: var(--fs-sm); font-weight: 700; }
+.tm-add-done, .tm-add-bracket { display: grid; gap: 4px; }
+.tm-add-done { grid-template-columns: auto 1fr; align-items: start; gap: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft); }
+.tm-add-done svg { color: var(--success); margin-top: 2px; }
+.tm-add-done p, .tm-add-bracket p { margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.5; }
+.tm-add-done strong, .tm-add-bracket strong { display: block; color: var(--text-primary); }

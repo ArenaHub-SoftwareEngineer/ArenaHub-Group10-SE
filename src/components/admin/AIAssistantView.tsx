@@ -16,7 +16,9 @@ interface AIAssistantViewProps {
   onOpenBrackets?: () => void;
 }
 
+const ORGANIZER_SUGGESTIONS = ['Which matches are live now?', 'What is on the schedule today?', 'Show the standings', 'Who plays next?'];
+
 /** The organizer workspace's Arena AI: the same assistant, plus the staff review of answer ratings. */
 export const AIAssistantView: React.FC<AIAssistantViewProps> = (props) => (
-  <SpectatorAIView {...props} headerActions={<AIFeedbackReview />} />
+  <SpectatorAIView {...props} suggestions={ORGANIZER_SUGGESTIONS} headerActions={<AIFeedbackReview />} />
 );

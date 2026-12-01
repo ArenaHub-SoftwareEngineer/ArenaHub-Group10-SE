@@ -32,7 +32,7 @@
   }
 
   el('start').onclick = async () => {
-    const { Room, RoomEvent, ScreenSharePresets, Track } = window.LivekitClient;
+    const { Room, RoomEvent, Track } = window.LivekitClient;
     el('start').disabled = true;
     status('Connecting…');
     const next = new Room({
@@ -42,9 +42,9 @@
         // H.264 lets most PCs use the graphics card's video encoder instead of the CPU the game needs.
         // Browsers built without H.264 (some Chromium builds) fall back to VP8.
         videoCodec: (window.RTCRtpSender?.getCapabilities?.('video')?.codecs || []).some(codec => /h264/i.test(codec.mimeType)) ? 'h264' : 'vp8',
-        screenShareEncoding: { maxBitrate: 1_700_000, maxFramerate: 15 },
-        // The small layer feeds the grid; the 720p layer is sent only while someone enlarges this player.
-        screenShareSimulcastLayers: [ScreenSharePresets.h360fps15],
+        screenShareEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 },
+        // One encode only, so the game keeps the rest of the PC.
+        simulcast: false,
         degradationPreference: 'maintain-framerate',
       },
     });
@@ -64,7 +64,7 @@
       const publication = await next.localParticipant.setScreenShareEnabled(true, {
         audio: false,
         video: { displaySurface: 'monitor' },
-        resolution: { width: 1280, height: 720, frameRate: 15 },
+        resolution: { width: 1280, height: 720, frameRate: 30 },
         contentHint: 'motion',
         selfBrowserSurface: 'exclude',
         surfaceSwitching: 'exclude',
@@ -98,7 +98,28 @@
   const wizard = el('iosWizard');
   const steps = [...wizard.querySelectorAll('.wiz-step')];
   const stepKey = 'arenahub-pov-ios-step';
-  let step = 1, relayReady = false, liveTimer = 0;
+  let step = 1, relayReady = false, liveTimer = 0, wasLive = false;
+  // Three things that stop an iPhone from locking. Ticks are remembered on this phone.
+  const safeKey = 'arenahub-iphone-safe';
+  const safeCards = [...document.querySelectorAll('[data-safe]')];
+  let safeDone = [];
+  try { safeDone = JSON.parse(localStorage.getItem(safeKey) || '[]'); } catch { safeDone = []; }
+  if (!Array.isArray(safeDone)) safeDone = [];
+  function showSafe() {
+    const next = safeCards.find(card => !safeDone.includes(card.dataset.safe));
+    safeCards.forEach(card => { card.hidden = card !== next; });
+    el('safeCount').textContent = next ? 'Lock protection: ' + (safeCards.indexOf(next) + 1) + ' of ' + safeCards.length : 'Lock protection is on';
+    el('safeRedo').hidden = !!next;
+  }
+  el('iosSafe').addEventListener('click', event => {
+    const button = event.target instanceof Element && event.target.closest('[data-safe-done]');
+    if (button) safeDone.push(button.closest('[data-safe]').dataset.safe);
+    else if (event.target === el('safeRedo')) safeDone = [];
+    else return;
+    try { localStorage.setItem(safeKey, JSON.stringify(safeDone)); } catch { /* private mode */ }
+    showSafe();
+  });
+  showSafe();
   function showStep(next, back) {
     step = Math.min(Math.max(next, 1), steps.length);
     try { sessionStorage.setItem(stepKey, String(step)); } catch { /* private mode */ }
@@ -131,8 +152,12 @@
       const state = await api('relay/status');
       if (step !== steps.length) return;
       // This phone's broadcast reached ArenaHub: it is set up, and next time it skips the steps.
-      if (state.live) { remember(); liveState('Your screen is live. Facilitators can see you.', 'ok'); }
+      if (state.live) { remember(); wasLive = true; liveState('Your screen is live. Facilitators can see you.', 'ok'); }
+      else if (wasLive && !state.error) liveState('Your screen stopped. Tap Resume in PRISM.', 'off');
       else liveState(state.error || 'Waiting for your broadcast');
+      el('iosOpen').textContent = state.live ? 'Open PRISM' : wasLive && !state.error ? 'Resume in PRISM' : 'Open PRISM and go live';
+      document.body.classList.toggle('screen-lost', !state.live && wasLive && !state.error);
+      el('iosSafe').hidden = !state.live && wasLive && !state.error;
     } catch (e) {
       if (step !== steps.length) return;
       liveState(e.message, 'off');

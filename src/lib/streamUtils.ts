@@ -73,6 +73,9 @@ export function broadcastWatchUrl(input:string,platform:BroadcastPlatform):strin
     url.hash = '';
     return url.href;
   }
+  // Facebook's Share button gives short links that do not embed; they still open the live.
+  if (platform === 'facebook' && ((url.hostname.endsWith('fb.watch') && /^\/[\w-]+\/?$/.test(url.pathname)) || (url.hostname.endsWith('facebook.com') && /^\/share\/(?:[vr]\/)?[\w-]+\/?$/.test(url.pathname))))
+    return `https://${url.hostname}${url.pathname}`;
   const source=streamWatchUrl(input);if(!source)return null;
   const clean=new URL(source);
   if(platform==='youtube')return source;
@@ -90,6 +93,16 @@ export function parseBroadcastLink(input: string) {
   return url ? { platform, url, embedUrl: buildEmbedUrl(url, detectPlatform(url)) } : null;
 }
 
+/** Twitch and Kick players. Twitch needs the site's own host name, so this is built where the player is shown. */
+export function channelEmbedUrl(input: string, host: string): string | null {
+  const url = safeUrl(input);
+  const name = url && /^\/([A-Za-z0-9_-]{2,30})\/?$/.exec(url.pathname)?.[1];
+  if (!url || !name || !/^[a-z0-9.-]+$/i.test(host)) return null;
+  if (['twitch.tv', 'www.twitch.tv', 'm.twitch.tv'].includes(url.hostname) && !['directory', 'videos', 'settings', 'downloads', 'p', 'search'].includes(name.toLowerCase())) return `https://player.twitch.tv/?channel=${name}&parent=${host}&autoplay=true&muted=true`;
+  if (['kick.com', 'www.kick.com'].includes(url.hostname) && !['browse', 'categories', 'search'].includes(name.toLowerCase())) return `https://player.kick.com/${name}?autoplay=true&muted=true`;
+  return null;
+}
+
 export function embeddedBroadcastSource(input: string) {
   const source = parseBroadcastLink(input);
   return source?.embedUrl ? { ...source, embedUrl: source.embedUrl } : null;
@@ -97,6 +110,8 @@ export function embeddedBroadcastSource(input: string) {
 
 /** Delay choices for a broadcast, in seconds. 0 is no delay. */
 export const BROADCAST_DELAYS = [0, 30, 60, 120, 180, 300] as const;
+/** A match that has never been on air starts with a minute, so players cannot watch their opponents live. */
+export const DEFAULT_BROADCAST_DELAY = 60;
 export const broadcastDelayLabel = (seconds: number) => seconds <= 0 ? 'No delay' : seconds < 60 ? `${seconds} sec` : `${seconds / 60} min`;
 export const safeBroadcastDelay = (value: unknown): number => typeof value === 'number' && (BROADCAST_DELAYS as readonly number[]).includes(value) ? value : 0;
 
@@ -105,14 +120,15 @@ export const safeBroadcastDelay = (value: unknown): number => typeof value === '
  * With no uploaded picture, the card uses the live's own thumbnail (YouTube) or the game artwork.
  */
 export function liveBroadcastFields(link: string, thumbnailUrl?: string, delaySeconds = 0) {
-  const source = embeddedBroadcastSource(link);
-  if (!source) throw new Error('Use a public YouTube or Facebook video link that can play in ArenaHub.');
+  const source = parseBroadcastLink(link);
+  if (!source) throw new Error('Use the public link of the live, starting with https://.');
   const url = thumbnailUrl ? safeThumbnailUrl(thumbnailUrl) : null;
   if (thumbnailUrl && !url) throw new Error('That thumbnail could not be used. Upload it again or use the live thumbnail.');
   const thumbnail: { source: 'custom' | 'stream'; url?: string } = url ? { source: 'custom', url } : { source: 'stream' };
   return {
     status: 'live' as const,
-    streamUrl: source.embedUrl,
+    // A live that cannot be embedded has no player, only its watch link. '' clears the previous live's player.
+    streamUrl: source.embedUrl ?? '',
     broadcastLinks: [{ platform: source.platform, url: source.url }],
     thumbnail,
     broadcastDelaySeconds: safeBroadcastDelay(delaySeconds),
@@ -121,6 +137,9 @@ export function liveBroadcastFields(link: string, thumbnailUrl?: string, delaySe
 
 export function broadcastPlatformLabel({ platform, url }: BroadcastLink) {
   const names = { youtube: 'YouTube', facebook: 'Facebook', tiktok: 'TikTok LIVE' };
+  const host = safeUrl(url)?.hostname ?? '';
+  if (/(^|\.)twitch\.tv$/.test(host)) return 'Twitch';
+  if (/(^|\.)kick\.com$/.test(host)) return 'Kick';
   return platform === 'other' ? (safeUrl(url)?.hostname.replace(/^www\./, '') || 'External platform') : names[platform];
 }
 

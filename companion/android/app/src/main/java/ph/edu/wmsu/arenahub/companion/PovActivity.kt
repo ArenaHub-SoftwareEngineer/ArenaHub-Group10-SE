@@ -1,11 +1,13 @@
 package ph.edu.wmsu.arenahub.companion
 
+import android.Manifest
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
@@ -36,8 +38,11 @@ import org.json.JSONObject
  */
 class PovActivity : Activity() {
     companion object {
+        const val ACTION_RESUME = "ph.edu.wmsu.arenahub.companion.RESUME_SHARING"
         const val ACTION_STOP = "ph.edu.wmsu.arenahub.companion.STOP_SHARING"
         private const val REQUEST_CAPTURE = 17
+        private const val REQUEST_NOTIFICATIONS = 18
+        private const val COUNTDOWN_SECONDS = 5
         private val KEY = Regex("[A-Za-z0-9_.-]{40,240}")
         private val URL_IN_TEXT = Regex("(https?|arenahub)://[^\\s\"'<>]+", RegexOption.IGNORE_CASE)
 
@@ -74,7 +79,7 @@ class PovActivity : Activity() {
     }
 
     internal data class Link(val server: String, val key: String)
-    private enum class Step { LINK, CHECKING, MATCH, CONNECTING, LIVE, ENDED }
+    private enum class Step { LINK, CHECKING, MATCH, COUNTDOWN, CONNECTING, LIVE, ENDED }
 
     private val scope = MainScope()
     private val handler = Handler(Looper.getMainLooper())
@@ -83,6 +88,21 @@ class PovActivity : Activity() {
     private var step = Step.LINK
     private var error: String? = null
     private var typed = ""
+    /** Android's screen-share permission, held only while the countdown runs. Nothing is sent until it reaches zero. */
+    private var granted: Intent? = null
+    private var left = 0
+    private var counter: TextView? = null
+    private var askedNotifications = false
+    /** A resume skips most of the countdown: the player is in a match. */
+    private var resuming = false
+    private val countdown = object : Runnable {
+        override fun run() {
+            if (step != Step.COUNTDOWN) return
+            left -= 1
+            if (left > 0) { counter?.text = left.toString(); handler.postDelayed(this, 1000) }
+            else connect()
+        }
+    }
     private var timer: TextView? = null
     private var pulse: ValueAnimator? = null
     private val tick = object : Runnable {
@@ -130,8 +150,15 @@ class PovActivity : Activity() {
     /** The notification's "End live", or an arenahub://pov link from the sharing page. Returns true if it rendered. */
     private fun handle(intent: Intent?): Boolean {
         if (intent?.action == ACTION_STOP) {
-            if (LiveShare.running) LiveShare.stop(this)
+            LiveShare.end(this)
             go(Step.ENDED)
+            return true
+        }
+        // "Tap to resume" on the stopped-sharing alert goes straight to Android's own permission, with no steps between.
+        if (intent?.action == ACTION_RESUME) {
+            intent.action = null
+            resuming = true
+            if (LiveShare.running) go(Step.LIVE) else if (link != null && info != null) { go(Step.MATCH); startBroadcast() } else go(Step.LINK)
             return true
         }
         val data = intent?.data ?: return false
@@ -155,6 +182,8 @@ class PovActivity : Activity() {
 
     override fun onPause() {
         handler.removeCallbacks(tick)
+        // Android only lets a visible app start capturing, so leaving during the countdown cancels it.
+        if (step == Step.COUNTDOWN) cancelCountdown("You left before your live started, so nothing was shared. Tap Start broadcast to try again.")
         LiveShare.onChange = null
         super.onPause()
     }
@@ -171,6 +200,7 @@ class PovActivity : Activity() {
     override fun onBackPressed() {
         when (step) {
             Step.MATCH -> go(Step.LINK)
+            Step.COUNTDOWN -> cancelCountdown(null)
             Step.LIVE -> moveTaskToBack(true)
             Step.CHECKING, Step.CONNECTING -> {}
             else -> super.onBackPressed()
@@ -193,6 +223,7 @@ class PovActivity : Activity() {
             Step.LINK -> linkStep()
             Step.CHECKING -> waiting("Checking your match…", "Making sure this link belongs to your match check-in.")
             Step.MATCH -> matchStep()
+            Step.COUNTDOWN -> countdownStep()
             Step.CONNECTING -> waiting("Starting your live…", "Connecting to your match staff. Keep this screen open.")
             Step.LIVE -> liveStep()
             Step.ENDED -> endedStep()
@@ -207,7 +238,7 @@ class PovActivity : Activity() {
     }
 
     /** Three numbered stops: Link, Match, Live. Finished ones turn green. */
-    private fun rail() = ui.rail(listOf("Link", "Match", "Live"), when (step) { Step.LINK, Step.CHECKING -> 0; Step.MATCH, Step.CONNECTING -> 1; Step.LIVE, Step.ENDED -> 2 }, allDone = step == Step.ENDED)
+    private fun rail() = ui.rail(listOf("Link", "Match", "Live"), when (step) { Step.LINK, Step.CHECKING -> 0; Step.MATCH, Step.COUNTDOWN, Step.CONNECTING -> 1; Step.LIVE, Step.ENDED -> 2 }, allDone = step == Step.ENDED)
 
     private fun stepCard(iconRes: Int?, tone: Tone, title: String, text: String?) = ui.card(top = 0).apply {
         setPadding(ui.dp(20), ui.dp(26), ui.dp(20), ui.dp(22))
@@ -313,16 +344,38 @@ class PovActivity : Activity() {
             addView(ui.heading("Before you go live"))
             addView(ui.infoRow(R.drawable.ic_eye, "Only your match staff watch", "Other players and viewers cannot see your screen."))
             addView(ui.infoRow(R.drawable.ic_phone, "Choose \"Entire screen\"", "When Android asks, pick Entire screen, then Start. Sharing one app hides floating windows from the referee."))
+            addView(ui.infoRow(R.drawable.ic_lock, "Pressed power by accident?", "Turn off \"Power button instantly locks\" so one press does not end your live."))
+            addView(ui.ghost("Open lock settings") { openLockSettings() })
             addView(ui.infoRow(R.drawable.ic_lock, "No sound, no camera", "Only the picture of your screen is sent."))
             addView(ui.infoRow(R.drawable.ic_power, "You end it", "Come back here or use the notification to end your live."))
             addView(ui.note(R.drawable.ic_server, ui.muted(Uri.parse(current.server).host.orEmpty(), 13.5f, top = 0)))
         })
     }
 
+    private fun openLockSettings() {
+        for (action in listOf(android.provider.Settings.ACTION_SECURITY_SETTINGS, android.provider.Settings.ACTION_SETTINGS)) {
+            try { startActivity(Intent(action)); return } catch (_: android.content.ActivityNotFoundException) {}
+        }
+    }
+
     private fun startBroadcast() {
         if (LiveShare.running) return go(Step.LIVE)
         if (MonitorState.recording == "on") { error = "A match recording is running. Stop it from its notification first."; return render() }
         error = null
+        // The notification is the player's sign while the game is open. Refusing it does not block sharing.
+        if (Build.VERSION.SDK_INT >= 33 && !askedNotifications && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            askedNotifications = true
+            return requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+        }
+        askToCapture()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode == REQUEST_NOTIFICATIONS && step == Step.MATCH) askToCapture()
+    }
+
+    private fun askToCapture() {
         @Suppress("DEPRECATION")
         startActivityForResult(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent(), REQUEST_CAPTURE)
     }
@@ -337,6 +390,34 @@ class PovActivity : Activity() {
             error = "Sharing did not start because Android's screen share was cancelled. Tap Start broadcast and choose Entire screen."
             return go(if (current == null) Step.LINK else Step.MATCH)
         }
+        granted = data
+        left = if (resuming) 1 else COUNTDOWN_SECONDS
+        resuming = false
+        go(Step.COUNTDOWN)
+        handler.postDelayed(countdown, 1000)
+    }
+
+    private fun countdownStep() {
+        val card = stepCard(R.drawable.ic_video, Tone.INFO, "Recording starts in", "Nothing is being shared yet. Close private chats and turn on Do Not Disturb.")
+        counter = ui.text(left.toString(), 72f, ui.c.bad, 800, center = true).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE }
+        card.addView(counter)
+        card.addView(ui.ghost("Cancel") { cancelCountdown(null) })
+    }
+
+    private fun cancelCountdown(message: String?) {
+        handler.removeCallbacks(countdown)
+        granted = null
+        counter = null
+        error = message
+        go(Step.MATCH)
+    }
+
+    private fun connect() {
+        val current = link
+        val data = granted
+        granted = null
+        counter = null
+        if (current == null || data == null) return go(Step.MATCH)
         go(Step.CONNECTING)
         scope.launch {
             try {
@@ -365,7 +446,7 @@ class PovActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             background = ui.shape(ui.c.soft(ui.c.bad, 0x22), 999); setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8))
             addView(dot)
-            addView(ui.text("LIVE", 15f, ui.c.bad, 800).apply { letterSpacing = 0.12f; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT) })
+            addView(ui.text(if (LiveShare.reconnecting) "CONNECTION LOST" else "RECORDING YOUR SCREEN", 14f, ui.c.bad, 800).apply { letterSpacing = 0.12f; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT) })
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = ui.dp(14) }
         })
         pulse = ObjectAnimator.ofFloat(dot, View.ALPHA, 1f, 0.25f).apply {
@@ -373,7 +454,7 @@ class PovActivity : Activity() {
         }
         timer = ui.text(elapsed(), 40f, ui.c.text, 700, center = true).apply { typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, 700, false) }
         card.addView(timer)
-        card.addView(ui.muted("Your match staff can see your screen.", 15f, top = 6, center = true))
+        card.addView(ui.muted(if (LiveShare.reconnecting) "Your match staff may not see your screen. Reconnecting… Tell the referee if this does not clear." else "You are live. Your match staff can see your screen. Sound and camera are off.", 15f, top = 6, center = true))
         val who = listOf(LiveShare.who, LiveShare.match).filter { it.isNotBlank() }.joinToString(" · ")
         if (who.isNotBlank()) card.addView(ui.muted(who, 13.5f, top = 4, center = true))
 
@@ -400,12 +481,18 @@ class PovActivity : Activity() {
             .setMessage("Match staff will stop seeing your screen. End it only when your match is over or the referee tells you to.")
             .setNegativeButton("Keep sharing", null)
             .setPositiveButton("End live") { _, _ ->
-                LiveShare.stop(this)
+                LiveShare.end(this)
                 go(Step.ENDED)
             }.show()
     }
 
     private fun endedStep() {
+        if (LiveShare.lost) {
+            val stopped = stepCard(R.drawable.ic_alert, Tone.BAD, "Your screen stopped sharing", "Locking the phone stops it. Your staff can see it dropped.")
+            if (link != null && info != null) stopped.addView(ui.primary("Resume now", R.drawable.ic_video) { error = null; resuming = true; go(Step.MATCH); startBroadcast() })
+            stopped.addView(ui.ghost("My match is over") { LiveShare.end(this); go(Step.ENDED) })
+            return
+        }
         val card = stepCard(R.drawable.ic_check, Tone.OK, "Your live has ended", "Match staff no longer see your screen.")
         if (link != null && info != null) card.addView(ui.primary("Go live again", R.drawable.ic_video) { error = null; go(Step.MATCH) })
         card.addView(ui.ghost("Done") { finish() })
@@ -424,6 +511,7 @@ class PovActivity : Activity() {
     override fun onDestroy() {
         pulse?.cancel()
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(countdown)
         scope.cancel()
         super.onDestroy()
     }

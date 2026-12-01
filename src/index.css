@@ -498,6 +498,21 @@ html[data-motion=reduced] :is(.feedback-note, .arena-chat button) { transform: n
 .player-profile-bio {margin-top:21px;}
 .player-profile-bio h3 {font-size:var(--fs-xs);color:var(--text-muted);margin-bottom:7px;}
 .player-profile-bio p {font-size:var(--fs-xs);line-height:1.8;color:var(--text-secondary);overflow-wrap:anywhere;white-space:pre-wrap;}
+.player-seasons {margin-top:21px;}
+.player-seasons h3 {display:flex;align-items:baseline;gap:8px;font-size:var(--fs-xs);color:var(--text-muted);margin-bottom:8px;}
+.player-seasons h3 small {font-weight:500;}
+.player-seasons ol {list-style:none;margin:0;padding:0;display:grid;gap:6px;}
+.player-seasons li {display:grid;grid-template-columns:minmax(78px,auto) minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--bg-base);min-width:0;}
+.player-seasons li.is-champion {border-color:var(--warning-border);background:var(--warning-soft);}
+.player-season-name {display:flex;align-items:center;gap:6px;font-size:var(--fs-xs);font-weight:700;color:var(--text-secondary);}
+.player-season-name em {font-style:normal;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;border:1px solid var(--border-strong);color:var(--text-muted);}
+.player-season-event {display:grid;min-width:0;}
+.player-season-event strong {font-size:var(--fs-sm);overflow-wrap:anywhere;}
+.player-season-event small {font-size:var(--fs-xs);color:var(--text-muted);overflow-wrap:anywhere;}
+.player-season-result {display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs);font-weight:800;color:var(--text-muted);white-space:nowrap;}
+.player-seasons li.is-champion .player-season-result {color:var(--warning);}
+.player-seasons li.is-runner-up .player-season-result {color:var(--text-primary);}
+@media (max-width:420px){.player-seasons li {grid-template-columns:minmax(0,1fr) auto;}.player-season-name {grid-column:1 / -1;}}
 .player-profile-team {display:flex;align-items:center;gap:11px;margin-top:21px;padding:13px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);color:var(--text-secondary);}
 .player-profile-team>div {min-width:0;flex:1;}
 .player-profile-team small {font-size:var(--fs-xs);display:block;color:var(--text-muted);}

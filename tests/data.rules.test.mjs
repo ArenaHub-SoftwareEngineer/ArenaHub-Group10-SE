@@ -33,6 +33,19 @@ test('every tournament update must raise the revision by exactly one', async () 
   await assertFails(deleteDoc(doc(staff, 'tournaments/t1')));
 });
 
+test('only staff can link a student ID to a history id, and the link never changes', async () => {
+  const staff = campus('staff', true), student = campus('student');
+  const link = { personId: 'p0123456789abcdef012', updatedAt: serverTimestamp() };
+  await assertFails(setDoc(doc(student, 'people/2021-00001'), link));
+  await assertSucceeds(setDoc(doc(staff, 'people/2021-00001'), link));
+  await assertFails(getDoc(doc(student, 'people/2021-00001')), 'viewers cannot map a history id back to a student');
+  await assertSucceeds(getDoc(doc(staff, 'people/2021-00001')));
+  await assertFails(setDoc(doc(staff, 'people/2021-00001'), { ...link, personId: 'p999999999999999999a' }), 'the id never changes');
+  await assertFails(setDoc(doc(staff, 'people/2021-00002'), { personId: '2021-00002', updatedAt: serverTimestamp() }), 'the id must be random-shaped');
+  await assertFails(setDoc(doc(staff, 'people/2021-00003'), { ...link, studentId: '2021-00003' }));
+  await assertFails(deleteDoc(doc(staff, 'people/2021-00001')));
+});
+
 test('a tournament may carry a short season label', async () => {
   const staff = campus('staff', true);
   await assertSucceeds(setDoc(doc(staff, 'tournaments/s1'), tournament('s1', { season: 'Palaro 2025' })));
@@ -136,4 +149,18 @@ test('Battle Royale placement data is accepted within its limits and rejected ou
   await assertFails(setDoc(doc(staff, 'tournaments/br3'), br('br3', placement({ players: [] }))), 'no extra fields such as player data');
   await assertFails(setDoc(doc(staff, 'tournaments/br3'), br('br3', 'not a map')));
   await assertSucceeds(setDoc(doc(staff, 'tournaments/br1'), br('br1', placement({ games: [{ id: 'g1', label: 'Game 1', status: 'completed', results: [{ teamId: 's0', placement: 1, kills: 3 }] }] }), 2)));
+});
+
+test('hall of champions: anyone reads it, only staff write it, and the shape is checked', async () => {
+  const staff = campus('staff', true), student = campus('student');
+  const guest = env.unauthenticatedContext().firestore();
+  const record = { year: 2025, game: 'mlbb', teamName: 'CCS Phoenix', collegeCode: 'CCS', photo: 'data:image/webp;base64,AAAA', updatedAt: serverTimestamp() };
+  await assertFails(setDoc(doc(student, 'hallOfFame/2025_mlbb'), record), 'viewers cannot add champions');
+  await assertSucceeds(setDoc(doc(staff, 'hallOfFame/2025_mlbb'), record));
+  await assertSucceeds(getDoc(doc(guest, 'hallOfFame/2025_mlbb')));
+  await assertFails(setDoc(doc(staff, 'hallOfFame/2024_mlbb'), record), 'the id must match the year and game');
+  await assertFails(setDoc(doc(staff, 'hallOfFame/2025_mlbb'), { ...record, photo: 'https://example.com/team.png' }), 'pictures are inline images only');
+  await assertFails(setDoc(doc(staff, 'hallOfFame/2025_mlbb'), { ...record, extra: true }));
+  await assertFails(deleteDoc(doc(student, 'hallOfFame/2025_mlbb')));
+  await assertSucceeds(deleteDoc(doc(staff, 'hallOfFame/2025_mlbb')));
 });

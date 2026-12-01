@@ -111,3 +111,35 @@ export async function prepareTeamPhoto(file: File) {
     bitmap.close();
   }
 }
+
+/**
+ * A Hall of champions team picture: centre-cropped to 16:9 (a little above centre, where faces are) and kept
+ * sharp enough to fill the 3D frame, shrunk until the data URL fits `maxChars`.
+ */
+export async function prepareHallPhoto(file: File, maxChars: number) {
+  if (!TEAM_IMAGE_TYPES.split(',').includes(file.type)) throw new Error('Choose a PNG, JPEG or WebP picture.');
+  if (file.size > 25 * 1024 * 1024) throw new Error('Choose a picture under 25 MB.');
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error('This picture could not be opened.'); });
+  try {
+    const ratio = 16 / 9;
+    const sw = Math.min(bitmap.width, bitmap.height * ratio), sh = sw / ratio;
+    const sx = (bitmap.width - sw) / 2, sy = (bitmap.height - sh) * .35;
+    const crop = document.createElement('canvas');
+    crop.width = Math.round(sw); crop.height = Math.round(sh);
+    crop.getContext('2d')!.drawImage(bitmap, sx, sy, sw, sh, 0, 0, crop.width, crop.height);
+    for (const [width, quality] of [[1600, .82], [1440, .78], [1280, .76], [1120, .72], [960, .7], [800, .66], [640, .6]]) {
+      const w = Math.min(width, crop.width), h = Math.round(w / ratio);
+      const { current, w: cw, h: ch } = sharpResize(crop, w, h);
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const context = canvas.getContext('2d')!;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(current, 0, 0, cw, ch, 0, 0, w, h);
+      const image = imageData(canvas, quality);
+      if (image.length <= maxChars) return image;
+    }
+    throw new Error('This picture could not be made small enough. Choose another one.');
+  } finally {
+    bitmap.close();
+  }
+}

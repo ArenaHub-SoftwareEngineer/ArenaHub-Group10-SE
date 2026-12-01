@@ -4,8 +4,12 @@
 //   1.0 s  the team's logo medallion drops in spinning, lands above the trophy (shockwave ring on the floor)
 //   1.4 s  a laurel of gold leaves grows around the medallion; confetti in team + game colours starts falling
 //   2.0 s  fireworks burst behind, then every few seconds; sparks in the team colour keep rising
+// With a team picture (photo mode) the picture is the hero instead:
+//   0.5 s  a gold-framed board swings up from the floor, the picture developing from the bottom up
+//   1.0 s  the trophy rises beside it (in front of it on phones); the logo medallion lands on the frame's corner as a seal
+//   2.2 s  a light sweep crosses the picture, then again every few seconds; the board floats and leans toward the pointer
 // Loaded lazily by ChampionCelebration. `still` (reduced motion) renders the finished pose once.
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -20,6 +24,8 @@ export interface ChampionStageProps {
   lite?: boolean;
   /** Portrait screens with more under the scene (a team picture): pull the camera back to leave room. */
   roomy?: boolean;
+  /** The team picture. When given it hangs in the scene as a gold-framed board, with the trophy beside it. */
+  photo?: string;
   onReady?: () => void;
 }
 
@@ -96,6 +102,112 @@ function useDotTexture() {
 }
 
 const gold = { color: '#e9b949', metalness: 1, roughness: .22, emissive: '#3a2400', emissiveIntensity: .35 } as const;
+
+/** The team picture as a texture, plus how to crop it to the 16:9 board (cover fit). */
+function usePhotoTexture(photo?: string) {
+  const [state, setState] = useState<{ texture: THREE.Texture; scale: THREE.Vector2; offset: THREE.Vector2 } | null>(null);
+  useEffect(() => {
+    if (!photo) { setState(null); return; }
+    let live = true;
+    let made: THREE.Texture | null = null;
+    new THREE.TextureLoader().load(photo, texture => {
+      if (!live) { texture.dispose(); return; }
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 8;
+      made = texture;
+      const image = texture.image as { width: number; height: number };
+      const aspect = image.width / image.height, board = 16 / 9;
+      const scale = aspect > board ? new THREE.Vector2(board / aspect, 1) : new THREE.Vector2(1, aspect / board);
+      setState({ texture, scale, offset: new THREE.Vector2((1 - scale.x) / 2, (1 - scale.y) * .6) });
+    });
+    return () => { live = false; made?.dispose(); };
+  }, [photo]);
+  return state;
+}
+
+const PHOTO_VERTEX = /* glsl */`
+varying vec2 vUv;
+void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+// The picture develops from the bottom up out of a dark print in the team colour, a light band sweeps across it,
+// and the edges fall off a little so it sits in the frame like a print under stage light.
+const PHOTO_FRAGMENT = /* glsl */`
+uniform sampler2D map;
+uniform vec2 crop;
+uniform vec2 shift;
+uniform float reveal;
+uniform float shine;
+uniform vec3 tint;
+varying vec2 vUv;
+void main() {
+  vec3 color = texture2D(map, vUv * crop + shift).rgb;
+  float edge = reveal * 1.3 - .15;
+  float hidden = smoothstep(edge - .15, edge + .15, vUv.y);
+  float grey = dot(color, vec3(.299, .587, .114));
+  color = mix(color, tint * grey * .35, hidden);
+  float band = exp(-pow((vUv.x + vUv.y * .45 - shine) * 7.0, 2.0));
+  color += band * .28 * (1.0 - hidden);
+  vec2 d = vUv - .5;
+  color *= 1.15 - dot(d, d) * .45;
+  gl_FragColor = vec4(color, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+function PhotoBoard({ photo, color, width, start }: { photo: NonNullable<ReturnType<typeof usePhotoTexture>>; color: string; width: number; start: React.MutableRefObject<number> }) {
+  const group = useRef<THREE.Group>(null);
+  const height = width * 9 / 16;
+  const uniforms = useMemo(() => ({
+    map: { value: photo.texture }, crop: { value: photo.scale }, shift: { value: photo.offset },
+    reveal: { value: 0 }, shine: { value: -1 }, tint: { value: new THREE.Color(color) },
+  }), [photo, color]);
+  const halo = useRef<THREE.MeshBasicMaterial>(null);
+  const haloMap = useHaloTexture();
+  useFrame(({ clock, pointer }) => {
+    const g = group.current; if (!g) return;
+    const t = clock.elapsedTime - start.current;
+    const swing = window01(t, .45, 1.2);
+    // Swings up from lying on the floor, overshoots a touch, then floats and leans toward the pointer.
+    g.rotation.x = (1 - backOut(swing)) * -1.35 + (swing >= 1 ? THREE.MathUtils.lerp(g.rotation.x, pointer.y * .06, .05) : 0);
+    g.rotation.y = swing >= 1 ? THREE.MathUtils.lerp(g.rotation.y, pointer.x * .12, .05) : 0;
+    g.position.y = (1 - ease(swing)) * -2.2 + (swing >= 1 ? Math.sin(t * 1.1) * .05 : 0);
+    g.scale.setScalar(.75 + ease(swing) * .25);
+    uniforms.reveal.value = ease(window01(t, .8, 1.4));
+    // A sweep at 2.2 s, then every 5 s.
+    const local = t < 2.2 ? -1 : (t - 2.2) % 5;
+    uniforms.shine.value = local < 0 || local > 1.1 ? -1 : -.5 + (local / 1.1) * 2.6;
+    if (halo.current) halo.current.opacity = ease(window01(t, 1, 1)) * .32;
+  });
+  const frame = { w: width + .34, h: height + .34 };
+  return <group ref={group}>
+    {/* Soft light behind the board in the team colour. */}
+    <mesh position={[0, 0, -.25]} scale={[frame.w * 1.35, frame.h * 1.55, 1]}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial ref={halo} color={color} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} alphaMap={haloMap} />
+    </mesh>
+    <mesh position={[0, 0, -.08]}><boxGeometry args={[frame.w, frame.h, .14]} /><meshStandardMaterial {...gold} /></mesh>
+    <mesh position={[0, 0, -.005]}><planeGeometry args={[width + .08, height + .08]} /><meshStandardMaterial color="#0b0b0f" roughness={.6} /></mesh>
+    <mesh position={[0, 0, .01]}>
+      <planeGeometry args={[width, height]} />
+      <shaderMaterial vertexShader={PHOTO_VERTEX} fragmentShader={PHOTO_FRAGMENT} uniforms={uniforms} toneMapped={false} />
+    </mesh>
+    {/* A gold name plate under the picture. */}
+    <mesh position={[0, -frame.h / 2 - .02, .05]}><boxGeometry args={[Math.min(2.4, width * .32), .2, .1]} /><meshStandardMaterial {...gold} /></mesh>
+  </group>;
+}
+
+/** A radial fade used as the halo's alpha. */
+function useHaloTexture() {
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d')!;
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, '#fff'); g.addColorStop(.55, '#888'); g.addColorStop(1, '#000');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(canvas);
+  }, []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return texture;
+}
 
 function Trophy({ start }: { start: React.MutableRefObject<number> }) {
   const group = useRef<THREE.Group>(null);
@@ -316,7 +428,7 @@ function Floor({ color }: { color: string }) {
   </group>;
 }
 
-function Rig({ start, still, roomy }: { start: React.MutableRefObject<number>; still?: boolean; roomy?: boolean }) {
+function Rig({ start, still, roomy, photo }: { start: React.MutableRefObject<number>; still?: boolean; roomy?: boolean; photo?: boolean }) {
   const { camera, size } = useThree();
   useFrame(({ clock, pointer }) => {
     const t = still ? 10 : clock.elapsedTime - start.current;
@@ -324,9 +436,10 @@ function Rig({ start, still, roomy }: { start: React.MutableRefObject<number>; s
     // Phones are narrow: back the camera off so the trophy and medallion still fit.
     // Portrait also aims lower, which lifts the trophy into the top half, clear of the name underneath.
     const portrait = size.width < size.height;
-    const far = portrait ? (roomy ? 21 : 15.5) : 11.5;
+    // Photo mode frames the board in the upper part of the screen and leaves the lower part for the name.
+    const far = photo ? (portrait ? 18 : 11.5) : portrait ? (roomy ? 21 : 15.5) : 11.5;
     camera.position.set(pointer.x * .5, THREE.MathUtils.lerp(2.4, .5, pull) + pointer.y * .3, THREE.MathUtils.lerp(far + 6, far, pull));
-    camera.lookAt(0, portrait ? (roomy ? -3.4 : -1.3) : .1, 0);
+    camera.lookAt(0, photo ? .6 : portrait ? (roomy ? -3.4 : -1.3) : .1, 0);
   });
   return null;
 }
@@ -336,12 +449,19 @@ function Scene(props: ChampionStageProps) {
   const { clock, invalidate } = useThree();
   const crest = useCrestTexture(props.logo, props.monogram, props.color);
   const dot = useDotTexture();
+  const photo = usePhotoTexture(props.photo);
+  const portrait = useThree(state => state.size.width < state.size.height);
+  // Photo mode layout. Landscape: board in the middle, trophy to its right, logo seal on its top-left corner.
+  // Portrait: a narrower, higher board with the trophy under it.
+  const board = portrait ? { width: 4.8, y: 3.5 } : { width: 7, y: 1.75 };
+  const boardH = board.width * 9 / 16;
+  const seal = portrait ? .42 : .5;
   const colors = useMemo(() => [props.color, props.primary, props.secondary, '#f5d77a', '#ffffff'], [props.color, props.primary, props.secondary]);
   // Replays start the sequence from zero. A still scene is drawn at its finished pose.
   useEffect(() => { start.current = props.still ? clock.elapsedTime - 10 : clock.elapsedTime; invalidate(); }, [props.playKey, props.still, clock, invalidate]);
   useEffect(() => { const id = requestAnimationFrame(() => props.onReady?.()); return () => cancelAnimationFrame(id); }, []);
   return <>
-    <Rig start={start} still={props.still} roomy={props.roomy} />
+    <Rig start={start} still={props.still} roomy={props.roomy} photo={!!photo} />
     <ambientLight intensity={.35} />
     <spotLight position={[0, 9, 4]} angle={.5} penumbra={.6} intensity={140} color="#fff3d6" />
     <directionalLight position={[-4, 3, 5]} intensity={1.6} color={props.primary} />
@@ -350,8 +470,14 @@ function Scene(props: ChampionStageProps) {
     <Beams primary={props.primary} secondary={props.secondary} start={start} />
     <Floor color={props.color} />
     <Shockwave color={props.color} start={start} />
-    <Trophy start={start} />
-    <Medallion texture={crest} color={props.color} start={start} />
+    {photo ? <>
+      <group position={[0, board.y, -1.2]}><PhotoBoard photo={photo} color={props.color} width={board.width} start={start} /></group>
+      <group position={portrait ? [0, 1.1, .6] : [4.9, .25, .9]} scale={portrait ? .75 : .95}><Trophy start={start} /></group>
+      <group position={[-board.width / 2 + .15, board.y + boardH / 2 - .1 - 1.8 * seal, -.7]} scale={seal}><Medallion texture={crest} color={props.color} start={start} /></group>
+    </> : <>
+      <Trophy start={start} />
+      <Medallion texture={crest} color={props.color} start={start} />
+    </>}
     <Sparks color={props.color} dot={dot} count={props.lite ? 70 : 160} start={start} />
     {!props.still && <Confetti colors={colors} count={props.lite ? 140 : 320} start={start} />}
     {!props.still && <Fireworks colors={colors} dot={dot} bursts={props.lite ? 3 : 5} start={start} />}

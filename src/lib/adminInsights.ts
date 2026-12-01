@@ -4,6 +4,7 @@
 // - the match map drawn by the Overview's 3D scene (one lane per published bracket, one tile per match).
 // Pure functions only (types imported, no Firebase), so they are unit-tested in tests/admin-insights.test.ts.
 import type { AuditLogItem, BracketDraft, ContentReport, Match, User, UserRole } from './types';
+import { scheduleDate, timeOrder } from './calendar';
 
 /** Colour family of an entry. Maps to the design tokens: --success, --warning, --danger, --info, --brand, --violet, --live. */
 export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'brand' | 'violet' | 'live' | 'neutral';
@@ -232,4 +233,22 @@ export function mapTotals(lanes: MapLane[]): Record<TileState, number> {
   const totals: Record<TileState, number> = { done: 0, live: 0, alert: 0, scheduled: 0, pending: 0 };
   for (const lane of lanes) for (const tile of lane.tiles) totals[tile.state] += 1;
   return totals;
+}
+
+/** When a match is set to start, as epoch ms (Manila time), or null when its date or time is not set. */
+export function startsAt(match: Pick<Match, 'scheduledDate' | 'scheduledTime'>, today?: string): number | null {
+  const date = scheduleDate(match.scheduledDate?.trim() || '', today);
+  const minutes = timeOrder(match.scheduledTime?.trim() || '');
+  if (!date || minutes === 9999) return null;
+  const at = Date.parse(`${date}T${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00+08:00`);
+  return Number.isNaN(at) ? null : at;
+}
+
+/** "in 45 min", "in 3 h 10 min", "in 2 days", or "12 min late" / "1 day late" once the start time has passed. */
+export function countdown(at: number, now: number): string {
+  const diff = Math.round((at - now) / 60_000);
+  const span = Math.abs(diff);
+  const text = span < 60 ? `${span} min` : span < 1440 ? `${Math.floor(span / 60)} h${span % 60 ? ` ${span % 60} min` : ''}` : `${Math.round(span / 1440)} day${Math.round(span / 1440) === 1 ? '' : 's'}`;
+  if (diff >= 0) return diff === 0 ? 'now' : `in ${text}`;
+  return `${text} late`;
 }

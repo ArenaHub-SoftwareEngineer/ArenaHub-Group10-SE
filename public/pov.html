@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Share your game · ArenaHub</title><link rel="preload" href="/fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/pov.css?v=20261126g"><script src="/vendor/livekit-client.umd.js" defer></script><script src="/pov.js?v=20261126g" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Share your game · ArenaHub</title><link rel="preload" href="/fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/pov.css?v=20261130a"><script src="/vendor/livekit-client.umd.js" defer></script><script src="/pov.js?v=20261130a" defer></script></head>
 <body><main>
 <header class="head"><img src="/arenahub-logo.svg" alt="ArenaHub" width="28" height="32"><div><h1>Share your game</h1><p id="identity"></p><p id="match" hidden></p></div></header>
 <p id="status" role="status">Checking your match…</p>
@@ -95,13 +95,14 @@
 <li>Check <strong>PRISM Live</strong>, then tap <strong>Start Broadcast</strong>.</li>
 <li>When the red dot shows at the top, open your game. Leave PRISM running.</li>
 </ol>
-<p class="hint">If PRISM says <strong>“The RTMP connection … has failed” (1_1 / 150)</strong>, tap OK, wait 30 seconds, then tap <strong>Go Live</strong> again. Your codes stay the same. If it keeps failing, tell the staff.</p>
-<details class="hint lock-tips"><summary><strong>Locking your iPhone stops the stream.</strong> Do this once before your match.</summary>
-<ol class="mini-steps">
-<li><strong>Settings → Display &amp; Brightness → Auto-Lock → Never.</strong> Turn <strong>Low Power Mode</strong> off, because it locks the phone after 30 seconds.</li>
-<li>To stop the side button from locking the phone by accident, go to <strong>Settings → Accessibility → Guided Access</strong>, turn it on and set a passcode. In your game, press the side button 3 times, tap <strong>Options</strong>, turn <strong>Side Button</strong> off, then tap <strong>Start</strong>. To leave, press it 3 times again and type the passcode.</li>
-<li>If the stream stops anyway, keep playing first. At your next safe moment, open PRISM and tap <strong>Go Live</strong>. Your codes are saved, so this takes about 10 seconds. Tell your facilitator it dropped, so a gap in your stream is not counted against you.</li>
-</ol></details>
+<p class="hint rtmp-help">If PRISM says <strong>“The RTMP connection … has failed” (1_1 / 150)</strong>, tap OK, wait 30 seconds, then tap <strong>Go Live</strong> again. Your codes stay the same. If it keeps failing, tell the staff.</p>
+<a id="iosOpen" class="btn primary big" href="https://apps.apple.com/app/id1319056339" rel="noreferrer">Open PRISM and go live</a>
+<p class="hint">Tap <strong>Open</strong> on the next page.</p>
+<section id="iosSafe" class="safe" aria-label="Lock protection"><p id="safeCount" class="safe-count"></p>
+<div data-safe="autolock"><p class="path"><b>Settings</b><b>Display &amp; Brightness</b><b>Auto-Lock</b><b class="pick">Never</b></p><button type="button" class="btn" data-safe-done>Done</button></div>
+<div data-safe="power"><p class="path"><b>Settings</b><b>Battery</b><b>Low Power Mode</b><b class="pick">Off</b></p><button type="button" class="btn" data-safe-done>Done</button></div>
+<div data-safe="guided"><p class="path"><b>Settings</b><b>Accessibility</b><b>Guided Access</b><b class="pick">On</b></p><p class="path"><b>In game: side button ×3</b><b>Options</b><b>Side Button</b><b class="pick">Off</b><b>Start</b></p><button type="button" class="btn" data-safe-done>Done</button></div>
+<button type="button" id="safeRedo" class="btn ghost" hidden>Show again</button></section>
 <div class="wiz-actions setup-only"><button type="button" class="btn ghost" data-back>Back</button><button type="button" class="btn ghost" data-restart>Start over</button></div>
 <button type="button" class="btn ghost redo ready-only" data-redo>Using a different iPhone? Set it up again</button>
 </article>

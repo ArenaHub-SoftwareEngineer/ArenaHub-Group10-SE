@@ -48,6 +48,8 @@ export interface Player {
   role: string;
   collegeId: string;
   studentId?: string;
+  /** Random public id shared by one student's entries in every roster (see lib/playerHistory). Not the student ID. */
+  personId?: string;
   isVerified: boolean;
   avatarUrl?: string;
   /** Career high is stored separately from a current-season rank. */

@@ -64,3 +64,7 @@ Kerr asked on 2026-11-24 for real photos on the welcome page (`src/components/au
 Photos with visible sponsor or publisher branding were left out (for example the Red Bull/OG banners and the EA stage).
 
 The signed-in home page (`src/components/spectator/HomeScreen.tsx`, 2026-11-25) reuses `cheer.webp` (fallback poster art), `dim.webp` (the photo tucked behind the featured match) and `intent.webp` (the fair play band). Its footer credits those three photographers.
+
+## Hall of champions sample pictures (generated placeholders)
+
+`public/media/champions/sample-1.webp` to `sample-4.webp` are AI-generated placeholder photos (made with Codex image generation on 2026-12-01, at Kerr's request). They show fictional players in plain, unbranded jerseys with a trophy. They are not real students and not game art. They fill a Hall of champions slot only until an organizer adds the real team picture, and every place they appear is labelled "Sample picture". Mapping (`HALL_SAMPLE_PHOTO` in `src/lib/hallOfFame.ts`): MLBB sample-1 (black and orange), Dota 2 sample-2 (red and gold), CODM Multiplayer sample-3 (olive), CODM Battle Royale sample-4 (four players).

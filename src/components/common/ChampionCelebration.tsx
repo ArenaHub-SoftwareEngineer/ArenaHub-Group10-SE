@@ -18,9 +18,11 @@ export interface ChampionCelebrationProps {
   onClose: () => void;
   /** Organizers only: save or remove the optional team picture. */
   onPhoto?: (photo: string | undefined) => Promise<void>;
+  /** The picture is a placeholder (Hall of champions slot with no real team picture yet). */
+  sample?: boolean;
 }
 
-export function ChampionCelebration({ champion, onClose, onPhoto }: ChampionCelebrationProps) {
+export function ChampionCelebration({ champion, onClose, onPhoto, sample = false }: ChampionCelebrationProps) {
   const [playKey, setPlayKey] = useState(0);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,6 +33,8 @@ export function ChampionCelebration({ champion, onClose, onPhoto }: ChampionCele
   const closeButton = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const monogram = champion.collegeCode || teamInitials(champion.name);
+  // With WebGL the team picture hangs inside the 3D scene; the flat card is the fallback.
+  const photoIn3d = webgl && !!champion.photo;
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -63,7 +67,7 @@ export function ChampionCelebration({ champion, onClose, onPhoto }: ChampionCele
     '--champ': champion.color, '--champ-a': champion.theme.primary, '--champ-b': champion.theme.secondary,
   } as CSSProperties;
 
-  return createPortal(<div className={`champ${ready ? ' is-ready' : ''}${still ? ' is-still' : ''}${champion.photo ? ' has-photo' : ''}`} style={style}
+  return createPortal(<div className={`champ${ready ? ' is-ready' : ''}${still ? ' is-still' : ''}${champion.photo ? (photoIn3d ? ' has-stage-photo' : ' has-photo') : ''}`} style={style}
     role="dialog" aria-modal="true" aria-labelledby="champ-name" aria-describedby="champ-detail" data-game={champion.game}>
     {/* The game's official art, slowly pushing in under a wash of its colours. */}
     <div className="champ-art" aria-hidden="true" key={`art-${playKey}`}>
@@ -76,7 +80,7 @@ export function ChampionCelebration({ champion, onClose, onPhoto }: ChampionCele
       {webgl ? <StageBoundary fallback={<FlatCrest champion={champion} monogram={monogram} />} onError={() => setReady(true)}>
         <Suspense fallback={null}>
           <ChampionStage logo={champion.logo} monogram={monogram} color={champion.color} primary={champion.theme.primary} secondary={champion.theme.secondary}
-            playKey={playKey} still={still} lite={lite} roomy={!!champion.photo} onReady={() => setReady(true)} />
+            playKey={playKey} still={still} lite={lite} roomy={!!champion.photo && !photoIn3d} photo={photoIn3d ? champion.photo : undefined} onReady={() => setReady(true)} />
         </Suspense>
       </StageBoundary> : <FlatCrest champion={champion} monogram={monogram} />}
     </div>
@@ -94,9 +98,10 @@ export function ChampionCelebration({ champion, onClose, onPhoto }: ChampionCele
       {champion.collegeName && <p className="champ-college">{champion.collegeName}</p>}
       <p id="champ-detail" className="champ-detail">{champion.detail}</p>
       {champion.runnerUp && <p className="champ-runner">Runner-up · {champion.runnerUp}</p>}
+      {sample && champion.photo && <p className="champ-sample">Sample picture · the real team picture goes here</p>}
     </div>
 
-    {champion.photo && <figure className="champ-photo" key={`photo-${playKey}`}>
+    {champion.photo && !photoIn3d && <figure className="champ-photo" key={`photo-${playKey}`}>
       <img src={champion.photo} alt={`${champion.name} team picture`} />
     </figure>}
 

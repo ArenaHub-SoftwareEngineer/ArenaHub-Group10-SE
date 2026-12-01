@@ -28,9 +28,10 @@ function readPalette(): MapPalette {
  * tiles underneath. The flat grid is what shows without WebGL, on data saver, or if the scene fails;
  * the 3D scene pauses when off screen or in a background tab, and holds still for reduced motion.
  */
-export function MatchMap({ lanes, onSelect }: { lanes: MapLane[]; onSelect: (matchId: string) => void }) {
+export function MatchMap({ lanes, spotlight = null, onSelect }: { lanes: MapLane[]; spotlight?: string | null; onSelect: (matchId: string) => void }) {
   const host = useRef<HTMLDivElement>(null);
-  const [enabled] = useState(() => webglAvailable() && !saveData());
+  // Phones get the flat grid: a long event shrinks to specks in a narrow 3D frame, and the grid wraps.
+  const [enabled] = useState(() => webglAvailable() && !saveData() && !window.matchMedia('(max-width: 639px)').matches);
   const [still, setStill] = useState(reducedMotion);
   const [lite] = useState(() => window.matchMedia('(max-width: 767px)').matches || (navigator.hardwareConcurrency || 8) <= 4);
   const [inView, setInView] = useState(true);
@@ -60,7 +61,7 @@ export function MatchMap({ lanes, onSelect }: { lanes: MapLane[]; onSelect: (mat
 
   return <div ref={host} className={`ov-map${ready ? ' is-ready' : ''}${enabled ? ' is-interactive' : ''}`}>
     <div className="ov-map-flat" aria-label="Published matches by bracket" role="group" aria-hidden={ready || undefined} inert={ready}>
-      {lanes.map(lane => <div className="ov-map-lane" key={lane.id}>
+      {lanes.map(lane => <div className={`ov-map-lane${spotlight && spotlight !== lane.id ? ' is-dim' : ''}`} key={lane.id}>
         <span>{lane.label}</span>
         <div>{lane.tiles.map(tile => <button type="button" key={tile.id} className={`ov-map-cell is-${tile.state}`} title={`${tile.label} · ${tile.detail}`}
           aria-label={`${tile.label}, ${tile.detail}`} onClick={() => onSelect(tile.id)} />)}</div>
@@ -69,7 +70,7 @@ export function MatchMap({ lanes, onSelect }: { lanes: MapLane[]; onSelect: (mat
     {enabled && <StageBoundary fallback={null}>
       <Suspense fallback={null}>
         <MatchMapStage lanes={lanes} palette={palette} still={still} lite={lite} paused={!inView || !visible}
-          hovered={hovered} onHover={setHovered} onSelect={onSelect} onReady={() => setReady(true)} />
+          hovered={hovered} focus={spotlight} onHover={setHovered} onSelect={onSelect} onReady={() => setReady(true)} />
       </Suspense>
     </StageBoundary>}
     <p className="ov-map-caption" aria-live="off">

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSystemLog, classify, groupByDay, humanize, mapTotals, matchMap, relativeTime, shortGame, summarizeUsers } from '../src/lib/adminInsights.ts';
+import { buildSystemLog, classify, countdown, groupByDay, humanize, mapTotals, matchMap, relativeTime, shortGame, startsAt, summarizeUsers } from '../src/lib/adminInsights.ts';
 import type { BracketDraft, ContentReport, Match, User } from '../src/lib/types.ts';
 
 const NOW = Date.UTC(2026, 10, 20, 6, 0); // 14:00 Manila
@@ -87,4 +87,21 @@ test('the match map has one lane per bracket, skips byes and counts states', () 
   assert.deepEqual(lanes[0].tiles.map(tile => tile.id), ['m1', 'm3', 'm4', 'm2']);
   assert.deepEqual(mapTotals(lanes), { done: 1, live: 1, alert: 0, scheduled: 1, pending: 1 });
   assert.match(lanes[0].tiles[3].detail, /^Live · 1–0/);
+});
+
+test('start time is read in Manila time and only when both date and time are set', () => {
+  assert.equal(startsAt({ scheduledDate: '2026-11-30', scheduledTime: '09:20' }), Date.UTC(2026, 10, 30, 1, 20));
+  assert.equal(startsAt({ scheduledDate: '2026-11-30', scheduledTime: '1:05 PM' }), Date.UTC(2026, 10, 30, 5, 5));
+  assert.equal(startsAt({ scheduledDate: '2026-11-30', scheduledTime: '' }), null);
+  assert.equal(startsAt({ scheduledDate: '', scheduledTime: '09:20' }), null);
+});
+
+test('countdown says how long until a match, or how late it is', () => {
+  const at = Date.UTC(2026, 10, 20, 6, 0);
+  assert.equal(countdown(at, at), 'now');
+  assert.equal(countdown(at, at - 45 * 60_000), 'in 45 min');
+  assert.equal(countdown(at, at - 190 * 60_000), 'in 3 h 10 min');
+  assert.equal(countdown(at, at - 2 * 86_400_000), 'in 2 days');
+  assert.equal(countdown(at, at + 12 * 60_000), '12 min late');
+  assert.equal(countdown(at, at + 26 * 3_600_000), '1 day late');
 });
