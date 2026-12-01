@@ -268,7 +268,9 @@ export function extractTeamsFromPrompt(promptText: string): ExtractedTeam[] {
     const labeled = input.match(/\b(?:teams|roster|participants|lineup)\s*(?::|are\b|will be\b|includes?\b)\s*(.+)/i);
     const inline = /\b(?:bracket|cup|tournament|draw|mlbb|dota\s*2|codm)\b/i.test(input)
       ? input.match(/\b(?:between|with|using|for)\s+(?:the following teams\s*:\s*)?(.+)/i) : null;
-    const list = (labeled?.[1] ?? inline?.[1] ?? input).split(/\s*[?!]\s*|\.\s+(?=\p{Lu})/u)[0].trim().replace(/\.$/, '');
+    const list = (labeled?.[1] ?? inline?.[1] ?? input).split(/\s*[?!]\s*|\.\s+(?=\p{Lu})/u)[0].trim().replace(/\.$/, '')
+      // "…, CSWCD with Bo3 matches": the clause after the last name is settings, not part of that name.
+      .replace(/\s+(?:with|using|in|as|on|playing)\s+(?=(?:bo\s*[1357]|best[- ]of|an?\s|the\s|single|double|round|swiss|random|\d))[^,;|]*$/i, '');
     const names = list.split(/\s*[,;|]\s*(?:and\s+)?|\s+and\s+/i).map(cleanName);
     if (names.length >= 2 && names.every(plainName)) return asTeams(names);
   }

@@ -545,7 +545,7 @@ const draftCases: Array<[string, object, string]> = [
   ['Create a seeded 8-team single elimination bracket', { game: null }, 'question'],
   ['MLBB bracket please', { game: 'Mobile Legends: Bang Bang' }, 'question'],
   ['Make a CODM Battle Royale bracket for 10 squads', { game: 'Call of Duty: Mobile Battle Royale' }, 'battle-royale'],
-  ['Create a 6-team MLBB single-elimination bracket with Bo3 matches', { game: 'Mobile Legends: Bang Bang', format: 'Single elimination', matchFormat: 'Bo3' }, 'ready'],
+  ['Create a 6-team MLBB single-elimination bracket with Bo3 matches', { game: 'Mobile Legends: Bang Bang', format: 'Single elimination', matchFormat: 'Bo3', generatedTeams: ['Iron Owls', 'Storm Bears', 'Night Ravens', 'Ember Lynx', 'Jade Hawks', 'Solar Vipers'].map(name => ({ name })) }, 'ready'],
 ];
 for (const [prompt, fields, kind] of draftCases) {
   test(`bracket draft: ${prompt}`, async () => {
@@ -578,10 +578,12 @@ test('bracket draft: answering "MLBB" to the game question completes the prompt 
 
 test('bracket draft: a malformed model reply falls through to the next provider', async () => {
   const bad = { id: 'mock' as const, async *stream() {}, async json() { return 'not json at all'; } };
-  const good = { id: 'groq' as const, async *stream() {}, async json() { return { title: null, game: 'Dota 2', format: null, matchFormat: 'Bo5', finalMatchFormat: null, teams: [], seeding: null, constraints: [] }; } };
+  const good = { id: 'groq' as const, async *stream() {}, async json() { return { title: null, game: 'Dota 2', format: null, matchFormat: 'Bo5', finalMatchFormat: null, teams: [], generatedTeams: ['Iron Owls', 'Storm Bears', 'Night Ravens', 'Ember Lynx'].map(name => ({ name })), seeding: null, constraints: [] }; } };
   const result = await draftBracket([bad, good], 'Dota 2 bracket for 4 teams, Bo5', new AbortController().signal);
   assert.equal(result.source, 'Arena AI (backup model)');
   assert.equal(result.kind, 'ready');
+  // A count with no names: the model names the teams instead of leaving "Team 1..4".
+  if (result.kind === 'ready') assert.deepEqual([result.request.generatedNames, result.request.teams.length], [true, 4]);
 });
 
 test('bracket draft: the model reads a conversational roster and its correction', async () => {

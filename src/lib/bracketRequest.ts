@@ -1,7 +1,7 @@
 // Bracket from a prompt, step one: turn the organizer's words into parameters, or ask what is missing.
 // The model (server/ai/bracketDraft.ts) and the offline parser below both feed resolveBracketRequest,
 // so the same checks apply either way. A named roster can start a draft before the game is selected.
-// Count-only prompts need a game, and invented names are accepted only when requested. The organizer confirms the
+// Count-only prompts need a game and get generated names (withGeneratedTeamNames). The organizer confirms the
 // result before createBracketFromTeams builds anything. Pure: shared by the browser and the server.
 import type { ExtractedTeam, MatchFormat } from './types';
 import { detectTournamentSizeFromPrompt, extractTeamsFromPrompt, extractTournamentTitle, MAX_BRACKET_TEAMS } from './bracketUtils';
@@ -223,4 +223,42 @@ export function resolveBracketRequest(prompt: string, parsed: ParsedRequest): Re
       defaults,
     },
   };
+}
+
+/** "leave the names blank", "use placeholders", "TBD": the organizer wants empty slots, not names. */
+const WANTS_PLACEHOLDERS = /\b(?:placeholders?|tbd|to be decided|blank names?|names? (?:blank|empty)|(?:leave|keep) (?:the )?(?:team )?names?|no (?:team )?names|without (?:team )?names|fill (?:the )?names? later)\b/i;
+
+/**
+ * A prompt that says how many teams but names none ("8-team MLBB single elim, Bo3") gets original names
+ * from Arena AI, the same as if it had said "generate 8 team names". Returns the prompt unchanged when it
+ * already has names, matchups, a naming request, a college roster, or asks for placeholders.
+ */
+export function withGeneratedTeamNames(prompt: string): string {
+  if (readTeamNameRequest(prompt) || WANTS_PLACEHOLDERS.test(prompt)) return prompt;
+  const details = readBracketPromptDetails(prompt);
+  if (details.problem || details.openingMatches.length) return prompt;
+  if (/(?:^|\n)\s*(?:teams|roster|participants|[^\n:]*matchups)\s*:/i.test(prompt)) return prompt;
+  const local = parseBracketPromptLocally(prompt, details);
+  if (local.game === BR_GAME || local.teams.length) return prompt;
+  const count = statedTeamCount(prompt);
+  if (count === null || count < 2 || count > MAX_BRACKET_TEAMS) return prompt;
+  // Same line, after a full stop: a new line would turn the request into the bracket title.
+  return `${prompt.trim().replace(/[.\s]+$/, '')}. Generate ${count} team names`;
+}
+
+const NAME_FIRST = ['Crimson', 'Iron', 'Storm', 'Silver', 'Shadow', 'Solar', 'Frost', 'Ember', 'Thunder', 'Obsidian', 'Golden', 'Midnight', 'Scarlet', 'Azure', 'Granite', 'Phantom', 'Radiant', 'Steel', 'Wild', 'Cobalt', 'Lunar', 'Blazing', 'Silent', 'Rogue', 'Jade', 'Onyx', 'Titan', 'Vortex', 'Nova', 'Echo', 'Apex', 'Ivory'];
+const NAME_LAST = ['Wolves', 'Falcons', 'Vipers', 'Titans', 'Rangers', 'Hawks', 'Knights', 'Sentinels', 'Ravens', 'Lynx', 'Comets', 'Raptors', 'Pythons', 'Wardens', 'Phoenix', 'Tigers', 'Mantis', 'Stallions', 'Spartans', 'Cyclones', 'Owls', 'Sharks', 'Jaguars', 'Gryphons', 'Hornets', 'Scorpions', 'Bison', 'Cobras', 'Panthers', 'Harriers', 'Orcas', 'Foxes'];
+
+/**
+ * Offline backup when no model can answer: unique two-word names, no first or last word repeated until the
+ * word lists run out. Used only for a naming request; the organizer still reviews them before building.
+ */
+export function offlineTeamNames(count: number, random = Math.random): Array<{ name: string }> {
+  const shuffle = <T,>(items: T[]) => { const out = [...items]; for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; };
+  const firsts = shuffle(NAME_FIRST), lasts = shuffle(NAME_LAST);
+  const names: string[] = [];
+  for (let round = 0; names.length < count && round < NAME_LAST.length; round++) {
+    for (let i = 0; i < firsts.length && names.length < count; i++) names.push(`${firsts[i]} ${lasts[(i + round) % lasts.length]}`);
+  }
+  return names.slice(0, count).map(name => ({ name }));
 }

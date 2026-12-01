@@ -17,7 +17,8 @@ import { createBracketFromTeams } from './bracketUtils';
 import { teamNameKey } from './teamNames';
 import { answerTournamentQuestion, knowledgeSnapshot, type KnowledgeReference } from './tournamentKnowledge';
 import { screenQuestion } from './aiGuard';
-import { parseBracketPromptLocally, readTeamNameRequest, resolveBracketRequest, type BracketRequest, type Resolution } from './bracketRequest';
+import { offlineTeamNames, parseBracketPromptLocally, readTeamNameRequest, resolveBracketRequest, withGeneratedTeamNames, type BracketRequest, type Resolution } from './bracketRequest';
+import { withCollegeRoster } from './collegeRoster';
 import { parseSse } from './sse';
 import { parseBlocks, type AnswerBlock } from './aiBlocks';
 import type { AiMode } from './chatHistory';
@@ -160,7 +161,17 @@ class AIService {
   }
 
   /** Reads a bracket prompt into parameters or a clarifying question. Never builds the bracket. */
-  public async readBracketPrompt(prompt: string, signal?: AbortSignal): Promise<DraftResolution> {
+  public async readBracketPrompt(typed: string, signal?: AbortSignal): Promise<DraftResolution> {
+    // "for the 14 colleges" with no names: use the colleges' registered teams instead of placeholders.
+    let prompt = typed;
+    const local = parseBracketPromptLocally(typed);
+    if (!readTeamNameRequest(typed) && local.teams.length < 2) {
+      const filled = withCollegeRoster(typed, local.game, firestoreService.getPublishedEvents());
+      if ('question' in filled) return { kind: 'question', text: filled.question, missing: ['teams'], editPrompt: true, source: OFFLINE_DRAFT_SOURCE };
+      prompt = filled.prompt;
+    }
+    // A team count with no names ("8-team MLBB, Bo3"): Arena AI names the teams instead of "Team 1..8".
+    prompt = withGeneratedTeamNames(prompt);
     const generation = readTeamNameRequest(prompt);
     const token = await idToken();
     if (token) {
@@ -182,7 +193,13 @@ class AIService {
         if (signal?.aborted) throw new Error('Stopped.');
       }
     }
-    return { ...resolveBracketRequest(prompt, parseBracketPromptLocally(prompt)), source: OFFLINE_DRAFT_SOURCE };
+    const offline = parseBracketPromptLocally(prompt);
+    let resolution = resolveBracketRequest(prompt, offline);
+    // No model answered: name the teams from the built-in word lists rather than fail the draft.
+    if (resolution.kind === 'generation-unavailable' && generation?.count) {
+      resolution = resolveBracketRequest(prompt, { ...offline, generatedTeams: offlineTeamNames(generation.count) });
+    }
+    return { ...resolution, source: OFFLINE_DRAFT_SOURCE };
   }
 
   /**

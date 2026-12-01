@@ -1,8 +1,8 @@
 // Bracket from a prompt (staff only): the model reads the request into JSON, zod validates it, and
-// resolveBracketRequest applies the same checks as the offline parser. Name generation is enabled
-// for explicit requests only. Nothing is built here; the organizer confirms first.
+// resolveBracketRequest applies the same checks as the offline parser. Names are generated when asked
+// for, or when the prompt gives only a team count. Nothing is built here; the organizer confirms first.
 import { z } from 'zod';
-import { BR_GAME, BRACKET_FORMATS, BRACKET_GAMES, readTeamNameRequest, resolveBracketRequest, SEEDING, SERIES, type Resolution } from '../../src/lib/bracketRequest.ts';
+import { BR_GAME, BRACKET_FORMATS, BRACKET_GAMES, readTeamNameRequest, resolveBracketRequest, SEEDING, withGeneratedTeamNames, SERIES, type Resolution } from '../../src/lib/bracketRequest.ts';
 import { MAX_BRACKET_TEAMS } from '../../src/lib/bracketUtils.ts';
 import { fairShuffle } from '../../src/lib/fairDraw.ts';
 import { BRACKET_PROMPT } from './prompt.ts';
@@ -44,15 +44,18 @@ export const parsedJsonSchema = {
 export type DraftResult = Resolution & { source: 'Arena AI' | 'Arena AI (backup model)' };
 
 const generationPrompt = [
-  'The organizer explicitly asked for original team names. Generate those names in generatedTeams and include any explicitly supplied roster only in teams.',
+  'The organizer wants original team names (asked for them, or gave only a team count). Generate those names in generatedTeams and include any explicitly supplied roster only in teams.',
   'Follow the naming brief, including word lengths, style, themes, variety and requested exclusions. Numbering and prose belong outside the JSON values. Each name must contain just the name, with no list number or explanation.',
   'If the brief asks for balanced one-, two-, and three-word names, keep the counts for the three lengths within one of each other.',
   'Use a specific, genuinely distinct theme for each name when requested. Report that theme in the theme field. Use the game context to avoid known esports organizations and in-game characters when requested.',
+  'Names should sound like real school esports squads that fit the game: short, punchy, easy to say on stream, no numbers, no "Team X" placeholders.',
   'Put only bracket placement requirements in constraints. Do not put any naming rules in constraints.',
 ].join('\n');
 
 /** Tries each provider in turn. The browser falls back to the offline parser if they all fail. */
-export async function draftBracket(providers: Provider[], prompt: string, signal: AbortSignal): Promise<DraftResult> {
+export async function draftBracket(providers: Provider[], typed: string, signal: AbortSignal): Promise<DraftResult> {
+  // A team count with no names gets generated names, so the draft never falls back to "Team 1..N".
+  const prompt = withGeneratedTeamNames(typed);
   const generation = readTeamNameRequest(prompt);
   const count = generation?.count ?? 0;
   const generate = count >= 2 && count <= MAX_BRACKET_TEAMS;
