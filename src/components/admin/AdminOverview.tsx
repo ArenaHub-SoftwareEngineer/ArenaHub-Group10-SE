@@ -5,11 +5,10 @@ import { bracketScheduleLabel, manilaToday, scheduleDate, timeOrder } from '../.
 import { publicationGameKey } from '../../lib/bracketPublication';
 import { FAIR_PLAY_GAMES } from '../../lib/fairPlayGames';
 import { firestoreService } from '../../lib/firestore';
-import { downloadSchedule, scheduleCSV } from '../../lib/exportUtils';
 import { isWatchableLiveMatch } from '../../lib/streamUtils';
 import { ROLE_LABEL, buildSystemLog, countdown, isBye, mapTotals, matchMap, matchup, shortGame, startsAt, summarizeUsers, type Tone } from '../../lib/adminInsights';
 import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, ChevronRight, Clock, Flag, GitBranch, Plus, QrCode, Radio, Users } from '../ui/Icons';
-import { GameArtworkTiles } from '../common/GameArtworkTiles';
+import { ScheduleSheet } from './ScheduleSheet';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
 import { errorMessage } from '../../lib/errors';
@@ -68,9 +67,7 @@ export function AdminOverview({ brackets, auditLogs, users, reports, onOpenBrack
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [matchId, setMatchId] = useState('');
   const [sharing, setSharing] = useState(false);
-  const [query, setQuery] = useState('');
-  const [scheduleGame, setScheduleGame] = useState('');
-  const [includePending, setIncludePending] = useState(false);
+  const [scheduleStart, setScheduleStart] = useState<string | undefined>();
   const [scoring, setScoring] = useState(false);
   const [focusLane, setFocusLane] = useState<string | null>(null);
 
@@ -79,7 +76,6 @@ export function AdminOverview({ brackets, auditLogs, users, reports, onOpenBrack
   const scheduled = entries.filter(({ match }) => scheduleDate(match.scheduledDate || '') && timeOrder(match.scheduledTime || '') !== 9999)
     .sort((a, b) => (scheduleDate(a.match.scheduledDate) || '').localeCompare(scheduleDate(b.match.scheduledDate) || '')
       || timeOrder(a.match.scheduledTime) - timeOrder(b.match.scheduledTime));
-  const scheduledIds = new Set(scheduled.map(({ match }) => match.id));
   // Waiting to start, in start order. A match whose time has passed is "late", not "coming up".
   const waiting = scheduled.filter(({ match }) => ['upcoming', 'pre-match'].includes(match.status))
     .map(entry => ({ ...entry, at: startsAt(entry.match) ?? Infinity }));
@@ -88,13 +84,7 @@ export function AdminOverview({ brackets, auditLogs, users, reports, onOpenBrack
     // Decided matchups first; "Awaiting team vs Awaiting team" slots only lead when nothing else is scheduled.
     .sort((a, b) => Number(!(a.match.team1 && a.match.team2)) - Number(!(b.match.team1 && b.match.team2)) || a.at - b.at);
   const timeline = [...late.slice(-3), ...upcoming].slice(0, 6);
-  const scheduleEntries = includePending ? [...scheduled, ...entries.filter(({ match }) => !scheduledIds.has(match.id))] : scheduled;
-  const gameBrackets = brackets.filter(bracket => !scheduleGame || publicationGameKey(bracket) === `game-${scheduleGame}`);
-  const filtered = scheduleEntries.filter(({ bracket, match }) => gameBrackets.includes(bracket)
-    && `${bracket.gameName} ${bracket.title} ${match.matchNumber} ${matchName(match)} ${match.roundName} ${matchup(match)}`.toLowerCase().includes(query.trim().toLowerCase()));
   const selected = entries.find(({ match }) => match.id === matchId);
-  const exportMatches = filtered.map(({ match }) => match);
-  const exportContext = new Map(filtered.map(({ match, bracket }) => [match.id, bracket]));
 
   const lanes = useMemo(() => matchMap(brackets), [brackets]);
   const totals = mapTotals(lanes);
@@ -104,15 +94,16 @@ export function AdminOverview({ brackets, auditLogs, users, reports, onOpenBrack
   const openReports = reports.filter(report => report.status === 'open').length;
   const noBroadcast = live.filter(({ match }) => !isWatchableLiveMatch(match));
   const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
-  const openSchedule = (pending = false) => { if (pending) setIncludePending(true); setScheduleOpen(true); };
+  /** Opens the schedule pop-up on a day (YYYY-MM-DD), on "tba" for matches without a time, or on the best day. */
+  const openSchedule = (start?: string) => { setScheduleStart(start); setScheduleOpen(true); };
 
   const attention: Attention[] = [
     openReports && { id: 'reports', tone: 'danger', title: `${plural(openReports, 'report')} to review`, action: 'Review', run: () => onNavigate('reports') },
     noBroadcast.length && { id: 'broadcast', tone: 'live', title: `${plural(noBroadcast.length, 'live match', 'live matches')} not on air`, action: 'Connect', run: () => onOpenLiveStreamManager(noBroadcast[0].bracket.id, noBroadcast[0].match.id) },
     totals.alert && { id: 'alert', tone: 'warning', title: `${plural(totals.alert, 'match', 'matches')} on hold`, action: 'Open', run: () => onOpenBracketStudio() },
-    late.length && { id: 'late', tone: 'warning', title: `${plural(late.length, 'match', 'matches')} past start time`, action: 'Reschedule', run: () => openSchedule() },
+    late.length && { id: 'late', tone: 'warning', title: `${plural(late.length, 'match', 'matches')} past start time`, action: 'Reschedule', run: () => openSchedule(scheduleDate(late[0].match.scheduledDate || '') || undefined) },
     people.suspended && { id: 'suspended', tone: 'warning', title: `${plural(people.suspended, 'suspended account')}`, action: 'Review', run: () => onNavigate('users') },
-    totals.pending && { id: 'times', tone: 'info', title: `${plural(totals.pending, 'match', 'matches')} without a time`, action: 'Set times', run: () => openSchedule(true) },
+    totals.pending && { id: 'times', tone: 'info', title: `${plural(totals.pending, 'match', 'matches')} without a time`, action: 'Set times', run: () => openSchedule('tba') },
   ].filter(Boolean) as Attention[];
 
   /** One game win, saved straight to the live bracket (as Bracket Studio's Live board does); a series win completes the match. */
@@ -132,15 +123,6 @@ export function AdminOverview({ brackets, auditLogs, users, reports, onOpenBrack
     } finally {
       setScoring(false);
     }
-  }
-
-  function matchRow({ match, bracket }: Entry) {
-    return <button type="button" className="organizer-row" key={match.id} onClick={() => { setScheduleOpen(false); setMatchId(match.id); }}>
-      <GameImage bracket={bracket} />
-      <span className="organizer-row-label"><strong>{matchup(match)}</strong><small>{bracket.gameName} · {bracket.title} · {match.roundName}</small></span>
-      <span className="organizer-row-meta"><small>{bracketScheduleLabel(match)}</small></span>
-      <ChevronRight size={16} aria-hidden="true" />
-    </button>;
   }
 
   const next = upcoming[0];
@@ -285,24 +267,8 @@ export function AdminOverview({ brackets, auditLogs, users, reports, onOpenBrack
       </section>
     </div>
 
-    <Modal open={scheduleOpen} title="Published match schedule" className="account-dialog" onClose={() => setScheduleOpen(false)}>
-      <div className="organizer-panel">
-        <GameArtworkTiles label="Filter published schedule by game" selected={scheduleGame} onSelect={setScheduleGame} />
-        <div className="organizer-schedule-controls">
-          <button type="button" className="arena-outline" aria-pressed={!scheduleGame} onClick={() => setScheduleGame('')}>All games</button>
-          <label className="module-form">Search schedule<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
-        </div>
-        <label className="organizer-pending-toggle"><input type="checkbox" checked={includePending} onChange={event => setIncludePending(event.target.checked)} /> Include matches with pending times</label>
-        {filtered.length ? <div className="organizer-schedule-list">{filtered.map(entry => matchRow(entry))}</div> : <p className="organizer-empty">{gameBrackets.length ? 'No published times match this selection.' : 'No bracket has been published for this selection yet.'}</p>}
-        <footer className="dialog-actions">
-          <button type="button" className="arena-outline" disabled={!filtered.length} onClick={async () => {
-            try { await navigator.clipboard.writeText(scheduleCSV(exportMatches, exportContext)); showToast('Schedule copied.', 'success'); }
-            catch { showToast('Clipboard unavailable. Use Export CSV.', 'error'); }
-          }}>Copy schedule</button>
-          <button type="button" className="arena-outline" disabled={!filtered.length} onClick={() => downloadSchedule(exportMatches, exportContext)}>Export CSV</button>
-        </footer>
-      </div>
-    </Modal>
+    <ScheduleSheet open={scheduleOpen} brackets={brackets} now={now} startAt={scheduleStart} onClose={() => setScheduleOpen(false)}
+      onOpenMatch={id => { setScheduleOpen(false); setMatchId(id); }} />
 
     <Modal open={Boolean(matchId)} title={selected ? matchup(selected.match) : 'Match unavailable'} onClose={() => setMatchId('')}
       description={selected && `${selected.bracket.gameName} · ${selected.bracket.title} · ${selected.match.roundName}`}>
