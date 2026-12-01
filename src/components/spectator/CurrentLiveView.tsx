@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { BracketDraft, Match } from '../../lib/types';
 import { bracketScheduleLabel, manilaToday, scheduleDate, timeOrder } from '../../lib/calendar';
 import { scheduleTimeLabel } from '../../lib/matchTiming';
 import { upcomingOrder, watchGames, type WatchCard } from '../../lib/watchCards';
 import { isWatchableLiveMatch } from '../../lib/streamUtils';
 import { MultiMatchViewer } from './MultiMatchViewer';
-import { WatchCardView, cardTitle, cardStatus } from './WatchCardView';
+import { WatchCardView, cardTitle } from './WatchCardView';
 import { BroadcastIllustration, CalendarIllustration } from '../ui/Illustrations';
 import { LayoutGrid } from 'lucide-react';
-import { CalendarDays, ChevronLeft, ChevronRight, Eye, Play, Radio } from '../ui/Icons';
+import { CalendarDays, ChevronLeft, ChevronRight, Eye, GitBranch, Play, Radio } from '../ui/Icons';
+import { CollegeLogo } from '../common/CollegeLogo';
+import { startsAt } from '../../lib/adminInsights';
+import { useNow } from '../admin/SystemLog';
 import { Modal } from '../ui/Modal';
 import { formatViewers, useViewerCounts } from '../../lib/presence';
 import { useCalm } from '../../lib/useCalm';
@@ -79,7 +82,7 @@ export function CurrentLiveView({ brackets, initialGame, onSelectMatch }: {
     game: [GAME_SHORT[card.gameId] || card.gameLabel, card.mode].filter(Boolean).join(' · '),
     title: card.match.lobby ? cardTitle(card.match) : `${card.match.team1?.name || 'TBD'} vs ${card.match.team2?.name || 'TBD'}`,
     status: card.state === 'live' ? `${card.match.roundName}${card.match.lobby ? '' : ` · ${card.match.score.team1Score}–${card.match.score.team2Score}`}`
-      : card.state === 'waiting' ? 'Starting soon' : whenLabel(card.match),
+      : card.state === 'waiting' && (startsAt(card.match) ?? 0) <= Date.now() ? 'Starting soon' : whenLabel(card.match),
   })), [featured]);
 
   const card = featured[active];
@@ -125,29 +128,22 @@ export function CurrentLiveView({ brackets, initialGame, onSelectMatch }: {
       onKeyDown={event => { if (event.key === 'ArrowRight') { event.preventDefault(); go(1); } if (event.key === 'ArrowLeft') { event.preventDefault(); go(-1); } }}>
       <ChannelWall channels={channels} active={active} onSelect={i => i === active ? open(featured[i]) : setActive(i)} />
       <motion.div key={card.match.id} className="mc-info" aria-live="polite" initial={calm ? false : { opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.55, ease: EASE }}>
-        <p className="mc-kicker">
-          {card.state === 'live' ? <span className="mc-badge-live"><i />Live</span> : card.state === 'waiting' ? <span className="mc-badge">Starting soon</span> : <span className="mc-badge"><CalendarDays size={14} aria-hidden="true" />{whenLabel(card.match)}</span>}
-          <span>{card.gameLabel}{card.mode ? ` · ${card.mode}` : ''}</span>
-          {card.state === 'live' && (viewerCounts[card.match.id] ?? 0) > 0 && <span className="mc-viewers"><Eye size={14} aria-hidden="true" />{formatViewers(viewerCounts[card.match.id])}</span>}
+        <p className="mc-chips-row">
+          {card.state === 'live' ? <span className="mc-badge-live"><i />Live</span> : <When match={card.match} waiting={card.state === 'waiting'} />}
+          <span className="mc-glass-chip">{GAME_SHORT[card.gameId] || `${card.gameLabel}${card.mode ? ` ${card.mode === 'Battle Royale' ? 'BR' : 'MP'}` : ''}`}</span>
+          <span className="mc-glass-chip">{card.match.roundName}</span>
+          {card.state === 'live' && (viewerCounts[card.match.id] ?? 0) > 0 && <span className="mc-glass-chip"><Eye size={14} aria-hidden="true" />{formatViewers(viewerCounts[card.match.id])}</span>}
         </p>
-        <h2 className="mc-feature-title">{card.match.lobby ? <span className="mc-mask"><motion.span className="mc-line" initial={calm ? false : { y: '105%' }} animate={{ y: 0 }} transition={{ type: 'spring', stiffness: 90, damping: 18 }}>{cardTitle(card.match)}</motion.span></span>
-          : [card.match.team1?.name || 'Awaiting team', 'vs', card.match.team2?.name || 'Awaiting team'].map((text, i) => <span key={i} className={`mc-mask${i === 1 ? ' is-vs' : ''}`}>
-            <motion.span className={`mc-line${i === 1 ? ' is-thin' : i === 2 ? ' is-brand' : ''}`} initial={calm ? false : { y: '105%' }} animate={{ y: 0 }} transition={{ type: 'spring', stiffness: 90, damping: 18, delay: 0.06 + i * 0.08 }}>{text}</motion.span>
-          </span>)}</h2>
-        {!card.match.lobby && (card.state === 'live' || card.state === 'waiting') && <p className="mc-score" aria-label={`Score ${card.match.score.team1Score} to ${card.match.score.team2Score}`}>
-          <b>{card.match.score.team1Score}</b><i>–</i><b>{card.match.score.team2Score}</b>
-        </p>}
-        <p className="mc-sub">{[card.bracket.title, card.match.roundName, card.match.matchFormat].filter(Boolean).join(' · ')}</p>
+        <h2 className="sr-only">{cardTitle(card.match)}</h2>
+        <Faceoff match={card.match} calm={calm} score={card.state === 'live' || card.state === 'waiting'} />
         <div className="mc-actions">
-          <button type="button" className="arena-primary" onClick={() => open(card)}><Play size={16} aria-hidden="true" />{card.state === 'live' ? 'Watch now' : 'Match details'}</button>
-          <span className="mc-status">{cardStatus(card)}</span>
+          <button type="button" className="arena-primary" onClick={() => open(card)}><Play size={16} aria-hidden="true" />{card.state === 'live' ? 'Watch now' : 'Details'}</button>
         </div>
         {count > 1 && <div className="mc-pager">
           <button type="button" className="mc-arrow" aria-label="Previous match" onClick={() => go(-1)}><ChevronLeft size={20} /></button>
           <div className="mc-dots" role="tablist" aria-label="Choose a featured match">{featured.map((item, i) =>
             <button key={item.match.id} type="button" role="tab" aria-selected={i === active} aria-label={`Show ${cardTitle(item.match)}`} className={item.state === 'live' ? 'is-live' : ''} onClick={() => setActive(i)} />)}</div>
           <button type="button" className="mc-arrow" aria-label="Next match" onClick={() => go(1)}><ChevronRight size={20} /></button>
-          <span className="mc-pos">{active + 1}/{count}</span>
         </div>}
       </motion.div>
     </section>}
@@ -184,14 +180,67 @@ export function CurrentLiveView({ brackets, initialGame, onSelectMatch }: {
     <MultiMatchViewer open={multiOpen} onClose={() => setMultiOpen(false)}
       entries={all.filter(item => !item.match.lobby).map(item => ({ match: item.match, gameName: item.gameLabel, bracketTitle: item.bracket.title, gameId: item.gameId, image: item.image }))} onSelectMatch={onSelectMatch} />
 
-    <Modal open={pending !== null} onClose={() => setPending(null)}
-      title={pending?.state === 'waiting' ? 'Broadcast starting soon' : pending?.match.status === 'completed' ? 'Match has ended' : 'Match is not live yet'}
-      description={pending ? [pending.gameLabel, pending.mode, pending.bracket.title].filter(Boolean).join(' · ') : undefined}>
-      {pending && <div className="match-center-notice">
-        <strong>{cardTitle(pending.match)}</strong>
-        <p>{whenLabel(pending.match)} · {pending.match.roundName}</p>
-        <p className="field-hint">{pending.match.lobby ? 'Battle Royale standings update after each game on the Brackets page.' : pending.state === 'waiting' ? 'The match has started; the organizer has not attached the broadcast yet.' : 'Come back at the scheduled time. Live matches open straight into the player.'}</p>
+    <Modal open={pending !== null} onClose={() => setPending(null)} className="mc-pend-dialog"
+      title={pending?.match.status === 'completed' ? 'Match ended' : 'Not live yet'}>
+      {pending && <div className="mc-pend">
+        <div className="mc-pend-art" aria-hidden="true">{pending.image && <img src={pending.image} alt="" />}</div>
+        <p className="mc-chips-row">
+          <span className="mc-glass-chip">{GAME_SHORT[pending.gameId] || pending.gameLabel}</span>
+          <span className="mc-glass-chip">{pending.match.roundName}</span>
+          {pending.match.matchFormat && <span className="mc-glass-chip">{pending.match.matchFormat}</span>}
+        </p>
+        {pending.match.lobby ? <p className="mc-pend-lobby">{cardTitle(pending.match)}</p> : <Faceoff match={pending.match} calm={calm} names />}
+        <Countdown match={pending.match} waiting={pending.state === 'waiting'} />
+        <div className="mc-pend-actions">
+          <a className="arena-outline" href={`#/arena/brackets?${new URLSearchParams({ bracket: pending.bracket.id })}`} onClick={() => setPending(null)}><GitBranch size={16} aria-hidden="true" />Bracket</a>
+          <button type="button" className="arena-primary" onClick={() => setPending(null)}>Got it</button>
+        </div>
       </div>}
     </Modal>
+  </div>;
+}
+
+const teamCode = (team?: { collegeCode?: string; name?: string }) => team?.collegeCode || (team?.name || 'TBD').split(/\s+/)[0].slice(0, 6).toUpperCase();
+
+/** Two crests, short codes and the score (or a big "vs"): the match at a glance, no sentence needed. */
+function Faceoff({ match, calm, score = false, names = false }: { match: Match; calm: boolean; score?: boolean; names?: boolean }) {
+  const side = (team: Match['team1'], i: number) => <motion.span className="mc-side" initial={calm ? false : { opacity: 0, y: 18, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+    transition={{ type: 'spring', stiffness: 160, damping: 18, delay: 0.08 + i * 0.1 }}>
+    <span className="mc-crest"><CollegeLogo code={teamCode(team)} size="lg" /></span>
+    <strong>{teamCode(team)}</strong>
+    <small>{team?.name || 'To be decided'}</small>
+  </motion.span>;
+  return <div className={`mc-faceoff${names ? ' has-names' : ''}`} aria-hidden="true">
+    {side(match.team1, 0)}
+    <span className="mc-mid">{score ? <><AnimatePresence mode="popLayout" initial={false}><motion.b key={`a${match.score.team1Score}`} initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}>{match.score.team1Score}</motion.b></AnimatePresence>
+      <i>:</i><AnimatePresence mode="popLayout" initial={false}><motion.b key={`b${match.score.team2Score}`} initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}>{match.score.team2Score}</motion.b></AnimatePresence></>
+      : <em>vs</em>}</span>
+    {side(match.team2, 1)}
+  </div>;
+}
+
+/** The start time as one glass chip: "in 2 h", "Starting soon" once the time has passed, or the date. */
+function When({ match, waiting }: { match: Match; waiting: boolean }) {
+  const now = useNow(30_000);
+  const at = startsAt(match);
+  const text = (at === null && waiting) || (at !== null && at <= now) ? 'Starting soon' : at !== null && at - now < 86_400_000 ? `In ${Math.max(1, Math.round((at - now) / 3_600_000))} h` : whenLabel(match);
+  return <span className="mc-glass-chip is-time"><CalendarDays size={14} aria-hidden="true" />{text}</span>;
+}
+
+/** A ticking countdown to the start; "Starting soon" once the time has passed. */
+function Countdown({ match, waiting }: { match: Match; waiting: boolean }) {
+  const now = useNow(1000);
+  const at = startsAt(match);
+  if (match.status === 'completed') return <p className="mc-count-line">Final <b>{match.score.team1Score}:{match.score.team2Score}</b></p>;
+  if (at === null || at <= now) return <div className="mc-countdown is-soon"><span className="mc-pulse" aria-hidden="true" /><strong>{at === null && !waiting ? 'Time to be announced' : 'Any minute now'}</strong><small>It opens here the moment it goes live.</small></div>;
+  const left = Math.floor((at - now) / 1000);
+  const days = Math.floor(left / 86400);
+  const parts = days >= 2 ? [[days, 'days'], [Math.floor((left % 86400) / 3600), 'hrs']] : [[Math.floor(left / 3600), 'hrs'], [Math.floor((left % 3600) / 60), 'min'], [left % 60, 'sec']];
+  return <div className="mc-countdown" role="timer" aria-label={`Starts ${whenLabel(match)}`}>
+    <div className="mc-digits">{parts.map(([value, unit]) => <span key={unit as string} className="mc-digit">
+      <AnimatePresence mode="popLayout" initial={false}><motion.b key={value as number} initial={{ y: -14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 14, opacity: 0 }} transition={{ duration: 0.25 }}>{String(value).padStart(2, '0')}</motion.b></AnimatePresence>
+      <small>{unit as string}</small>
+    </span>)}</div>
+    <small>{whenLabel(match)}</small>
   </div>;
 }

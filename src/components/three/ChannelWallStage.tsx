@@ -1,7 +1,7 @@
-// Match center's 3D channel wall (React Three Fiber): every featured match is a screen on a slow carousel ring. The picked
-// channel turns to face you, grows a little and glows (red when live); its neighbours wait on either side, dimmed.
-// Screens show the official game art with the teams and status painted on a canvas texture (no font loader needed).
-// Click a screen to tune in to it. Loaded lazily by ChannelWall.
+// Match center's 3D channel wall (React Three Fiber): every featured match is a rounded glass screen on a slow
+// carousel ring, showing the official game art and one small status pill (the names are in the poster text beside it).
+// The picked channel turns to face you, leans toward the pointer and casts a soft glow and a floor reflection; the others
+// wait on either side, dimmed and smaller. Click a screen to tune in. Loaded lazily by ChannelWall.
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -14,64 +14,85 @@ export interface ChannelWallStageProps {
   onHover?: (index: number | null) => void; onSelect?: (index: number) => void; onReady?: () => void;
 }
 
-const W = 2.5, H = W * 9 / 16;
-const RADIUS = 3.4;
+const W = 2.6, H = W * 9 / 16, R = 0.16;
+const RADIUS = 3.6;
+const FLOOR = -H / 2 - 0.12;
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, lines: number) {
-  const words = text.split(/\s+/), out: string[] = [];
-  let line = '';
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word;
-    if (ctx.measureText(next).width > width && line) { out.push(line); line = word; } else line = next;
-  }
-  if (line) out.push(line);
-  if (out.length > lines) {
-    const kept = out.slice(0, lines);
-    let last = kept[lines - 1];
-    while (ctx.measureText(last + '…').width > width && last.length > 1) last = last.slice(0, -1);
-    kept[lines - 1] = last + '…';
-    return kept;
-  }
-  return out;
+/** A rounded rectangle with UVs from 0 to 1 across its width and height, so a texture fills it like a card. */
+function roundedCard(width: number, height: number, radius: number) {
+  const shape = new THREE.Shape();
+  const x = -width / 2, y = -height / 2;
+  shape.moveTo(x + radius, y);
+  shape.lineTo(x + width - radius, y);
+  shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+  shape.lineTo(x + width, y + height - radius);
+  shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  shape.lineTo(x + radius, y + height);
+  shape.quadraticCurveTo(x, y + height, x, y + height - radius);
+  shape.lineTo(x, y + radius);
+  shape.quadraticCurveTo(x, y, x + radius, y);
+  const geometry = new THREE.ShapeGeometry(shape, 10);
+  const uv = geometry.attributes.uv as THREE.BufferAttribute;
+  const pos = geometry.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) - x) / width, (pos.getY(i) - y) / height);
+  return geometry;
+}
+const card = roundedCard(W, H, R);
+const glass = roundedCard(W + 0.08, H + 0.08, R + 0.04);
+
+let glowTexture: THREE.CanvasTexture | null = null;
+/** Soft round light, white in the middle; tinted by each material's colour. */
+function softGlow() {
+  if (glowTexture) return glowTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createRadialGradient(128, 128, 10, 128, 128, 128);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+  glowTexture = new THREE.CanvasTexture(canvas);
+  return glowTexture;
 }
 
-/** Paints one screen: game art (cover), a dark fade, a LIVE or time badge, the game in brand colour and the teams. */
+let fadeTexture: THREE.CanvasTexture | null = null;
+/** Alpha ramp for the floor reflection: strongest at the screen's foot, gone a little way down. */
+function reflectionFade() {
+  if (fadeTexture) return fadeTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 4; canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, 'rgb(0,0,0)'); g.addColorStop(0.55, 'rgb(0,0,0)'); g.addColorStop(1, 'rgb(255,255,255)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 128);
+  fadeTexture = new THREE.CanvasTexture(canvas);
+  return fadeTexture;
+}
+
+/** The screen picture: game art, a soft vignette and one pill (LIVE, or when it starts). */
 function paint(canvas: HTMLCanvasElement, channel: Channel, colors: ChannelColors, art: HTMLImageElement | null) {
   const ctx = canvas.getContext('2d')!;
   const cw = canvas.width, ch = canvas.height;
-  ctx.fillStyle = '#121214';
+  ctx.fillStyle = '#111114';
   ctx.fillRect(0, 0, cw, ch);
   if (art && art.naturalWidth) {
-    const scale = Math.max(cw / art.naturalWidth, ch / art.naturalHeight);
+    const scale = Math.max(cw / art.naturalWidth, ch / art.naturalHeight) * 1.04;
     const w = art.naturalWidth * scale, h = art.naturalHeight * scale;
     ctx.drawImage(art, (cw - w) / 2, (ch - h) / 2, w, h);
   }
   const fade = ctx.createLinearGradient(0, 0, 0, ch);
-  fade.addColorStop(0, 'rgba(0,0,0,.45)'); fade.addColorStop(0.35, 'rgba(0,0,0,.05)'); fade.addColorStop(0.62, 'rgba(0,0,0,.55)'); fade.addColorStop(1, 'rgba(0,0,0,.92)');
+  fade.addColorStop(0, 'rgba(0,0,0,.35)'); fade.addColorStop(0.3, 'rgba(0,0,0,0)'); fade.addColorStop(0.75, 'rgba(0,0,0,.1)'); fade.addColorStop(1, 'rgba(0,0,0,.55)');
   ctx.fillStyle = fade;
   ctx.fillRect(0, 0, cw, ch);
   const font = '"Google Sans Flex", "Google Sans", Inter, system-ui, sans-serif';
-  // Badge.
-  ctx.font = `800 30px ${font}`;
-  const badge = channel.live ? 'LIVE' : channel.status;
-  const bw = ctx.measureText(badge).width + (channel.live ? 64 : 40);
-  ctx.fillStyle = channel.live ? colors.live : 'rgba(0,0,0,.66)';
-  ctx.beginPath(); ctx.roundRect(36, 34, bw, 54, 12); ctx.fill();
+  ctx.font = `800 34px ${font}`;
+  const label = channel.live ? 'LIVE' : channel.status;
+  const pad = channel.live ? 70 : 44;
+  const bw = ctx.measureText(label).width + pad;
+  ctx.fillStyle = channel.live ? colors.live : 'rgba(10,10,12,.62)';
+  ctx.beginPath(); ctx.roundRect(40, 40, bw, 60, 30); ctx.fill();
   ctx.fillStyle = '#ffffff';
-  if (channel.live) { ctx.beginPath(); ctx.arc(64, 61, 9, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillText(badge, channel.live ? 84 : 56, 72);
-  // Game, then teams in heavy poster type.
-  ctx.fillStyle = colors.brand;
-  ctx.font = `800 32px ${font}`;
-  ctx.fillText(channel.game.toUpperCase(), 44, ch - 176);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `900 64px ${font}`;
-  wrap(ctx, channel.title.toUpperCase(), cw - 88, 2).forEach((text, i, all) => ctx.fillText(text, 44, ch - 104 + (i - (all.length - 1)) * 68 + (all.length - 1) * 34));
-  if (channel.live) {
-    ctx.fillStyle = 'rgba(255,255,255,.78)';
-    ctx.font = `700 30px ${font}`;
-    ctx.fillText(channel.status, 44, ch - 34);
-  }
+  if (channel.live) { ctx.beginPath(); ctx.arc(72, 70, 9, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillText(label, channel.live ? 92 : 62, 82);
 }
 
 function Screen({ channel, index, active, count, colors, hovered, still, onHover, onSelect }: {
@@ -98,22 +119,27 @@ function Screen({ channel, index, active, count, colors, hovered, still, onHover
     art.src = channel.image;
     return () => { alive = false; };
   }, [canvas, texture, channel, colors]);
-  const screenMat = useMemo(() => new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, transparent: true }), [texture]);
-  const frameMat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#17171a', roughness: 0.3, metalness: 0.6, clearcoat: 0.8, transparent: true }), []);
-  const rimMat = useMemo(() => new THREE.MeshBasicMaterial({ color: channel.live ? colors.live : colors.brand, transparent: true, opacity: 0, toneMapped: false }), [channel.live, colors.live, colors.brand]);
-  useEffect(() => () => { texture.dispose(); screenMat.dispose(); frameMat.dispose(); rimMat.dispose(); }, [texture, screenMat, frameMat, rimMat]);
+  const tint = channel.live ? colors.live : colors.brand;
+  const mats = useMemo(() => ({
+    screen: new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, transparent: true }),
+    // A thin pane of glass around the picture: faint white, brighter at the picked screen.
+    glass: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.08, depthWrite: false }),
+    glow: new THREE.MeshBasicMaterial({ color: tint, map: softGlow(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
+    mirror: new THREE.MeshBasicMaterial({ map: texture, alphaMap: reflectionFade(), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
+  }), [texture, tint]);
+  useEffect(() => () => { texture.dispose(); Object.values(mats).forEach(mat => mat.dispose()); }, [texture, mats]);
 
   const born = useRef(still ? 1 : 0);
-  const step = Math.min((Math.PI * 2) / Math.max(count, 1), 0.52);
+  const step = Math.min((Math.PI * 2) / Math.max(count, 1), 0.5);
   const white = useMemo(() => new THREE.Color('#ffffff'), []);
-  const dim = useMemo(() => new THREE.Color('#5a5a62'), []);
+  const dim = useMemo(() => new THREE.Color('#4a4a52'), []);
 
-  useFrame((frame, delta) => {
+  useFrame(({ clock, pointer }, delta) => {
     const g = group.current;
     if (!g) return;
-    const t = frame.clock.elapsedTime;
+    const t = clock.elapsedTime;
     const k = Math.min(1, delta * 5);
-    if (born.current < 1) born.current = Math.min(1, born.current + Math.min(delta, 1 / 20) * 1.4);
+    if (born.current < 1) born.current = Math.min(1, born.current + Math.min(delta, 1 / 20) * 1.3);
     // Shortest way round the ring to the active screen.
     let offset = index - active;
     if (offset > count / 2) offset -= count;
@@ -122,41 +148,47 @@ function Screen({ channel, index, active, count, colors, hovered, still, onHover
     const front = offset === 0;
     const enter = Math.max(0, Math.min(1, born.current * 1.6 - Math.abs(offset) * 0.15));
     const e = 1 - Math.pow(1 - enter, 3);
-    const bob = front && !still ? Math.sin(t * 1.4) * 0.04 : 0;
+    const float = still ? 0 : Math.sin(t * 1.2 + index) * (front ? 0.035 : 0.02);
     const tx = Math.sin(angle) * RADIUS;
-    const tz = Math.cos(angle) * RADIUS - RADIUS + (front ? 0.35 : 0) + (hovered && !front ? 0.25 : 0);
-    const ty = bob + (1 - e) * -1.4 + (hovered && !front ? 0.08 : 0);
+    const tz = Math.cos(angle) * RADIUS - RADIUS + (front ? 0.4 : 0) + (hovered && !front ? 0.3 : 0);
     g.position.x += (tx - g.position.x) * k;
-    g.position.y += (ty - g.position.y) * k;
+    g.position.y += (float + (1 - e) * -1.2 + (hovered && !front ? 0.06 : 0) - g.position.y) * k;
     g.position.z += (tz - g.position.z) * k;
-    g.rotation.y += (angle * 0.9 - g.rotation.y) * k;
-    const scale = (front ? 1.06 : 0.9) * Math.max(0.001, e);
+    // The picked screen leans a little toward the pointer, like a card in the hand.
+    const leanY = front && !still ? pointer.x * 0.18 : 0;
+    const leanX = front && !still ? -pointer.y * 0.1 : 0;
+    g.rotation.y += (angle * 0.85 + leanY - g.rotation.y) * k;
+    g.rotation.x += (leanX - g.rotation.x) * k;
+    const scale = (front ? 1.04 : 0.86) * Math.max(0.001, e);
     g.scale.x += (scale - g.scale.x) * k; g.scale.y = g.scale.z = g.scale.x;
-    const far = Math.abs(angle) > 1.9 ? 0 : 1;
-    screenMat.opacity += (far - screenMat.opacity) * k;
-    frameMat.opacity = screenMat.opacity;
-    screenMat.color.lerp(front || hovered ? white : dim, k);
-    const glow = front ? (channel.live && !still ? 0.75 + Math.sin(t * 3) * 0.2 : 0.75) : hovered ? 0.4 : 0;
-    rimMat.opacity += (glow * screenMat.opacity - rimMat.opacity) * k;
+    const visible = Math.abs(angle) > 1.8 ? 0 : 1;
+    mats.screen.opacity += (visible - mats.screen.opacity) * k;
+    mats.screen.color.lerp(front || hovered ? white : dim, k);
+    mats.glass.opacity += ((front ? 0.16 : hovered ? 0.12 : 0.05) * visible - mats.glass.opacity) * k;
+    const glow = front ? (channel.live && !still ? 0.5 + Math.sin(t * 2.2) * 0.12 : 0.4) : hovered ? 0.2 : 0;
+    mats.glow.opacity += (glow * visible - mats.glow.opacity) * k;
+    mats.mirror.opacity += ((front ? 0.22 : 0.1) * visible - mats.mirror.opacity) * k;
   });
 
-  return <group ref={group} position={[0, -1.4, -RADIUS]}
+  return <group ref={group} position={[0, -1.2, -RADIUS]}
     onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); onHover?.(index); document.body.style.cursor = 'pointer'; }}
     onPointerOut={() => { onHover?.(null); document.body.style.cursor = ''; }}
     onClick={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); document.body.style.cursor = ''; onSelect?.(index); }}>
-    <mesh material={rimMat} position={[0, 0, -0.06]}><boxGeometry args={[W + 0.2, H + 0.2, 0.02]} /></mesh>
-    <mesh material={frameMat}><boxGeometry args={[W + 0.1, H + 0.1, 0.09]} /></mesh>
-    <mesh material={screenMat} position={[0, 0, 0.047]}><planeGeometry args={[W, H]} /></mesh>
+    <mesh material={mats.glow} position={[0, 0, -0.25]}><planeGeometry args={[W * 1.9, H * 2.3]} /></mesh>
+    <mesh geometry={glass} material={mats.glass} position={[0, 0, -0.01]} />
+    <mesh geometry={card} material={mats.screen} />
+    {/* Floor reflection: the same picture, flipped, fading out. */}
+    <mesh geometry={card} material={mats.mirror} position={[0, FLOOR * 2 - 0.02, 0]} scale={[1, -1, 1]} />
   </group>;
 }
 
 function Rig({ still }: { still: boolean }) {
   useFrame(({ camera, pointer }, delta) => {
     const k = Math.min(1, delta * 2.2);
-    const x = still ? 0 : pointer.x * 0.35, y = still ? 0.25 : 0.25 + pointer.y * 0.15;
+    const x = still ? 0 : pointer.x * 0.25, y = still ? 0.3 : 0.3 + pointer.y * 0.12;
     camera.position.x += (x - camera.position.x) * k;
     camera.position.y += (y - camera.position.y) * k;
-    camera.lookAt(0, 0.05, -0.4);
+    camera.lookAt(0, -0.05, -0.4);
   });
   return null;
 }
@@ -174,17 +206,10 @@ export default function ChannelWallStage(props: ChannelWallStageProps) {
     frameloop={paused ? 'demand' : 'always'}
     dpr={lite ? [1, 1.5] : [1, 2]}
     gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-    camera={{ fov: 30, near: 0.1, far: 40, position: [0, 0.25, 5.4] }}
+    camera={{ fov: 30, near: 0.1, far: 40, position: [0, 0.3, 5.6] }}
     onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }}
     onPointerMissed={() => onHover?.(null)}
   >
-    <ambientLight intensity={0.7} />
-    <directionalLight position={[2, 4, 6]} intensity={1.4} color="#fff1e2" />
-    <pointLight position={[0, -1.6, 1.5]} intensity={12} color={channels[active]?.live ? colors.live : colors.brand} distance={8} />
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.05, -1.5]}>
-      <circleGeometry args={[7, 64]} />
-      <meshStandardMaterial color={colors.floor} roughness={0.85} transparent opacity={0.5} />
-    </mesh>
     {channels.map((channel, index) => <Screen key={channel.key} channel={channel} index={index} active={active} count={channels.length}
       colors={colors} hovered={hovered === index} still={still} onHover={onHover} onSelect={onSelect} />)}
     <Rig still={still} />
