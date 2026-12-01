@@ -1,0 +1,242 @@
+/*
+ * Admin Overview in the poster language (AdminOverview.tsx). Builds on adminPoster.css (.adp header, tones, pills)
+ * and keeps the design rules: no left accent bars, no coloured glows outside 3D, full 1px borders with a -soft tint.
+ * Layout, top to bottom: title + clock, one "Needs you" strip, the On air poster beside big counting numbers,
+ * a ticker, then numbered chapters (event map + brackets, up next + activity).
+ */
+
+.app-shell .ovp { --ovp-ease: cubic-bezier(.16, 1, .3, 1); gap: clamp(20px, 2.4vw, 32px); }
+.app-shell .ovp.ov-page { gap: clamp(20px, 2.4vw, 32px); }
+
+/* ---------- Header ---------- */
+.app-shell .ovp-head { min-height: clamp(88px, 9vw, 130px); }
+.app-shell .ovp-clock { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.app-shell .ovp-clock b { color: var(--text-primary); font-size: var(--fs-lg); font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+
+/* ---------- Needs you ---------- */
+.app-shell .ovp-needs { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; min-width: 0; }
+.app-shell .ovp-needs ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.app-shell .ovp-needs-label { display: inline-flex; align-items: center; gap: 8px; color: var(--text-primary); font-size: var(--fs-sm); font-weight: 900; text-transform: uppercase; letter-spacing: -.01em; }
+.app-shell .ovp-needs-label svg { color: var(--warning); }
+.app-shell .ovp-need {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 6px 0 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--tone-border); background: var(--tone-soft); color: var(--text-primary); font: inherit; font-size: var(--fs-sm); font-weight: 700;
+  transition: transform .25s var(--ovp-ease), border-color .2s;
+}
+.app-shell .ovp-need b { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 999px; background: var(--tone); color: #111114; font-size: var(--fs-xs); font-weight: 900; }
+.app-shell .ovp-need b svg { transition: transform .25s var(--ovp-ease); }
+.app-shell .ovp-need:hover { transform: translateY(-2px); }
+.app-shell .ovp-need:hover b svg { transform: translateX(3px); }
+.app-shell .ovp-clear { display: inline-flex; align-items: center; gap: 10px; margin: 0; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--success-border); background: var(--success-soft); color: var(--success); font-size: var(--fs-sm); font-weight: 800; }
+
+/* ---------- Hero: On air poster + numbers ---------- */
+.app-shell .ovp-hero { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr); gap: clamp(14px, 1.6vw, 22px); perspective: 1400px; }
+
+.app-shell .ovp-onair {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 24px;
+  min-height: clamp(360px, 30vw, 460px); padding: clamp(18px, 2vw, 28px); border-radius: 24px;
+  border: 1px solid rgb(255 255 255 / .1); background: #101012; color: #fff; transform-style: preserve-3d; will-change: transform;
+}
+.app-shell .ovp-onair.is-live { border-color: rgb(233 25 22 / .4); }
+.app-shell .ovp-onair-art { position: absolute; inset: 0; z-index: -3; width: 100%; height: 100%; object-fit: cover; transform: scale(1.06); }
+.app-shell .ovp-onair-shade { position: absolute; inset: 0; z-index: -2; background: linear-gradient(180deg, rgb(0 0 0 / .55) 0%, rgb(0 0 0 / .1) 30%, rgb(0 0 0 / .35) 55%, rgb(0 0 0 / .92) 100%), linear-gradient(90deg, rgb(0 0 0 / .55), transparent 70%); }
+.app-shell .ovp-onair-glare { position: absolute; inset: 0; z-index: -1; mix-blend-mode: overlay; pointer-events: none; }
+.app-shell .ovp-onair-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; transform: translateZ(40px); }
+.app-shell :is(.ovp-badge, .ovp-badge-live) {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 8px;
+  background: rgb(0 0 0 / .6); color: #fff; font-size: var(--fs-xs); font-weight: 800; backdrop-filter: blur(8px); white-space: nowrap;
+}
+.app-shell .ovp-badge-live { background: var(--live); text-transform: uppercase; letter-spacing: .02em; }
+.app-shell .ovp-badge-live i, .app-shell .ovp-live-chip i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: ovp-beat 1.4s ease-in-out infinite; }
+.app-shell .ovp-badge.is-ok { color: #7ef0a6; }
+.app-shell .ovp-badge.is-off { color: #ffd166; }
+@keyframes ovp-beat { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.65); opacity: .5; } }
+.app-shell .ovp-pager { display: inline-flex; gap: 6px; margin-left: auto; }
+.app-shell .ovp-pager button { width: 22px; height: 6px; padding: 0; border: 0; border-radius: 3px; background: rgb(255 255 255 / .3); cursor: pointer; transition: width .3s var(--ovp-ease), background-color .2s; }
+.app-shell .ovp-pager button[aria-pressed=true] { width: 36px; background: #fff; }
+
+.app-shell .ovp-onair-body { display: grid; gap: 14px; min-width: 0; transform: translateZ(60px); }
+.app-shell .ovp-onair-title {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .28em; margin: 0; max-width: 16ch;
+  font-size: clamp(38px, 4.6vw, 80px); font-weight: 1000; line-height: .9; letter-spacing: -.05em; text-transform: uppercase; color: #fff;
+}
+.app-shell .ovp-onair-sub { margin: 0; color: rgb(255 255 255 / .78); font-size: var(--fs-sm); font-weight: 600; }
+.app-shell .ovp-onair-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.app-shell .ovp-onair-actions :is(.arena-primary, .arena-outline) { min-height: 48px; padding-inline: 20px; font-weight: 800; }
+.app-shell .ovp-glass { background: rgb(0 0 0 / .45); border-color: rgb(255 255 255 / .25); color: #fff; backdrop-filter: blur(8px); }
+.app-shell .ovp-scorebug {
+  display: inline-flex; align-items: center; gap: 12px; height: 56px; padding: 0 8px; border-radius: 14px; overflow: hidden;
+  background: rgb(0 0 0 / .62); border: 1px solid rgb(255 255 255 / .14); backdrop-filter: blur(10px); font-variant-numeric: tabular-nums;
+}
+.app-shell .ovp-scorebug b { display: inline-block; min-width: .7em; text-align: center; font-size: 34px; font-weight: 1000; line-height: 1; }
+.app-shell .ovp-scorebug b:first-of-type { color: var(--brand); }
+.app-shell .ovp-scorebug i { color: rgb(255 255 255 / .5); font-style: normal; font-weight: 700; }
+.app-shell .ovp-scorebug button {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; cursor: pointer;
+  border: 1px solid rgb(255 255 255 / .22); background: rgb(255 255 255 / .08); color: #fff; transition: transform .2s var(--ovp-ease), background-color .2s;
+}
+.app-shell .ovp-scorebug button:hover:not(:disabled) { background: rgb(255 255 255 / .2); transform: scale(1.08); }
+.app-shell .ovp-scorebug button:active:not(:disabled) { transform: scale(.94); }
+.app-shell .ovp-scorebug button:disabled { opacity: .45; cursor: wait; }
+
+/* Shared poster type: words that rise out of a mask. */
+.app-shell .ovp-mask { display: inline-block; overflow: hidden; padding-bottom: .07em; margin-bottom: -.07em; vertical-align: top; }
+.app-shell .ovp-line { display: inline-block; will-change: transform; }
+.app-shell .ovp-line.is-thin { font-weight: 150; letter-spacing: -.03em; }
+.app-shell .ovp-onair-title .ovp-line.is-thin { color: rgb(255 255 255 / .7); text-transform: lowercase; }
+.app-shell .ovp-line.is-brand { color: var(--brand); }
+
+/* Numbers */
+.app-shell .ovp-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; }
+.app-shell .ovp-stat {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-width: 0; padding: 16px 18px;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text-secondary); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .2s, background-color .2s, transform .3s var(--ovp-ease);
+}
+.app-shell .ovp-stat::after { content: ""; position: absolute; inset: 0; z-index: 0; background: var(--tone-soft); transform: scaleY(0); transform-origin: bottom; transition: transform .45s var(--ovp-ease); pointer-events: none; }
+.app-shell .ovp-stat > * { position: relative; z-index: 1; }
+.app-shell .ovp-stat:hover { transform: translateY(-3px); border-color: var(--tone-border); }
+.app-shell .ovp-stat:hover::after { transform: scaleY(1); }
+.app-shell .ovp-stat.is-wide { grid-column: 1 / -1; }
+.app-shell .ovp-stat-label { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: 900; text-transform: uppercase; letter-spacing: -.01em; }
+.app-shell .ovp-stat-label svg { color: var(--tone); }
+.app-shell .ovp-stat strong { display: flex; align-items: baseline; color: var(--tone); font-size: clamp(44px, 4.4vw, 76px); font-weight: 1000; line-height: .85; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
+.app-shell .ovp-stat.is-neutral strong { color: var(--text-primary); }
+.app-shell .ovp-stat strong i { color: var(--text-muted); font-style: normal; font-weight: 200; font-size: .5em; letter-spacing: -.03em; }
+.app-shell .ovp-stat small { color: var(--text-muted); font-size: var(--fs-xs); font-weight: 700; }
+.app-shell .ovp-stat.is-live strong .ovp-num { animation: ovp-beat 2.4s ease-in-out infinite; }
+
+.app-shell .ovp-meter { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--surface-elevated); }
+.app-shell .ovp-meter > span { display: block; height: 100%; }
+.app-shell .ovp-meter .is-done { background: var(--brand); }
+.app-shell .ovp-meter .is-live { background: var(--live); }
+
+/* ---------- Ticker ---------- */
+.app-shell .ovp-ticker { overflow: hidden; margin-top: -8px; border-block: 1px solid var(--border); -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.app-shell .ovp-ticker-track { display: flex; width: max-content; animation: ovp-marquee 48s linear infinite; }
+.app-shell .ovp-ticker:hover .ovp-ticker-track { animation-play-state: paused; }
+.app-shell .ovp-ticker-track > span { display: inline-flex; align-items: center; gap: 12px; padding: 12px 12px 12px 0; white-space: nowrap; color: var(--text-secondary); font-size: var(--fs-sm); font-weight: 700; }
+.app-shell .ovp-ticker-track b { padding: 3px 8px; border-radius: 5px; background: var(--live); color: #fff; font-size: var(--fs-xs); font-weight: 900; text-transform: uppercase; }
+.app-shell .ovp-ticker-track em { color: var(--info); font-style: normal; font-variant-numeric: tabular-nums; }
+.app-shell .ovp-ticker-track i { width: 6px; height: 6px; margin: 0 6px; border-radius: 50%; background: var(--brand); }
+@keyframes ovp-marquee { to { transform: translateX(-50%); } }
+
+/* ---------- Chapters ---------- */
+.app-shell .ovp-chapter { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.app-shell .ovp-chapter-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+.app-shell .ovp-label { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 8px; color: var(--text-muted); font-size: var(--fs-sm); font-weight: 700; }
+.app-shell .ovp-label span { color: var(--brand-ink); font-weight: 900; font-variant-numeric: tabular-nums; }
+.app-shell .ovp-h2 { display: flex; flex-wrap: wrap; gap: 0 .22em; margin: 0; color: var(--text-primary); font-size: clamp(34px, 3.6vw, 60px); font-weight: 1000; line-height: .9; letter-spacing: -.05em; text-transform: uppercase; }
+.app-shell .ovp-h2 .ovp-line.is-thin { color: var(--text-secondary); }
+.app-shell .ovp-more {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border-strong); background: transparent; color: var(--text-primary); font: inherit; font-size: var(--fs-sm); font-weight: 800;
+  transition: border-color .2s, background-color .2s, transform .3s var(--ovp-ease);
+}
+.app-shell .ovp-more svg { transition: transform .3s var(--ovp-ease); }
+.app-shell .ovp-more:hover { border-color: var(--text-muted); background: var(--surface-soft); transform: translateY(-2px); }
+.app-shell .ovp-more:hover svg { transform: translateX(4px); }
+.app-shell .ovp-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; color: var(--text-secondary); font-size: var(--fs-sm); font-weight: 600; }
+
+/* Event map + brackets */
+.app-shell .ovp-map-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(12px, 1.4vw, 18px); perspective: 1600px; }
+.app-shell .ovp-map-card {
+  overflow: hidden; border: 1px solid var(--border); border-radius: 20px; transform-origin: 50% 100%;
+  background: radial-gradient(ellipse 70% 90% at 50% 70%, color-mix(in srgb, var(--brand) 8%, var(--surface)) 0%, var(--surface) 70%);
+}
+.app-shell .ovp-map-card .ov-map { height: clamp(280px, 22vw, 380px); border-radius: 0; background: transparent; border: 0; }
+.app-shell .ov-map-lane { transition: opacity .3s; }
+.app-shell .ov-map-lane.is-dim { opacity: .35; }
+
+.app-shell .ovp-brackets { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.app-shell .ovp-bracket {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; min-width: 0;
+  border: 1px solid var(--border); border-radius: 18px; background: #111114; color: #fff; transition: border-color .25s, transform .35s var(--ovp-ease);
+}
+.app-shell .ovp-bracket-art { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; opacity: .38; transform: scale(1.08); transition: opacity .4s, transform .8s var(--ovp-ease); }
+.app-shell .ovp-bracket::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(10 10 12 / .95) 20%, rgb(10 10 12 / .55)); }
+.app-shell .ovp-bracket:is(:hover, .is-focus) { border-color: var(--brand-border); transform: translateY(-4px); }
+.app-shell .ovp-bracket:is(:hover, .is-focus) .ovp-bracket-art { opacity: .6; transform: scale(1.14); }
+.app-shell .ovp-bracket-main { flex: 1; display: grid; gap: 6px; align-content: start; padding: 14px 16px 10px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.app-shell .ovp-bracket-game { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--brand); font-size: var(--fs-xs); font-weight: 900; text-transform: uppercase; letter-spacing: .02em; }
+.app-shell .ovp-live-chip { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 5px; background: var(--live); color: #fff; font-size: 11px; }
+.app-shell .ovp-bracket-main strong { font-size: clamp(18px, 1.4vw, 22px); font-weight: 900; line-height: 1.05; letter-spacing: -.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .ovp-bracket-nums { display: flex; align-items: baseline; gap: 2px; color: rgb(255 255 255 / .7); font-size: var(--fs-xs); font-weight: 700; }
+.app-shell .ovp-bracket-nums b { color: #fff; font-size: 26px; font-weight: 1000; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.app-shell .ovp-bracket .ovp-meter { background: rgb(255 255 255 / .12); height: 6px; }
+.app-shell .ovp-bracket-desk {
+  display: flex; align-items: center; gap: 6px; padding: 8px 16px 12px; border: 0; background: none; color: rgb(255 255 255 / .75);
+  font: inherit; font-size: var(--fs-xs); font-weight: 800; text-align: left; cursor: pointer; transition: color .2s;
+}
+.app-shell .ovp-bracket-desk:hover { color: var(--brand); }
+.app-shell .ovp-bracket :is(button):focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 12px; }
+
+/* Up next + activity */
+.app-shell .ovp-split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: start; }
+.app-shell .ovp-timeline { display: grid; margin: 0; padding: 0; list-style: none; }
+.app-shell .ovp-slot {
+  position: relative; display: grid; grid-template-columns: 86px 14px 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 8px 12px 8px 4px;
+  border: 0; border-radius: 14px; background: none; color: var(--text-secondary); font: inherit; text-align: left; cursor: pointer; transition: background-color .2s;
+}
+.app-shell .ovp-slot:hover { background: var(--surface-hover); }
+.app-shell .ovp-slot-time { display: grid; justify-items: end; }
+.app-shell .ovp-slot-time strong { color: var(--text-primary); font-size: 28px; font-weight: 1000; line-height: .95; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.app-shell .ovp-slot-time small { color: var(--text-muted); font-size: var(--fs-xs); font-weight: 700; }
+.app-shell .ovp-slot.is-late .ovp-slot-time strong { color: var(--warning); }
+.app-shell .ovp-slot-rail { position: relative; align-self: stretch; display: grid; place-items: center; }
+.app-shell .ovp-slot-rail::before { content: ""; position: absolute; top: -8px; bottom: -8px; left: 50%; width: 2px; transform: translateX(-50%); background: var(--border-strong); }
+.app-shell .ovp-timeline li:first-child .ovp-slot-rail::before { top: 50%; }
+.app-shell .ovp-timeline li:last-child .ovp-slot-rail::before { bottom: 50%; }
+.app-shell .ovp-slot-rail i { position: relative; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--info); background: var(--bg-base); transition: transform .3s var(--ovp-ease), background-color .2s; }
+.app-shell .ovp-slot.is-late .ovp-slot-rail i { border-color: var(--warning); }
+.app-shell .ovp-slot:hover .ovp-slot-rail i { transform: scale(1.35); background: var(--info); }
+.app-shell .ovp-slot.is-late:hover .ovp-slot-rail i { background: var(--warning); }
+.app-shell .ovp-slot .organizer-game-art { width: 52px; height: 52px; border-radius: 10px; }
+.app-shell .ovp-slot-text { display: grid; gap: 2px; min-width: 0; }
+.app-shell .ovp-slot-text strong { color: var(--text-primary); font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .ovp-slot-text small { color: var(--text-muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.app-shell .ovp-log { min-width: 0; }
+.app-shell .ovp-people {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) 18px; align-items: center; gap: 14px; width: 100%; padding: 12px 16px;
+  border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text-secondary); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .2s, background-color .2s;
+}
+.app-shell .ovp-people:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+.app-shell .ovp-faces { display: flex; }
+.app-shell .ovp-faces .adp-avatar { width: 36px; height: 36px; margin-left: -10px; border: 2px solid var(--surface); font-size: 11px; }
+.app-shell .ovp-faces .adp-avatar:first-child { margin-left: 0; }
+.app-shell .ovp-people-text { display: grid; min-width: 0; }
+.app-shell .ovp-people-text strong { color: var(--text-primary); font-weight: 900; }
+.app-shell .ovp-people-text small { color: var(--text-muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Tablet and phone ---------- */
+@media (max-width: 1180px) {
+  .app-shell .ovp-hero { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .ovp-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: auto; }
+  .app-shell .ovp-split { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .app-shell .ovp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .ovp-onair { min-height: 420px; border-radius: 20px; }
+  .app-shell .ovp-onair-title { font-size: clamp(34px, 10vw, 48px); }
+  .app-shell .ovp-onair-actions > :is(.arena-primary, .arena-outline) { flex: 1; }
+  .app-shell .ovp-scorebug { width: 100%; justify-content: space-between; }
+  .app-shell .ovp-pager { margin-left: 0; }
+  /* Phones show the flat grid (no 3D): let it grow to its lanes instead of scrolling inside a fixed box. */
+  .app-shell .ovp-map-card .ov-map:not(.is-interactive) { height: auto; }
+  .app-shell .ovp-map-card .ov-map:not(.is-interactive) .ov-map-flat { position: static; padding: 16px 16px 4px; overflow: visible; }
+  .app-shell .ovp-map-card .ov-map:not(.is-interactive) .ov-map-caption { position: static; margin: 0 16px 14px; }
+  .app-shell .ovp-slot { grid-template-columns: 64px 14px minmax(0, 1fr); gap: 10px; }
+  .app-shell .ovp-slot .organizer-game-art { display: none; }
+  .app-shell .ovp-slot .adp-pill { grid-column: 3; justify-self: start; }
+  .app-shell .ovp-slot-time strong { font-size: 22px; }
+  .app-shell .ovp-needs-label { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .ovp *, .app-shell .ovp *::before, .app-shell .ovp *::after { animation: none !important; transition: none !important; }
+}
+.app-shell .ovp.is-calm .ovp-ticker-track { animation: none; }
+/* Red chips need light text to keep 4.5:1 contrast. */
+.app-shell .ovp-needs :is(.is-live, .is-danger) .ovp-need b { color: #fff; }
