@@ -8,7 +8,7 @@ import { TournamentBracketCanvas } from './TournamentBracketCanvas';
 import { PlacementStandingsView } from './PlacementStandingsView';
 import { PublishedScheduleDialog } from '../common/SchedulePage';
 import { FAIR_PLAY_GAMES } from '../../lib/fairPlayGames';
-import { ArrowLeft, Calendar, Check, ChevronDown, ChevronRight, Plus, Radio } from '../ui/Icons';
+import { ArrowLeft, Calendar, ChevronDown, ChevronRight, Plus, Radio } from '../ui/Icons';
 import { matchName } from '../../lib/matchName';
 import { championOf, championSeenKey } from '../../lib/champion';
 import { ChampionCelebration } from '../common/ChampionCelebration';
@@ -22,8 +22,14 @@ interface BracketsViewProps {
   onCreateBracket?: () => void;
   onManageSchedule?: (id: string) => void;
   onSelectMatch: (m: Match) => void;
+  /** Puts the chosen bracket in the link, so reload and Back keep it. */
+  onSwitchBracket?: (id: string) => void;
   initialBracketId?: string | null;
 }
+
+const SHORT_GAME_NAME: Record<string, string> = {
+  'game-mlbb': 'MLBB', 'game-dota2': 'Dota 2', 'game-codm-mp': 'CODM Multiplayer', 'game-codm-br': 'CODM Battle Royale',
+};
 
 export const BracketsView: React.FC<BracketsViewProps> = ({
   tournament,
@@ -33,6 +39,7 @@ export const BracketsView: React.FC<BracketsViewProps> = ({
   onCreateBracket,
   onManageSchedule,
   onSelectMatch,
+  onSwitchBracket,
   initialBracketId,
 }) => {
   const [activeTab, setActiveTab] = useState<'bracket' | 'standings'>('bracket');
@@ -43,6 +50,7 @@ export const BracketsView: React.FC<BracketsViewProps> = ({
   );
   const [allMatches, setAllMatches] = useState<Match[]>(() => firestoreService.getMatches());
   const [selectedBracketId, setSelectedBracketId] = useState<string | null>(initialBracketId || null);
+  const switchTo = (id: string) => { setSelectedBracketId(id); setActiveTab('bracket'); onSwitchBracket?.(id); };
 
   useEffect(() => {
     if (initialBracketId) setSelectedBracketId(initialBracketId);
@@ -137,13 +145,29 @@ export const BracketsView: React.FC<BracketsViewProps> = ({
         <div className="page-actions">
           <span className="flex items-center gap-2 text-(--success) font-semibold text-xs">
             <span className="w-2 h-2 rounded-full bg-(--success) animate-pulse" />
-            {activeBracket.status === 'published' ? 'Published organizer bracket' : 'Sample bracket'}
+            {activeBracket.status === 'published' ? 'Official bracket' : 'Sample bracket'}
           </span>
           {onCreateBracket && <button type="button" className="arena-primary" onClick={onCreateBracket}>
             <Plus size={16} aria-hidden="true" /> Create bracket
           </button>}
         </div>
       </div>
+
+      {/* Game tabs: one per published event, always MLBB, Dota 2, CODM MP, CODM BR. One click switches and updates the link. */}
+      {publishedBrackets.length > 1 && <nav className="bracket-game-tabs" aria-label="Switch tournament">
+        {publishedBrackets.map(bracket => {
+          const key = publicationGameKey(bracket);
+          const art = FAIR_PLAY_GAMES.find(game => `game-${game.id}` === key)?.image;
+          const active = activeBracket.status === 'published' && bracket.id === activeBracket.id;
+          const liveCount = bracket.placement ? bracket.placement.games.filter(game => game.status === 'live').length : bracket.matches.filter(match => match.status === 'live').length;
+          return <button key={bracket.id} type="button" className={`bracket-game-tab${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}
+            title={bracket.title} onClick={() => switchTo(bracket.id)}>
+            {art ? <img src={art} alt="" /> : <span className="bracket-game-tab-blank" />}
+            <span>{SHORT_GAME_NAME[key] || bracket.gameName}</span>
+            {liveCount > 0 && <span className="bracket-game-tab-live" aria-label={`${liveCount} live`}><i aria-hidden="true" />{liveCount}</span>}
+          </button>;
+        })}
+      </nav>}
 
       <section className="arena-panel viewer-bracket-heading">
         <div>
@@ -166,26 +190,6 @@ export const BracketsView: React.FC<BracketsViewProps> = ({
         <span className="champ-banner-cta">Watch the moment</span>
       </button>}
       {champion && celebrating && <ChampionCelebration champion={champion} onClose={() => setCelebrating(false)} />}
-
-      {/* Switch tournament: pick by the game's picture. */}
-      {publishedBrackets.length > 1 && <div className="bracket-switcher" role="group" aria-labelledby="bracket-switcher-title">
-        <span id="bracket-switcher-title" className="bracket-switcher-title">Switch tournament</span>
-        <div className="bracket-switcher-row">
-          {publishedBrackets.map(bracket => {
-            const art = FAIR_PLAY_GAMES.find(game => `game-${game.id}` === publicationGameKey(bracket))?.image;
-            const active = activeBracket.status === 'published' && bracket.id === activeBracket.id;
-            const liveCount = bracket.placement ? bracket.placement.games.filter(game => game.status === 'live').length : bracket.matches.filter(match => match.status === 'live').length;
-            return <button key={bracket.id} type="button" className={`bracket-switch-card${active ? ' is-active' : ''}`} aria-pressed={active} onClick={() => setSelectedBracketId(bracket.id)}>
-              <span className="bracket-switch-art">
-                {art ? <img src={art} alt="" loading="lazy" /> : <span className="bracket-switch-art-blank" />}
-                {liveCount > 0 && <span className="watch-badge watch-badge-live">{liveCount} live</span>}
-                {active && <span className="bracket-switch-check" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>}
-              </span>
-              <span className="bracket-switch-text"><strong>{bracket.title}</strong><small>{bracket.gameName} · {bracket.teamsCount} {bracket.placement ? 'squads' : 'teams'}</small></span>
-            </button>;
-          })}
-        </div>
-      </div>}
 
       {/* View tabs. */}
       <div className="page-toolbar">

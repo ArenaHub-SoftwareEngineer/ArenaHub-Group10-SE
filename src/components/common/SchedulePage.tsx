@@ -2,16 +2,11 @@ import React, { useState } from 'react';
 import type { BracketDraft, Match } from '../../lib/types';
 import { manilaToday } from '../../lib/calendar';
 import { isScheduleMatch } from '../../lib/streamSchedule';
-import { CalendarDays, Edit2, Radio } from '../ui/Icons';
+import { CalendarDays, Edit2 } from '../ui/Icons';
 import { Modal } from '../ui/Modal';
-import { calendarMonth, MatchCalendar, ScheduleDayAgenda, scheduleDayTitle, scheduledMatchesByDay, scheduleMatchTitle } from './MatchCalendar';
-import { matchName } from '../../lib/matchName';
-import { scheduleTimeLabel } from '../../lib/matchTiming';
+import { calendarMonth, MatchCalendar, scheduleDayTitle, scheduledMatchesByDay } from './MatchCalendar';
+import { ScheduleDayView } from './ScheduleDay';
 import './schedule.css';
-
-const STATUS_LABEL: Record<Match['status'], string> = {
-  live: 'Live', upcoming: 'Upcoming', completed: 'Completed', alert: 'On hold', 'pre-match': 'Pre-match',
-};
 
 export function PublishedScheduleDialog({ open, onClose, bracket, onSelect, onManage }: {
   open: boolean;
@@ -49,16 +44,9 @@ function PublishedCalendar({ brackets, onSelect, dialog }: {
   const selectedDate = dialog?.date ?? date;
   const selectDate = dialog?.onDateChange ?? setDate;
   const dayMatches = events.get(selectedDate) ?? [];
-  const titlesByMatch = new Map(brackets.flatMap(bracket => bracket.matches.map(match => [match.id, bracket.title] as const)));
-
-  const agenda = <ScheduleDayAgenda count={dayMatches.length}>
-    <ul>{dayMatches.map(match => <li key={match.id} className="schedule-entry">
-      <time>{scheduleTimeLabel(match)}</time>
-      <div><strong>{scheduleMatchTitle(match)}</strong><small>{[brackets.length > 1 && titlesByMatch.get(match.id), matchName(match), match.lobby ? undefined : match.roundName, match.matchFormat].filter(Boolean).join(' · ')}</small></div>
-      {match.status === 'live' ? <button type="button" className="arena-outline arena-sm" onClick={() => onSelect(match)}><Radio size={14} /> Watch live</button>
-        : <small className="schedule-status" data-status={match.status}>{match.status === 'upcoming' && selectedDate < today ? 'Scheduled' : STATUS_LABEL[match.status]}</small>}
-    </li>)}</ul>
-  </ScheduleDayAgenda>;
+  const stepTo = (day: string) => { selectDate(day); setMonth(calendarMonth(day)); };
+  const agenda = <ScheduleDayView date={selectedDate} dates={dates} onDateChange={stepTo} matches={dayMatches}
+    brackets={brackets} today={today} onWatch={onSelect} />;
 
   if (dialog && selectedDate) return <>
     <button type="button" className="arena-outline schedule-back" onClick={() => selectDate('')}>Back to calendar</button>

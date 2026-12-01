@@ -78,7 +78,7 @@ export function PublishedSchedulePage({ brackets, games, bracketId, onChoose }: 
           </select>
         </label>}
       </header>
-      <DraftScheduleCalendar key={selected.id} published game={{ id: selected.gameId, name: selected.gameName }}
+      <DraftScheduleCalendar key={selected.id} published bracket={selected} game={{ id: selected.gameId, name: selected.gameName }}
         matches={matches} onApply={updates => firestoreService.savePublishedMatchSchedules(selected.id, updates)} />
     </section> : <p className="schedule-empty-panel schedule-empty" role="status">
       {selectedGame ? 'No bracket has been published for this game.' : 'Match schedules appear here once a bracket is published.'}

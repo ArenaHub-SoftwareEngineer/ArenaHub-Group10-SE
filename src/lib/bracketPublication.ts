@@ -9,6 +9,17 @@ export function publicationGameKey({ gameName, gameId }: Pick<BracketDraft, 'gam
   return name;
 }
 
+// One fixed order for every list of events, so editing a bracket never moves it to the front.
+export const GAME_ORDER = ['game-mlbb', 'game-dota2', 'game-codm-mp', 'game-codm-br'];
+
+export function sortByGameOrder<T extends Pick<BracketDraft, 'gameName' | 'gameId' | 'title'>>(items: T[]): T[] {
+  const rank = (item: T) => {
+    const index = GAME_ORDER.indexOf(publicationGameKey(item));
+    return index === -1 ? GAME_ORDER.length : index;
+  };
+  return [...items].sort((a, b) => rank(a) - rank(b) || (a.title || '').localeCompare(b.title || ''));
+}
+
 export function replacePublishedBracket(
   published: BracketDraft[],
   previous: BracketDraft[],

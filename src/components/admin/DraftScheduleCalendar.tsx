@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { manilaToday } from '../../lib/calendar';
 import { canEditMatchSchedule, hasMatchSchedule, parseStreamSchedule, type MatchScheduleUpdate } from '../../lib/streamSchedule';
-import type { Match } from '../../lib/types';
+import type { BracketDraft, Match } from '../../lib/types';
+import { ScheduleDayView } from '../common/ScheduleDay';
 import { calendarMonth, MatchCalendar, ScheduleDayAgenda, scheduleDayTitle, scheduledMatchesByDay, scheduleMatchTitle } from '../common/MatchCalendar';
 import { Modal } from '../ui/Modal';
 import { Req } from '../ui/Req';
@@ -15,8 +16,10 @@ import { BREAK_MINUTES, GAME_TIMING_LABEL, clock24, clockLabel, durationLabel, e
 type Editor = { date: string; matchId: string; time: string; end: string; endEdited: boolean; editing: boolean };
 const DAY = 24 * 60;
 
-export function DraftScheduleCalendar({ matches, onApply, game, published = false, includeStarted = false }: {
+export function DraftScheduleCalendar({ matches, onApply, game, published = false, includeStarted = false, bracket }: {
   matches: Match[];
+  /** The published bracket, for team logos in the day view. */
+  bracket?: BracketDraft;
   onApply: (updates: MatchScheduleUpdate[]) => void | Promise<void>;
   published?: boolean;
   includeStarted?: boolean;
@@ -160,7 +163,11 @@ export function DraftScheduleCalendar({ matches, onApply, game, published = fals
     </>}
     <Modal open={editor !== null} onClose={() => setEditor(null)} busy={saving} title={selectedDay ? scheduleDayTitle(selectedDay) : 'Match schedule'}
       description="Manila time" className="schedule-day-dialog">
-      {editor && !editor.editing && <ScheduleDayAgenda count={dayMatches.length}>{renderDay()}</ScheduleDayAgenda>}
+      {editor && !editor.editing && (published
+        ? <ScheduleDayView date={selectedDay} dates={scheduledDates} onDateChange={openDay} matches={dayMatches}
+            brackets={bracket ? [{ ...bracket, matches }] : []} today={today}
+            actions={{ canEdit: match => canEditMatchSchedule(match, includeStarted), onEdit: match => openEditor(selectedDay, match), onRemove: match => void remove(match), busy: saving }} />
+        : <ScheduleDayAgenda count={dayMatches.length}>{renderDay()}</ScheduleDayAgenda>)}
       {feedback && <p className="settings-notice" role="status">{feedback}</p>}
       {editor && !editor.editing && !unscheduled.length && <>
         <p className="studio-muted">All available matches are scheduled.</p>

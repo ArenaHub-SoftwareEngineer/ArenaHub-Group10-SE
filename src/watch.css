@@ -486,3 +486,21 @@
 
 /* Broadcast delay (anti stream-sniping) shown next to the LIVE status. */
 .watch-delay-pill { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 10px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: var(--fs-xs, 12px); font-weight: 600; color: var(--text-secondary, var(--text-muted)); white-space: nowrap; }
+
+/* ---------- Bracket viewer: compact game tabs (replaces the big picture cards) ---------- */
+.bracket-game-tabs { display: flex; gap: var(--sp-2); overflow-x: auto; padding: 2px; scrollbar-width: thin; }
+.bracket-game-tab {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 4px 14px 4px 4px; cursor: pointer;
+  color: var(--text-secondary); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  transition: border-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out);
+}
+.bracket-game-tab img, .bracket-game-tab-blank { width: 48px; height: 34px; flex: 0 0 auto; object-fit: cover; border-radius: calc(var(--radius) - 2px); background: var(--surface-elevated); filter: brightness(.7) saturate(.85); }
+.bracket-game-tab.is-active { color: var(--text-primary); border-color: var(--brand); background: var(--surface-soft); }
+.bracket-game-tab.is-active img { filter: none; }
+.bracket-game-tab-live { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 999px; background: var(--danger); color: #fff; font-size: var(--fs-xs); font-weight: 700; }
+.bracket-game-tab-live i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: bracket-tab-live 1.6s ease-in-out infinite; }
+@keyframes bracket-tab-live { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .bracket-game-tab-live i { animation: none; } }
+@media (hover: hover) { .bracket-game-tab:hover { color: var(--text-primary); border-color: var(--border-strong); } .bracket-game-tab.is-active:hover { border-color: var(--brand); } }
+.bracket-game-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

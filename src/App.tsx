@@ -225,8 +225,10 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
 
   const [accountPanel, setAccountPanel] = useState<AccountPanel | null>(null);
   const appShell = isAdminRole && !publicMode && !hash.startsWith('#/arena/') ? 'admin' : 'spectator';
-  const onCreateBracket = isStaffAccount && !publicMode ? () => setAdminTab('bracket-studio', { new: '1' }) : undefined;
-  const onManageSchedule = isStaffAccount && !publicMode ? (id?: string) => setAdminTab('schedule', id ? { bracket: id } : undefined) : undefined;
+  // Staff tools live only in the admin shell. The viewer side (#/arena/...) shows exactly what a viewer sees, even to an admin.
+  const staffTools = isStaffAccount && appShell === 'admin';
+  const onCreateBracket = staffTools ? () => setAdminTab('bracket-studio', { new: '1' }) : undefined;
+  const onManageSchedule = staffTools ? (id?: string) => setAdminTab('schedule', id ? { bracket: id } : undefined) : undefined;
   const [sharedError, setSharedError] = useState('');
   useEffect(() => firestoreService.watchSharedWorkspace(isStaffAccount), [isStaffAccount, firebaseUser?.uid]);
   // An invited facilitator gets the role on their first sign-in. Asked once per browser session.
@@ -419,6 +421,7 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
               onBack={() => setSpectatorTab('choose-tournament')}
               onCreateBracket={onCreateBracket}
               onManageSchedule={onManageSchedule}
+              onSwitchBracket={id => setSpectatorTab('brackets', { bracket: id })}
               onSelectMatch={(m) => {
                 setSpectatorTab('live', { match: m.id });
               }}
