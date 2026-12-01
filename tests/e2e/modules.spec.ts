@@ -51,9 +51,9 @@ test('Bracket Studio: prompt draft, mode switch, manual setup, PNG export and pu
   test.setTimeout(90_000);
   const { page, errors } = await open(browser, ORGANIZER);
   await page.evaluate(() => { window.location.hash = '#/admin/bracket-studio'; });
-  // The page opens on the step tabs; New, then Bracket, opens the editor.
+  // The page opens on the step tabs; New, then a game card (here MLBB), opens the editor.
   await page.getByRole('tab', { name: /New$/ }).click();
-  await page.getByRole('button', { name: /^Bracket MLBB/ }).click();
+  await page.getByRole('button', { name: /^Mobile Legends/ }).click();
   // Build settings is a <details> that closes once a bracket is on the canvas.
   const builder = page.locator('details.studio-builder').filter({ has: page.locator('summary', { hasText: 'Build settings' }) });
   const openBuilder = async () => { if (!(await builder.evaluate(el => (el as HTMLDetailsElement).open))) await builder.locator('summary').click(); };

@@ -1,6 +1,7 @@
 // Bracket Studio home, in the order the work happens:
-//   1 New        -> pick a bracket (MLBB, Dota 2, CODM Multiplayer) or a Battle Royale lobby (CODM BR)
-//   2 Drafts     -> saved work that spectators cannot see yet
+//   1 New        -> pick the game: MLBB, Dota 2, CODM Multiplayer (brackets) or CODM Battle Royale (a lobby).
+//                   A 3D preview of what you are about to make fills the space beside the cards.
+//   2 Drafts     -> saved work that spectators cannot see yet, newest first, with when it was saved
 //   3 Published  -> what spectators see. Pick one to update results; a finished one plays the champion moment.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BracketDraft, Match } from '../../../lib/types';
@@ -10,7 +11,8 @@ import { publicationGameKey } from '../../../lib/bracketPublication';
 import { FAIR_PLAY_GAMES } from '../../../lib/fairPlayGames';
 import { matchName } from '../../../lib/matchName';
 import { bracketProgress, canScoreMatch, winnerScores } from '../../../lib/liveResults';
-import { championOf, championSeenKey } from '../../../lib/champion';
+import { championOf, championSeenKey, CHAMPION_THEMES, championGame, type ChampionGame } from '../../../lib/champion';
+import { StudioPreview } from '../../three/StudioPreview';
 import { errorMessage } from '../../../lib/errors';
 import { TournamentBracketCanvas } from '../../spectator/TournamentBracketCanvas';
 import { PlacementStandingsView } from '../../spectator/PlacementStandingsView';
@@ -22,9 +24,10 @@ import { clockLabel } from '../../../lib/matchTiming';
 import { TimeField } from '../../ui/TimeField';
 import { Req } from '../../ui/Req';
 import { useToast } from '../../ui/Toast';
-import { Calendar, Check, Edit2, ExternalLink, GitBranch, LoaderCircle, Minus, Plus, RotateCcw, Trash2, Trophy } from '../../ui/Icons';
+import { ArrowRight, Calendar, Check, Clock, Edit2, ExternalLink, GitBranch, LoaderCircle, Minus, Plus, RotateCcw, Trash2, Trophy } from '../../ui/Icons';
 import '../adminPoster.css';
 import './liveBoard.css';
+import './studioHome.css';
 
 type Tab = 'new' | 'drafts' | 'published';
 type Filter = 'todo' | 'live' | 'played';
@@ -52,12 +55,32 @@ function progressOf(bracket: BracketDraft): { total: number; played: number; liv
   return { total: games.length, played: games.filter(g => g.status === 'completed').length, live: games.filter(g => g.status === 'live').length, champion };
 }
 
+/** What New offers. Each bracket game starts its own bracket; Battle Royale is a lobby, not a bracket. */
+type MakeId = Exclude<ChampionGame, 'other'>;
+export interface NewGame { gameName: string; gameId: string }
+const MAKE: { id: MakeId; name: string; short: string; line: string; art: string; game?: NewGame }[] = [
+  { id: 'mlbb', name: 'Mobile Legends', short: 'MLBB', line: '5v5 bracket. Winners move on.', art: '/fairplay-mlbb.webp', game: { gameName: 'Mobile Legends: Bang Bang', gameId: 'game-mlbb' } },
+  { id: 'dota2', name: 'Dota 2', short: 'Dota 2', line: '5v5 bracket. Winners move on.', art: '/fairplay-dota2.jpg', game: { gameName: 'Dota 2', gameId: 'game-dota2' } },
+  { id: 'codm-mp', name: 'CODM Multiplayer', short: 'CODM MP', line: '5v5 bracket. Winners move on.', art: '/fairplay-codm.webp', game: { gameName: 'Call of Duty: Mobile Multiplayer', gameId: 'game-codm-mp' } },
+  { id: 'codm-br', name: 'CODM Battle Royale', short: 'CODM BR', line: 'One lobby. Points for placing and kills.', art: '/fairplay-codm.webp' },
+];
+
+/** "Saved 2 h ago" plus the exact date and time, for draft cards. */
+export function savedWhen(draft: Pick<BracketDraft, 'savedAt' | 'createdAt'>, now = Date.now()) {
+  if (!draft.savedAt) return { ago: draft.createdAt && draft.createdAt !== 'Just now' ? `Made ${draft.createdAt}` : 'Saved earlier', exact: '' };
+  const minutes = Math.max(0, Math.round((now - draft.savedAt) / 60000));
+  const ago = minutes < 1 ? 'Saved just now' : minutes < 60 ? `Saved ${minutes} min ago` : minutes < 60 * 24 ? `Saved ${Math.round(minutes / 60)} h ago`
+    : minutes < 60 * 24 * 7 ? `Saved ${Math.round(minutes / 1440)} d ago` : 'Saved';
+  const exact = new Date(draft.savedAt).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return { ago, exact };
+}
+
 export interface LiveBoardProps {
   live: BracketDraft[];
   drafts: BracketDraft[];
   working: BracketDraft | null;
   initialTab?: Tab;
-  onNew: () => void;
+  onNew: (game?: NewGame) => void;
   onContinue: () => void;
   onEdit: (bracket: BracketDraft) => void;
   onRemove: (bracket: BracketDraft) => void;
@@ -124,6 +147,11 @@ export function LiveBoard({ live, drafts, working, initialTab, onNew, onContinue
     setMatchId(id);
     setFilter(target.status === 'completed' ? 'played' : target.status === 'live' ? 'live' : 'todo');
   };
+  // New and Drafts: the card under the pointer (or focus) drives the 3D preview.
+  const [focusMake, setFocusMake] = useState<MakeId>('mlbb');
+  const [focusDraft, setFocusDraft] = useState<string | null>(null);
+  const shownDraft = drafts.find(draft => draft.id === focusDraft) ?? drafts[0];
+  const liveFor = (id: MakeId) => live.filter(entry => championGame(entry) === id);
   const openTab = (next: Tab) => { setTab(next); if (next !== 'new') { setCreating(null); setBrDraft(null); } };
   const bracketChampion = bracket ? championOf(bracket) : null;
 
@@ -158,36 +186,60 @@ export function LiveBoard({ live, drafts, working, initialTab, onNew, onContinue
           if (drafts.some(draft => draft.id === published.id)) void firestoreService.deleteSavedBracketDraft(published.id).catch(() => undefined);
           showToast('Battle Royale event published. Enter results as each game ends.', 'success');
         }} />
-      : <div className="lbd-kinds" role="group" aria-label="What are you making?">
-        <button type="button" className="lbd-kind" onClick={onNew}>
-          <span className="lbd-kind-art">{['mlbb', 'dota2', 'codm-mp'].map(id => <img key={id} src={FAIR_PLAY_GAMES.find(g => g.id === id)?.image} alt="" />)}</span>
-          <strong>Bracket</strong>
-          <small>MLBB, Dota 2, CODM Multiplayer. Teams face off, winners move on.</small>
-        </button>
-        <button type="button" className="lbd-kind" onClick={() => setCreating('br')}>
-          <span className="lbd-kind-art"><img src="/fairplay-codm.webp" alt="" /></span>
-          <strong>Battle Royale lobby</strong>
-          <small>CODM Battle Royale. All squads in one lobby, points for placement and eliminations.</small>
-        </button>
+      : <div className="lbd-split">
+        <StagePanel make={MAKE.find(entry => entry.id === focusMake)!} teams={focusMake === 'codm-br' ? 14 : 8} />
+        <div className="lbd-makes" role="group" aria-label="Pick the game">
+          {MAKE.map((entry, index) => {
+            const running = liveFor(entry.id);
+            return <button key={entry.id} type="button" className={`lbd-make${focusMake === entry.id ? ' is-focus' : ''}`} style={{ '--i': index } as React.CSSProperties}
+              onPointerEnter={() => setFocusMake(entry.id)} onFocus={() => setFocusMake(entry.id)}
+              onClick={() => entry.game ? onNew(entry.game) : setCreating('br')}>
+              <img src={entry.art} alt="" />
+              <span className="lbd-make-text">
+                <strong>{entry.name}</strong>
+                <small>{entry.line}</small>
+                {running.length > 0 && <span className="lbd-make-live">{running.length} published</span>}
+              </span>
+              <span className="lbd-make-kind">{entry.game ? 'Bracket' : 'Lobby'}</span>
+              <ArrowRight size={18} className="lbd-make-go" aria-hidden="true" />
+            </button>;
+          })}
+        </div>
       </div>}
     </div>}
 
     {tab === 'drafts' && <div role="tabpanel" aria-label="Drafts" className="lbd-shelf">
-      {!drafts.length && <div className="adp-empty lbd-empty">
+      {!drafts.length ? <div className="adp-empty lbd-empty">
         <p>No drafts. Start one from New.</p>
         <button type="button" className="arena-outline" onClick={() => openTab('new')}><Plus size={16} aria-hidden="true" /> New</button>
+      </div> : <div className="lbd-split">
+        {shownDraft && <StagePanel draft={shownDraft} make={MAKE.find(entry => entry.id === (shownDraft.placement ? 'codm-br' : championGame(shownDraft)))}
+          teams={shownDraft.placement ? shownDraft.placement.teams.length : shownDraft.teamsCount} />}
+        <ul className="lbd-drafts" aria-label="Drafts">
+          {drafts.map((draft, index) => {
+            const when = savedWhen(draft);
+            const image = art(draft);
+            const open = () => { if (draft.placement) { setBrDraft(draft); setCreating('br'); setTab('new'); } else onEdit(draft); };
+            return <li key={draft.id} className={`lbd-draft${shownDraft?.id === draft.id ? ' is-focus' : ''}`} style={{ '--i': index } as React.CSSProperties}
+              onPointerEnter={() => setFocusDraft(draft.id)} onFocusCapture={() => setFocusDraft(draft.id)}>
+              <button type="button" className="lbd-draft-open" onClick={open} aria-label={`Open draft ${draft.title}`}>
+                {image ? <img src={image} alt="" /> : <span className="lbd-card-blank"><GitBranch size={20} /></span>}
+                <span className="lbd-draft-text">
+                  <strong>{draft.title}</strong>
+                  <small>{draft.placement ? 'CODM Battle Royale' : draft.gameName && draft.gameName !== 'Esports Tournament' ? gameLabel(draft) : 'Game not picked yet'} · {draft.placement ? `${draft.placement.teams.length} squads` : `${draft.teamsCount} teams`}</small>
+                </span>
+                <span className="lbd-draft-time" title={when.exact || undefined}>
+                  <Clock size={13} aria-hidden="true" />
+                  <span><b>{when.ago}</b>{when.exact && <small>{when.exact}</small>}</span>
+                </span>
+              </button>
+              <button type="button" className="quiet-icon-button lbd-draft-delete studio-delete-draft" aria-label={`Delete draft ${draft.title}`} title="Delete draft" onClick={() => onDeleteDraft(draft)}>
+                <Trash2 size={16} />
+              </button>
+            </li>;
+          })}
+        </ul>
       </div>}
-      {drafts.map(draft => <div key={draft.id} className="lbd-shelf-row studio-bracket-library-row">
-        {art(draft) ? <img src={art(draft)} alt="" /> : <span className="lbd-card-blank"><GitBranch size={18} /></span>}
-        <span><strong>{draft.title}</strong><small>{draft.placement ? 'CODM · Battle Royale' : draft.gameName || 'Game chosen when you publish'} · {kind(draft)}</small></span>
-        <span className="studio-row-actions">
-          <button type="button" className="arena-outline arena-sm" onClick={() => {
-            if (draft.placement) { setBrDraft(draft); setCreating('br'); setTab('new'); }
-            else onEdit(draft);
-          }}>Open draft</button>
-          <button type="button" className="arena-outline arena-sm arena-danger-text studio-delete-draft" onClick={() => onDeleteDraft(draft)}>Delete draft</button>
-        </span>
-      </div>)}
     </div>}
 
     {tab === 'published' && <div role="tabpanel" aria-label="Published" className="lbd-live">
@@ -388,4 +440,20 @@ function SchedulePanel({ bracket, match, onSaved, onError }: {
       {saving ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />} Save time
     </button>
   </section>;
+}
+
+/** The 3D preview beside New and Drafts: a bracket or a lobby in the game's colours, with one short caption. */
+function StagePanel({ make, draft, teams }: { make?: (typeof MAKE)[number]; draft?: BracketDraft; teams: number }) {
+  const theme = CHAMPION_THEMES[make?.id ?? 'other'];
+  const lobby = make?.id === 'codm-br';
+  return <div className="lbd-stage" style={{ '--a': theme.primary, '--b': theme.secondary } as React.CSSProperties}>
+    {make && <img key={make.id} className="lbd-stage-art" src={make.art} alt="" />}
+    <StudioPreview kind={lobby ? 'br' : 'bracket'} teams={teams} primary={theme.primary} secondary={theme.secondary}
+      playKey={`${make?.id ?? 'none'}:${draft?.id ?? ''}:${teams}`} className="lbd-stage-3d" />
+    <div className="lbd-stage-caption" key={`${make?.id}:${draft?.id ?? ''}`}>
+      <small>{draft ? 'Draft' : 'Preview'} · {lobby ? 'Lobby' : 'Bracket'}</small>
+      <strong>{draft ? draft.title : make?.name}</strong>
+      <span>{lobby ? `${teams} squads, one lobby. Points for placing and kills.` : `${teams} teams. Win to move right, last team takes the trophy.`}</span>
+    </div>
+  </div>;
 }

@@ -15,10 +15,11 @@ import { fingerprint } from '../../../lib/data/tournamentDocs';
 import { errorMessage } from '../../../lib/errors';
 import { TimeField } from '../../ui/TimeField';
 import { Req } from '../../ui/Req';
-import { Check, LoaderCircle, Save, Trophy } from '../../ui/Icons';
+import { Check, LoaderCircle, Minus, Plus, RotateCcw, Save, Trophy, X } from '../../ui/Icons';
 import '../../spectator/placement.css';
 
 type Row = { placement: string; kills: string };
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 type Finish = 'points' | 'endgame' | 'match-point';
 
 /** Parses "Squad name, CCS" lines. The college code is optional. */
@@ -215,8 +216,26 @@ export function BrResults({ event, onSaved, onError }: {
     try { return computeStandings(recordGame(placement, game.id, toResults(), 'completed')).slice(0, 3); }
     catch { return null; }
   }, [rows, placement, game?.id]);
-  const used = Object.values(rows).map(r => r.placement).filter(Boolean);
-  const duplicate = (value: string) => !!value && used.filter(v => v === value).length > 1;
+  // Finishing order is entered by tapping squads in order: each tap gives the next free place, tapping again clears it.
+  const places = Object.values(rows).map(r => Number(r.placement)).filter(n => n > 0);
+  const nextPlace = (() => { let n = 1; while (places.includes(n)) n++; return n; })();
+  const togglePlace = (teamId: string) => {
+    const current = Number(rows[teamId]?.placement) || 0;
+    if (!current && nextPlace > placement.teams.length) return;
+    edit(teamId, 'placement', current ? '' : String(nextPlace));
+  };
+  const undoLast = () => {
+    const last = Math.max(0, ...places);
+    const teamId = Object.entries(rows).find(([, r]) => Number(r.placement) === last)?.[0];
+    if (teamId) edit(teamId, 'placement', '');
+  };
+  const clearPlaces = () => { dirty.current = true; setRows(r => Object.fromEntries(Object.entries(r).map(([id, row]) => [id, { ...row, placement: '' }]))); };
+  const setKills = (teamId: string, value: number) => edit(teamId, 'kills', String(Math.max(0, Math.min(MAX_KILLS, value))));
+  const pointsFor = (row: Row) => {
+    const place = Number(row.placement);
+    if (!place) return null;
+    return (placement.config.pointsTable[place - 1] ?? 0) + (Number(row.kills) || 0) * placement.config.killPoints;
+  };
 
   const save = async (submit: React.FormEvent) => {
     submit.preventDefault();
@@ -260,22 +279,36 @@ export function BrResults({ event, onSaved, onError }: {
       <label>Time<TimeField value={when.time} onChange={time => { dirty.current = true; setWhen(w => ({ ...w, time })); }} /></label>
     </div>
 
-    <div className="brx-table-wrap">
-      <table className="placement-entry-table brx-table">
-        <thead><tr><th scope="col">Squad</th><th scope="col">Place</th><th scope="col">Elims</th></tr></thead>
-        <tbody>{placement.teams.map(team => {
-          const row = rows[team.id] || { placement: '', kills: '' };
-          const dup = duplicate(row.placement);
-          return <tr key={team.id}>
-            <th scope="row">{team.name}{matchPointIds.has(team.id) && <span className="adp-pill is-warning brx-mp">Match point</span>}</th>
-            <td><input type="number" inputMode="numeric" min={1} max={placement.teams.length} aria-label={`${team.name} placement`} aria-invalid={dup || undefined}
-              title={dup ? 'Another squad already has this place' : undefined} value={row.placement} onChange={e => edit(team.id, 'placement', e.target.value)} /></td>
-            <td><input type="number" inputMode="numeric" min={0} max={MAX_KILLS} aria-label={`${team.name} eliminations`} value={row.kills} onChange={e => edit(team.id, 'kills', e.target.value)} /></td>
-          </tr>;
-        })}</tbody>
-      </table>
+    <p className="brx-howto">Tap squads in the order they finished. Add kills with <b>+</b>.</p>
+    <div className="brx-entry-head" aria-hidden="true"><span>Finish · squad</span><span>Kills</span><span>Pts</span></div>
+    <ul className="brx-entry" aria-label="Finishing order and kills">
+      {placement.teams.map(team => {
+        const row = rows[team.id] || { placement: '', kills: '' };
+        const place = Number(row.placement) || 0;
+        const kills = Number(row.kills) || 0;
+        const points = pointsFor(row);
+        return <li key={team.id} className={place ? 'is-placed' : ''}>
+          <button type="button" className={`brx-place${place === 1 ? ' is-first' : ''}`} aria-pressed={!!place} onClick={() => togglePlace(team.id)}
+            aria-label={place ? `${team.name}, finished ${ordinal(place)}. Tap to clear` : `${team.name}. Tap to set as ${ordinal(nextPlace)}`}>
+            <span className="brx-place-badge" aria-hidden="true">{place ? ordinal(place) : <Plus size={14} />}</span>
+            <span className="brx-place-name">{team.name}{matchPointIds.has(team.id) && <span className="adp-pill is-warning brx-mp">Match point</span>}</span>
+          </button>
+          <span className="brx-kills">
+            <button type="button" className="adp-round" aria-label={`One kill less for ${team.name}`} disabled={!kills} onClick={() => setKills(team.id, kills - 1)}><Minus size={14} /></button>
+            <input type="number" inputMode="numeric" min={0} max={MAX_KILLS} aria-label={`${team.name} kills`} value={row.kills === '' ? '' : kills} placeholder="0"
+              onChange={e => edit(team.id, 'kills', e.target.value)} />
+            <button type="button" className="adp-round" aria-label={`One more kill for ${team.name}`} onClick={() => setKills(team.id, kills + 1)}><Plus size={14} /></button>
+          </span>
+          <span className="brx-pts" aria-label={points === null ? 'No finish yet' : `${points} points`}>{points ?? '\u2013'}</span>
+        </li>;
+      })}
+    </ul>
+    <div className="brx-entry-tools">
+      <span>{places.length ? `${places.length} of ${placement.teams.length} placed` : 'No finishes yet'}{places.length < placement.teams.length ? ` · next tap = ${ordinal(nextPlace)}` : ''}</span>
+      <button type="button" className="arena-outline arena-sm" disabled={!places.length} onClick={undoLast}><RotateCcw size={14} aria-hidden="true" /> Undo last</button>
+      <button type="button" className="arena-outline arena-sm" disabled={!places.length} onClick={clearPlaces}><X size={14} aria-hidden="true" /> Clear</button>
     </div>
-    <p className="field-hint">Leave the place empty for a squad that did not play.</p>
+    <p className="field-hint">A squad with no finish did not play this game.</p>
     {preview && status === 'completed' && <p className="field-hint">Top three after saving: {preview.map(r => `${r.rank}. ${r.name} (${r.total})`).join(', ')}.</p>}
     <div className="lbd-result-actions">
       <button className="arena-primary" disabled={saving}>{saving ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />} Save {game.label}</button>

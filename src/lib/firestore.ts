@@ -420,7 +420,7 @@ class FirestoreService {
     assertUniqueTeamNames(draft);
     const saved: BracketDraft = { ...draft, status: 'saved', createdAt: draft.createdAt || new Date().toLocaleDateString() };
     await saveDraft(uid, saved);
-    this.drafts = [saved, ...this.drafts.filter(entry => entry.id !== saved.id)];
+    this.drafts = [{ ...saved, savedAt: Date.now() }, ...this.drafts.filter(entry => entry.id !== saved.id)];
     this.addAuditLog(`Saved bracket draft: "${saved.title}" (${saved.teamsCount} teams)`);
     this.emit();
     return saved;

@@ -25,7 +25,7 @@ import { changeRoundFormat } from '../../lib/tournamentFormats';
 import { swissRoundCount } from '../../lib/formats/swiss';
 import { BracketAIDraft } from './bracket-studio/BracketAIDraft';
 import { duplicateMessage, duplicateNames, teamNameProblem } from '../../lib/teamNames';
-import { LiveBoard } from './bracket-studio/LiveBoard';
+import { LiveBoard, type NewGame } from './bracket-studio/LiveBoard';
 import { ChevronLeft } from '../ui/Icons';
 
 // ── Main Component ────────────────────────────────────────────────────────────
@@ -58,6 +58,9 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
   const [view, setView] = useState<'home' | 'editor'>(() => startNew || currentDraft ? 'editor' : 'home');
   const [updatingLive, setUpdatingLive] = useState(false);
   const [newAfterClear, setNewAfterClear] = useState(false);
+  // The game picked on New (MLBB, Dota 2, CODM Multiplayer). The next bracket made on the canvas takes it,
+  // so the publish dialog already has the right game.
+  const pendingGame = useRef<NewGame | null>(null);
   const loadedBracket = useRef(currentDraft?.status === 'saved' || currentDraft?.status === 'published' ? currentDraft : null);
   const [drafts, setDrafts] = useState(() => firestoreService.getSavedBracketDrafts());
   const [bracketToLoad, setBracketToLoad] = useState<BracketDraft | null>(null);
@@ -508,6 +511,7 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
   };
 
   const loadBracket = (bracket: BracketDraft) => {
+    pendingGame.current = null;
     loadedBracket.current = bracket;
     setSelectedMatch(null);
     setDraftBeforeMatchEdit(null);
@@ -517,7 +521,8 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
     setView('editor');
   };
 
-  const startNewBracket = () => {
+  const startNewBracket = (game?: NewGame) => {
+    pendingGame.current = game ?? null;
     if (currentDraft && currentDraft !== loadedBracket.current) {
       setNewAfterClear(true);
       setShowConfirmDiscard(true);
@@ -528,6 +533,13 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
     setSelectedMatch(null);
     setView('editor');
   };
+
+  useEffect(() => {
+    const game = pendingGame.current;
+    if (!game || !currentDraft || currentDraft.status === 'published' || currentDraft === loadedBracket.current) return;
+    pendingGame.current = null;
+    if (currentDraft.gameId !== game.gameId) setCurrentDraft({ ...currentDraft, gameName: game.gameName, gameId: game.gameId, parsedParams: { ...currentDraft.parsedParams, game: game.gameName } });
+  }, [currentDraft]);
 
   const deletingOpenDraft = draftToDelete !== null && loadedBracket.current?.status === 'saved'
     && loadedBracket.current.id === draftToDelete.id && currentDraft?.id === draftToDelete.id;

@@ -284,6 +284,8 @@ export interface BracketDraft {
   parsedParams: AIParsedBracketParams;
   rawPrompt: string;
   createdAt: string;
+  /** Drafts only: when the organizer last saved it (ms, from the server). Not stored inside the draft. */
+  savedAt?: number;
   status: 'draft' | 'published' | 'saved';
   /** Seeded for local testing and excluded from player leaderboards. */
   demo?: boolean;

@@ -74,12 +74,19 @@ export const removeFeatured = (id: string) => deleteDoc(doc(db, 'featured', id))
 
 export function watchDrafts(uid: string, receive: (drafts: BracketDraft[]) => void, fail: (error: unknown) => void) {
   return onSnapshot(query(collection(db, 'users', uid, 'drafts'), orderBy('savedAt', 'desc')), snapshot => {
-    receive(snapshot.docs.map(item => item.data().draft as BracketDraft).filter(Boolean));
+    // savedAt is the server time of the last save; drafts show it as "Saved 2 h ago".
+    receive(snapshot.docs.flatMap((item): BracketDraft[] => {
+      const data = item.data();
+      const draft = data.draft as BracketDraft | undefined;
+      const savedAt: number | undefined = typeof data.savedAt?.toMillis === 'function' ? data.savedAt.toMillis() : undefined;
+      return draft ? [{ ...draft, savedAt }] : [];
+    }));
   }, fail);
 }
 
 export async function saveDraft(uid: string, draft: BracketDraft) {
-  const payload = { draft: JSON.parse(JSON.stringify(draft)), savedAt: serverTimestamp() };
+  const { savedAt: _ignored, ...stored } = draft;
+  const payload = { draft: JSON.parse(JSON.stringify(stored)), savedAt: serverTimestamp() };
   assertDocSize(payload, 'This draft');
   await setDoc(doc(db, 'users', uid, 'drafts', draft.id), payload);
 }
