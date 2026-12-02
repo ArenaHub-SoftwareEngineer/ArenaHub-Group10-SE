@@ -226,8 +226,12 @@ function Wall({ match, manage, facilitators, onBack, onEditFacilitators, onRepor
       if (phone) { used.add('i-' + phone.sessionId); return phoneTile(phone, teamOf(phone.team || seat.team)); }
       return { id: `seat-${index}`, name: seat.name, team: teamOf(seat.team) };
     });
-    tiles.push(...players.filter(p => !used.has(p.identity)).map(p => tileFor(p, teamOf(p.attributes?.team || ''))));
-    tiles.push(...phones.filter(phone => !used.has('i-' + phone.sessionId)).map(phone => phoneTile(phone, teamOf(phone.team || ''))));
+    // Players without a seat. With a roster, only someone from one of this match's teams is shown (a renamed player);
+    // a player from an earlier lineup of this match, still connected, is not part of it. Scrims have no roster: all show.
+    const rosterTeams = new Set(match.seats.map(seat => seat.team.trim().toLowerCase()));
+    const inMatch = (team?: string) => !rosterTeams.size || rosterTeams.has((team || '').trim().toLowerCase());
+    tiles.push(...players.filter(p => !used.has(p.identity) && inMatch(p.attributes?.team)).map(p => tileFor(p, teamOf(p.attributes?.team || ''))));
+    tiles.push(...phones.filter(phone => !used.has('i-' + phone.sessionId) && inMatch(phone.team)).map(phone => phoneTile(phone, teamOf(phone.team || ''))));
     return order.map((name, index) => {
       const color = TEAM_COLORS[index % TEAM_COLORS.length];
       return { name, color, tiles: tiles.filter(tile => tile.team === name).map(tile => ({ ...tile, team: tile.team === 'Players' ? '' : tile.team, color })) };

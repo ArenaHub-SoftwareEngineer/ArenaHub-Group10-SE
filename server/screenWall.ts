@@ -104,13 +104,21 @@ export function screenWallRouter(store: MonitorStore, verify: VerifyCaller, scre
   // the setup record which session and match that stream belongs to now; the first time the relay really receives
   // it, the setup counts as verified, and later check-ins just say "open PRISM and go live".
   // Live player streams with the check-in each belongs to now.
+  // A stream already running keeps going when its check-in closes (a new QR for a changed lineup closes the old one),
+  // so only players whose check-in is still open count. Otherwise a player from the old lineup shows in the match.
   async function liveOwned() {
     const streams = await relay!.live();
     const setups = new Map((await store.iphoneSetups(streams.map(stream => stream.playerId))).map(setup => [setup.player_id, setup]));
-    return streams.flatMap(stream => {
+    const now = store.now();
+    const owned = await Promise.all(streams.map(async stream => {
       const setup = setups.get(stream.playerId);
-      return setup ? [{ ...stream, key: setup.screen_key, sessionId: setup.session_id }] : [];
-    });
+      if (!setup) return null;
+      const row = await store.session(setup.session_id);
+      const room = row?.room_id ? await store.room(row.room_id) : undefined;
+      if (!row || !room || !roomOpen(room, now) || !Object.values(room.joined).some(s => s.sessionId === row.id) || !canShare(row, room, now)) return null;
+      return { ...stream, key: setup.screen_key, sessionId: setup.session_id };
+    }));
+    return owned.filter(stream => stream !== null);
   }
   const notSetUp = () => new ScreenError(503, 'iPhone screen sharing is not set up on this server yet. Tell your organizer.');
   router.post('/device/pov/relay', route(async (req, res) => {

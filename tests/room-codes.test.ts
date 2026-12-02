@@ -424,6 +424,9 @@ test('iPhone relay: one stream key per player for every match, checked against t
   // Ending the check-in ends publishing. The next check-in reuses the same key, and PRISM is already set up.
   await call('/rooms/' + room.id + '/close', {});
   assert.equal((await ask({ action: 'publish', path })).status, 401);
+  // A stream already running when the check-in closed (a new QR for a changed lineup) leaves the wall at once.
+  assert.deepEqual((await call('/screenwall/m-match/relay')).body.streams, [], 'a closed check-in is not shown in the match');
+  assert.equal((await call('/screenwall/status')).body.live['m-match'], undefined, 'nor counted as sharing');
   const next = (await call('/rooms', { matchId: 'match' })).body;
   const rejoined = await join({ code: next.code, slot: 'p1', email: 'alpha.ace@wmsu.edu.ph', college: 'CAL', platform: 'ios' });
   const nextTarget = (await call('/device/pov/relay', {}, rejoined.body.screenKey)).body;
