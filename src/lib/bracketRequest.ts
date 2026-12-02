@@ -208,7 +208,9 @@ export function resolveBracketRequest(prompt: string, parsed: ParsedRequest): Re
   const matchFormat = (pick(SERIES, uniform ? `Bo${uniform[1]}` : parsed.matchFormat ?? local.matchFormat) ?? (defaults.push('matchFormat'), 'Bo3')) as MatchFormat;
   // The builder plays the final as Bo5 unless told otherwise; say so instead of doing it silently.
   const finalMatchFormat = (format === 'Swiss' || format === 'Round robin' ? matchFormat : pick(SERIES, local.finalMatchFormat ?? (uniform ? matchFormat : parsed.finalMatchFormat)) ?? (defaults.push('finalMatchFormat'), matchFormat === 'Bo7' ? 'Bo7' : 'Bo5')) as MatchFormat;
-  const seeding = openingMatches.length ? 'Listed matchups' : pick(SEEDING, parsed.seeding ?? local.seeding) ?? (defaults.push('seeding'), 'Random draw');
+  // Random draw unless the prompt itself asks for another order: the model may not turn a plain roster into a
+  // fixed "win rate" order, which (with no stats to seed by) would pair the same teams on every generation.
+  const seeding = openingMatches.length ? 'Listed matchups' : pick(SEEDING, local.seeding) ?? (defaults.push('seeding'), 'Random draw');
   const title = (details.title || parsed.title || '').trim().slice(0, 160) || (defaults.push('title'), game ? `${game} ${format}` : `${format} bracket`);
   if (teams.length < teamsCount!) defaults.push('team names');
   return {

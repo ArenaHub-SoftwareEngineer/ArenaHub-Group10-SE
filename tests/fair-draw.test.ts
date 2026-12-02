@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fairShuffle, isRandomDraw, randomIndex } from '../src/lib/fairDraw';
+import { drawNewPairings, fairShuffle, isRandomDraw, openingPairings, randomIndex } from '../src/lib/fairDraw';
 import { createBracketFromTeams } from '../src/lib/bracketUtils';
 import { resolveBracketRequest } from '../src/lib/bracketRequest';
 
@@ -70,4 +70,33 @@ test('natural phrasing and comma-separated teams are extracted and randomized', 
     assert.deepEqual(result.request.teams.map(t => t.name), colleges);
     assert.equal(result.request.seeding, 'Random draw');
   }
+});
+
+test('the model cannot turn a plain roster into a fixed order; the prompt has to ask for it', () => {
+  const model = { title: null, game: 'Dota 2', format: null, matchFormat: null, finalMatchFormat: null, teams: names.map(name => ({ name })), seeding: 'Win rate', constraints: [] };
+  const plain = resolveBracketRequest(`Dota 2 cup with ${names.join(', ')}`, model);
+  assert.equal(plain.kind === 'ready' && plain.request.seeding, 'Random draw');
+  const asked = resolveBracketRequest(`Dota 2 cup with ${names.join(', ')}, seeded by win rate`, model);
+  assert.equal(asked.kind === 'ready' && asked.request.seeding, 'Win rate');
+});
+
+test('opening pairings ignore match order and sides, and tell different matchups apart', () => {
+  const m = (round: number, a: string, b: string, bracketType = 'upper') => ({ round, bracketType, team1: { name: a }, team2: { name: b } });
+  assert.equal(openingPairings([m(1, 'A', 'B'), m(1, 'C', 'D')]), openingPairings([m(1, 'D', 'C'), m(1, 'B', 'A')]));
+  assert.notEqual(openingPairings([m(1, 'A', 'B'), m(1, 'C', 'D')]), openingPairings([m(1, 'A', 'C'), m(1, 'B', 'D')]));
+  assert.equal(openingPairings([m(1, 'A', 'B'), m(2, 'X', 'Y'), m(1, 'Q', 'R', 'lower')]), 'a vs b');
+});
+
+test('drawing again never repeats the opening matchups', () => {
+  // 4 teams have only 3 possible opening matchups, so a repeat would be common without the check.
+  const make = () => createBracketFromTeams({ title: 'Cup', teams: ['A', 'B', 'C', 'D'].map(name => ({ name })), seedingRule: 'Random draw', explicitBracketSize: 4 });
+  let previous = openingPairings(make().matches);
+  const seen = new Set([previous]);
+  for (let i = 0; i < 40; i++) {
+    const next = openingPairings(drawNewPairings(make, previous).matches);
+    assert.notEqual(next, previous);
+    seen.add(next);
+    previous = next;
+  }
+  assert.equal(seen.size, 3);
 });

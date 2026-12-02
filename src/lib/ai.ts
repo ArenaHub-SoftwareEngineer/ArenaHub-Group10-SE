@@ -14,6 +14,7 @@ import { apiUrl } from './apiBase';
 import { firestoreService } from './firestore';
 import type { BracketDraft } from './types';
 import { createBracketFromTeams } from './bracketUtils';
+import { drawNewPairings, openingPairings } from './fairDraw';
 import { teamNameKey } from './teamNames';
 import { answerTournamentQuestion, knowledgeSnapshot, type KnowledgeReference } from './tournamentKnowledge';
 import { screenQuestion } from './aiGuard';
@@ -66,6 +67,17 @@ const withTimeout = (ms: number, signal?: AbortSignal) => signal ? AbortSignal.a
 
 class AIService {
   private readonly lastDraws = new Map<string, string[]>();
+  /** Last opening matchups per roster, kept in this browser so a reload does not bring back the same draw. */
+  private lastPairings(key: string): string | undefined {
+    try { return JSON.parse(localStorage.getItem('arenahub_last_draws') || '{}')[key]; } catch { return undefined; }
+  }
+  private rememberPairings(key: string, pairings: string) {
+    try {
+      const stored = JSON.parse(localStorage.getItem('arenahub_last_draws') || '{}');
+      const entries = Object.entries({ ...stored, [key]: pairings }).slice(-20);
+      localStorage.setItem('arenahub_last_draws', JSON.stringify(Object.fromEntries(entries)));
+    } catch { /* storage unavailable: the in-memory order check still applies */ }
+  }
 
   /** On-device answer from the loaded brackets. Same engine and refusals as the server. */
   localAnswer(query: string, history: History = [], focus?: AskFocus | null) {
@@ -231,14 +243,19 @@ class AIService {
     const drawKey = request.seeding === 'Random draw' && !request.openingMatches?.length
       ? JSON.stringify([request.game, request.format, request.teamsCount, request.teams.map(team => teamNameKey(team.name)).sort()])
       : null;
-    const draft = createBracketFromTeams({
+    const make = () => createBracketFromTeams({
       title: request.title, teams: request.teams, gameName: request.game, format: request.format,
       matchFormat: request.matchFormat, finalMatchFormat: request.finalMatchFormat,
       seedingRule: request.seeding, explicitBracketSize: request.teamsCount,
       openingMatches: request.openingMatches,
       previousDraw: drawKey ? this.lastDraws.get(drawKey) : undefined,
     });
-    if (drawKey) this.lastDraws.set(drawKey, draft.teams.map(team => team.name));
+    // A new seed order is not enough: redraw until at least one opening matchup differs from the last draw.
+    const draft = drawKey ? drawNewPairings(make, this.lastPairings(drawKey)) : make();
+    if (drawKey) {
+      this.lastDraws.set(drawKey, draft.teams.map(team => team.name));
+      this.rememberPairings(drawKey, openingPairings(draft.matches));
+    }
     const badges = Object.fromEntries(draft.matches.flatMap(match => [match.team1, match.team2]).flatMap(team => {
       const style = team && request.teamStyles?.[team.name.toLowerCase()];
       return team && style && !team.isBye ? [[team.id, style]] : [];

@@ -31,3 +31,22 @@ export function fairShuffle<T>(items: readonly T[], random?: () => number): T[] 
 
 /** True for seeding rules that mean "draw at random". */
 export const isRandomDraw = (rule?: string | null) => /random|draw/i.test(rule || '') && !/manual/i.test(rule || '');
+
+/**
+ * Who plays whom in the opening round, as one comparable string (order of matches and sides ignored).
+ * Two draws with different seed orders can still pair the same teams; this is what the organizer actually sees.
+ */
+export function openingPairings(matches: readonly { round: number; bracketType?: string; team1?: { name: string } | null; team2?: { name: string } | null }[]): string {
+  return matches
+    .filter(match => match.round === 1 && match.bracketType !== 'lower' && (match.team1 || match.team2))
+    .map(match => [match.team1?.name ?? '', match.team2?.name ?? ''].map(name => name.trim().toLowerCase()).sort().join(' vs '))
+    .sort()
+    .join(' | ');
+}
+
+/** Builds draws until the opening matchups differ from `previous` (a 2-team bracket has only one, so it gives up). */
+export function drawNewPairings<T extends { matches: Parameters<typeof openingPairings>[0] }>(make: () => T, previous?: string): T {
+  let draft = make();
+  for (let attempt = 0; attempt < 64 && previous && openingPairings(draft.matches) === previous; attempt++) draft = make();
+  return draft;
+}
