@@ -4,7 +4,7 @@ import type { BracketDraft, Match } from '../../lib/types';
 import { bracketScheduleLabel, manilaToday, scheduleDate, timeOrder } from '../../lib/calendar';
 import { scheduleTimeLabel } from '../../lib/matchTiming';
 import { upcomingOrder, watchGames, type WatchCard } from '../../lib/watchCards';
-import { isWatchableLiveMatch } from '../../lib/streamUtils';
+import { isWatchableLiveMatch, matchThumbnails, preferredMatchBroadcast } from '../../lib/streamUtils';
 import { MultiMatchViewer } from './MultiMatchViewer';
 import { WatchCardView, cardTitle } from './WatchCardView';
 import { BroadcastIllustration, CalendarIllustration } from '../ui/Illustrations';
@@ -16,7 +16,6 @@ import { useNow } from '../admin/SystemLog';
 import { Modal } from '../ui/Modal';
 import { formatViewers, useViewerCounts } from '../../lib/presence';
 import { useCalm } from '../../lib/useCalm';
-import { ChannelWall, type Channel } from '../three/ChannelWall';
 import './matchCenter.css';
 
 export { whenLabel };
@@ -68,14 +67,6 @@ export function CurrentLiveView({ brackets, initialGame, onSelectMatch }: {
     return () => window.clearInterval(id);
   }, [count, calm]);
 
-  const channels = useMemo<Channel[]>(() => featured.map(card => ({
-    key: card.match.id, image: card.image, live: card.state === 'live',
-    game: [GAME_SHORT[card.gameId] || card.gameLabel, card.mode].filter(Boolean).join(' · '),
-    title: card.match.lobby ? cardTitle(card.match) : `${card.match.team1?.name || 'TBD'} vs ${card.match.team2?.name || 'TBD'}`,
-    status: card.state === 'live' ? `${card.match.roundName}${card.match.lobby ? '' : ` · ${card.match.score.team1Score}–${card.match.score.team2Score}`}`
-      : card.state === 'waiting' && (startsAt(card.match) ?? 0) <= Date.now() ? 'Starting soon' : whenLabel(card.match),
-  })), [featured]);
-
   const card = featured[active];
   const showLive = filter !== 'upcoming', showUpcoming = filter !== 'live';
   const scopedFilter = games.some(game => game.id === filter) || ['all', 'live', 'upcoming'].includes(filter);
@@ -100,7 +91,6 @@ export function CurrentLiveView({ brackets, initialGame, onSelectMatch }: {
 
   return <div className={`match-center mc${calm ? ' is-calm' : ''}`}>
     <header className="mc-head">
-      <span className="mc-giant" aria-hidden="true">{totalLive ? 'Live' : 'Watch'}</span>
       <div className="mc-title">
         <h1>Match center</h1>
         <p className="mc-summary">
@@ -113,31 +103,40 @@ export function CurrentLiveView({ brackets, initialGame, onSelectMatch }: {
       </button>}
     </header>
 
-    {filter === 'all' && card && <section className="mc-hero" aria-roledescription="carousel" aria-label="Featured matches"
+    {filter === 'all' && card && <div className="mc-feature"
       onMouseEnter={() => { held.current = true; }} onMouseLeave={() => { held.current = false; }}
       onFocus={() => { held.current = true; }} onBlur={() => { held.current = false; }}
       onKeyDown={event => { if (event.key === 'ArrowRight') { event.preventDefault(); go(1); } if (event.key === 'ArrowLeft') { event.preventDefault(); go(-1); } }}>
-      <ChannelWall channels={channels} active={active} onSelect={i => i === active ? open(featured[i]) : setActive(i)} />
-      <motion.div key={card.match.id} className="mc-info" aria-live="polite" initial={calm ? false : { opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.55, ease: EASE }}>
-        <p className="mc-chips-row">
-          {card.state === 'live' ? <span className="mc-badge-live"><i />Live</span> : <When match={card.match} waiting={card.state === 'waiting'} />}
-          <span className="mc-glass-chip">{GAME_SHORT[card.gameId] || `${card.gameLabel}${card.mode ? ` ${card.mode === 'Battle Royale' ? 'BR' : 'MP'}` : ''}`}</span>
-          <span className="mc-glass-chip">{card.match.roundName}</span>
-          {card.state === 'live' && (viewerCounts[card.match.id] ?? 0) > 0 && <span className="mc-glass-chip"><Eye size={14} aria-hidden="true" />{formatViewers(viewerCounts[card.match.id])}</span>}
-        </p>
-        <h2 className="sr-only">{cardTitle(card.match)}</h2>
-        <Faceoff match={card.match} calm={calm} score={card.state === 'live' || card.state === 'waiting'} />
-        <div className="mc-actions">
-          <button type="button" className="arena-primary" onClick={() => open(card)}><Play size={16} aria-hidden="true" />{card.state === 'live' ? 'Watch now' : 'Details'}</button>
-        </div>
-        {count > 1 && <div className="mc-pager">
-          <button type="button" className="mc-arrow" aria-label="Previous match" onClick={() => go(-1)}><ChevronLeft size={20} /></button>
-          <div className="mc-dots" role="tablist" aria-label="Choose a featured match">{featured.map((item, i) =>
-            <button key={item.match.id} type="button" role="tab" aria-selected={i === active} aria-label={`Show ${cardTitle(item.match)}`} className={item.state === 'live' ? 'is-live' : ''} onClick={() => setActive(i)} />)}</div>
-          <button type="button" className="mc-arrow" aria-label="Next match" onClick={() => go(1)}><ChevronRight size={20} /></button>
-        </div>}
-      </motion.div>
-    </section>}
+      <section className={`mc-stage${card.state === 'live' ? ' is-live' : ''}`} aria-roledescription="carousel" aria-label="Featured matches">
+        <StageMedia key={card.match.id} card={card} calm={calm} />
+        <span className="mc-stage-shade" aria-hidden="true" />
+        <motion.div key={`info-${card.match.id}`} className="mc-stage-info" aria-live="polite" initial={calm ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }}>
+          <p className="mc-chips-row">
+            {card.state === 'live' ? <span className="mc-badge-live"><i />Live</span> : <When match={card.match} waiting={card.state === 'waiting'} />}
+            <span className="mc-glass-chip">{GAME_SHORT[card.gameId] || `${card.gameLabel}${card.mode ? ` ${card.mode === 'Battle Royale' ? 'BR' : 'MP'}` : ''}`}</span>
+            <span className="mc-glass-chip">{card.match.roundName}</span>
+            {card.state === 'live' && (viewerCounts[card.match.id] ?? 0) > 0 && <span className="mc-glass-chip"><Eye size={14} aria-hidden="true" />{formatViewers(viewerCounts[card.match.id])}</span>}
+          </p>
+          <h2 className={card.match.lobby ? 'mc-stage-title' : 'sr-only'}>{cardTitle(card.match)}</h2>
+          {!card.match.lobby && <Faceoff match={card.match} calm={calm} score={card.state === 'live' || card.state === 'waiting'} />}
+          <div className="mc-actions">
+            <button type="button" className="arena-primary" onClick={() => open(card)}><Play size={16} aria-hidden="true" />{card.state === 'live' ? 'Watch now' : 'Details'}</button>
+            {count > 1 && <span className="mc-stage-arrows">
+              <button type="button" className="mc-arrow" aria-label="Previous match" onClick={() => go(-1)}><ChevronLeft size={20} /></button>
+              <button type="button" className="mc-arrow" aria-label="Next match" onClick={() => go(1)}><ChevronRight size={20} /></button>
+            </span>}
+          </div>
+        </motion.div>
+      </section>
+      {count > 1 && <div className="mc-strip" role="tablist" aria-label="Choose a featured match">{featured.map((item, i) =>
+        <button key={item.match.id} type="button" role="tab" aria-selected={i === active} className={`mc-tile${item.state === 'live' ? ' is-live' : ''}`}
+          onClick={() => i === active ? open(item) : setActive(i)}>
+          <span className="mc-tile-art"><TileArt card={item} />
+            <span className="mc-tile-state">{item.state === 'live' ? 'Live' : item.state === 'waiting' ? 'Soon' : whenLabel(item.match)}</span>
+          </span>
+          <span className="mc-tile-text"><strong>{cardTitle(item.match)}</strong><small>{GAME_SHORT[item.gameId] || item.gameLabel} · {item.match.roundName}</small></span>
+        </button>)}</div>}
+    </div>}
 
     {ticker.length > 0 && <div className="mc-ticker" aria-hidden="true">
       <div className="mc-ticker-track">
@@ -201,3 +200,38 @@ function When({ match, waiting }: { match: Match; waiting: boolean }) {
   return <span className="mc-glass-chip is-time"><CalendarDays size={14} aria-hidden="true" />{text}</span>;
 }
 
+
+/** Best still picture for a match: the organizer's thumbnail or stream frame, then the game art. */
+function useStill(card: WatchCard) {
+  const sources = useMemo(() => matchThumbnails(card.match, card.image), [card.match, card.image]);
+  const [index, setIndex] = useState(0);
+  const src = sources[index];
+  // YouTube answers a missing frame with a 120 x 90 grey picture instead of an error: treat that as missing.
+  const onLoad = (event: React.SyntheticEvent<HTMLImageElement>) => { if (src !== card.image && event.currentTarget.naturalWidth <= 120) setIndex(i => i + 1); };
+  return { src, onError: () => setIndex(i => i + 1), onLoad };
+}
+
+/**
+ * The stage picture. A live match with a player shows the broadcast itself, muted and edge to edge, once the still has
+ * had a moment to load; everything else shows its best still. Clicks go to the info layer, never into the player.
+ */
+function StageMedia({ card, calm }: { card: WatchCard; calm: boolean }) {
+  const still = useStill(card);
+  const embed = card.state === 'live' ? preferredMatchBroadcast(card.match)?.embedUrl ?? null : null;
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!embed || calm) return;
+    const id = window.setTimeout(() => setPlaying(true), 600);
+    return () => window.clearTimeout(id);
+  }, [embed, calm]);
+  return <div className="mc-stage-media" aria-hidden="true">
+    {still.src ? <img src={still.src} alt="" decoding="async" onError={still.onError} onLoad={still.onLoad} className={still.src === card.image ? 'is-artwork' : undefined} />
+      : <span className="mc-stage-blank" />}
+    {embed && playing && <iframe src={embed} title="Live preview" tabIndex={-1} allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" />}
+  </div>;
+}
+
+function TileArt({ card }: { card: WatchCard }) {
+  const still = useStill(card);
+  return still.src ? <img src={still.src} alt="" loading="lazy" decoding="async" onError={still.onError} onLoad={still.onLoad} /> : <span className="mc-stage-blank" />;
+}

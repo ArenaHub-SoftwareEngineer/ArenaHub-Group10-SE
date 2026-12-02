@@ -7,14 +7,14 @@
 .mc { --mc-ease: cubic-bezier(.16, 1, .3, 1); display: flex; flex-direction: column; gap: clamp(24px, 3vw, 40px); min-width: 0; }
 
 /* ---------- Header ---------- */
-.mc-head { position: relative; isolation: isolate; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; min-height: clamp(92px, 10vw, 140px); }
+.mc-head { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
 .mc-giant {
   position: absolute; right: -1%; bottom: -22%; z-index: -1; pointer-events: none; user-select: none; white-space: nowrap;
   font-size: clamp(96px, 15vw, 250px); font-weight: 1000; line-height: .8; letter-spacing: -.065em; text-transform: uppercase;
   color: transparent; -webkit-text-stroke: 2px color-mix(in srgb, var(--text-primary) 7%, transparent);
 }
-.mc-title { display: grid; gap: 12px; min-width: 0; }
-.app-shell .mc-title h1, .mc-title h1 { margin: 0; color: var(--text-primary); font-size: clamp(40px, 5.6vw, 92px); font-weight: 1000; line-height: .86; letter-spacing: -.05em; text-transform: uppercase; animation: mc-rise .7s var(--mc-ease) both; }
+.mc-title { display: grid; gap: 8px; min-width: 0; }
+.app-shell .mc-title h1, .mc-title h1 { margin: 0; color: var(--text-primary); font-size: clamp(30px, 3.4vw, 52px); font-weight: 1000; line-height: .9; letter-spacing: -.05em; text-transform: uppercase; animation: mc-rise .7s var(--mc-ease) both; }
 .mc-summary { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; color: var(--text-secondary); font-size: var(--fs-md); font-weight: 700; animation: mc-rise .7s .08s var(--mc-ease) both; }
 .mc-summary > span { display: inline-flex; align-items: center; gap: 8px; }
 .mc-summary > span > i { width: 9px; height: 9px; border-radius: 50%; background: var(--text-muted); }
@@ -34,27 +34,75 @@
 .mc-multi small { color: var(--text-muted); font-size: var(--fs-xs); font-weight: 700; }
 .mc-multi:hover { transform: translateY(-2px); border-color: var(--brand-border); background: var(--brand-soft); }
 
-/* ---------- Hero: 3D channel wall + picked channel ---------- */
-.mc-hero {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); align-items: center; gap: clamp(16px, 2.4vw, 36px);
-  padding: clamp(10px, 1.4vw, 18px); border: 1px solid rgb(255 255 255 / .07); border-radius: 30px; overflow: hidden;
-  background: radial-gradient(ellipse 60% 90% at 30% 60%, color-mix(in srgb, var(--brand) 10%, var(--surface)) 0%, var(--surface) 72%);
+/* ---------- Stage: the featured match itself, edge to edge ----------
+   No frame: the broadcast (or its best still) fills the stage, a soft shade from the bottom-left carries the text,
+   and a strip of thumbnails underneath switches matches. White text is safe here in both themes because it always
+   sits on the shaded picture. */
+.mc-feature { display: grid; gap: 14px; min-width: 0; }
+.mc-stage {
+  position: relative; isolation: isolate; overflow: hidden; min-width: 0; border-radius: 22px; background: #0b0b0d;
+  height: clamp(360px, 58vh, 660px);
 }
-.mc-wall { position: relative; height: clamp(300px, 30vw, 440px); min-width: 0; }
-.mc-wall-3d { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease; }
-.mc-wall.is-ready .mc-wall-3d { opacity: 1; }
-.mc-wall-3d canvas { display: block; }
-.mc-wall-flat {
-  position: absolute; inset: 8% 6%; overflow: hidden; border-radius: 18px; background: #121214; border: 1px solid rgb(255 255 255 / .1);
-  transition: opacity .5s ease;
+.mc-stage-media { position: absolute; inset: 0; z-index: -2; }
+.mc-stage-media img, .mc-stage-media iframe, .mc-stage-blank { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.mc-stage-media img { object-fit: cover; animation: mc-fade .6s ease both; }
+.mc-stage-media img.is-artwork { filter: saturate(.95) brightness(.85); }
+.mc-stage-media iframe { pointer-events: none; animation: mc-fade .8s ease both; }
+/* A 16:9 player in a wider or taller stage: scale it to cover the stage like the picture does. */
+@supports (aspect-ratio: 16 / 9) {
+  .mc-stage-media iframe { inset: 50% auto auto 50%; width: max(100%, calc(58vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; min-height: 100%; transform: translate(-50%, -50%); }
 }
-.mc-wall.is-ready .mc-wall-flat { opacity: 0; pointer-events: none; }
-.mc-wall-flat img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.mc-wall-flat::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / .35), transparent 35%, rgb(0 0 0 / .9)); }
-.mc-wall-flat-badge { position: absolute; top: 16px; left: 16px; z-index: 1; padding: 5px 10px; border-radius: 8px; background: rgb(0 0 0 / .66); color: #fff; font-size: var(--fs-xs); font-weight: 900; text-transform: uppercase; }
-.mc-wall-flat-badge.is-live { background: var(--live); }
-.mc-wall-flat-title { position: absolute; left: 20px; right: 20px; bottom: 18px; z-index: 1; display: grid; color: #fff; font-size: clamp(22px, 2.4vw, 34px); font-weight: 1000; line-height: .95; letter-spacing: -.04em; text-transform: uppercase; }
-.mc-wall-flat-title small { color: var(--brand); font-size: var(--fs-sm); letter-spacing: 0; }
+.mc-stage-blank { display: block; background: radial-gradient(ellipse at 30% 40%, color-mix(in srgb, var(--brand) 22%, #141416), #0b0b0d 70%); }
+.mc-stage-shade {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(0deg, rgb(8 8 10 / .92) 0%, rgb(8 8 10 / .55) 32%, rgb(8 8 10 / 0) 62%),
+    linear-gradient(90deg, rgb(8 8 10 / .7) 0%, rgb(8 8 10 / .2) 45%, rgb(8 8 10 / 0) 70%);
+}
+.mc-stage-info {
+  position: absolute; left: 0; bottom: 0; display: grid; justify-items: start; gap: 16px;
+  width: min(640px, 100%); padding: clamp(20px, 3vw, 40px);
+}
+.app-shell .mc-stage-title, .mc-stage-title {
+  margin: 0; color: #fff; font-size: clamp(26px, 3.2vw, 48px); font-weight: 1000; line-height: .95; letter-spacing: -.04em; text-transform: uppercase; text-wrap: balance;
+  text-shadow: 0 2px 24px rgb(0 0 0 / .45);
+}
+.mc-stage .mc-faceoff { justify-items: start; gap: 14px; }
+.mc-stage .mc-side { grid-template-columns: auto auto; justify-items: start; align-items: center; gap: 10px; }
+.mc-stage .mc-side small { display: none; }
+.mc-stage .mc-crest { width: 52px; border-radius: 16px; border-color: rgb(255 255 255 / .12); background: rgb(255 255 255 / .1); }
+.mc-stage .mc-side strong { color: #fff; font-size: 22px; }
+.mc-stage .mc-mid b { color: #fff; font-size: clamp(34px, 3vw, 48px); }
+.mc-stage .mc-mid b:first-child { color: var(--brand); }
+.mc-stage .mc-mid em { color: rgb(255 255 255 / .55); font-style: normal; font-size: 18px; font-weight: 800; text-transform: uppercase; }
+.mc-stage .mc-glass-chip { background: rgb(0 0 0 / .35); border-color: rgb(255 255 255 / .14); color: #fff; }
+.mc-stage-arrows { display: inline-flex; gap: 8px; }
+.mc-stage .mc-arrow { border-color: rgb(255 255 255 / .16); background: rgb(0 0 0 / .35); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.mc-stage .mc-arrow:hover { border-color: rgb(255 255 255 / .4); }
+.mc-stage.is-live::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--live) 55%, transparent);
+}
+@keyframes mc-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Strip of featured matches under the stage: scrolls sideways, the picked one at full strength. */
+.mc-strip { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.mc-tile {
+  flex: 0 0 clamp(200px, 19vw, 260px); display: grid; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left;
+  cursor: pointer; scroll-snap-align: start; opacity: .62; transition: opacity .25s, transform .3s var(--mc-ease);
+}
+.mc-tile:hover, .mc-tile:focus-visible { opacity: .9; }
+.mc-tile[aria-selected=true] { opacity: 1; }
+.mc-tile:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 12px; }
+.mc-tile-art { position: relative; display: block; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 12px; background: #111114; }
+.mc-tile-art img, .mc-tile-art .mc-stage-blank { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mc-tile[aria-selected=true] .mc-tile-art { box-shadow: 0 0 0 2px var(--text-primary); }
+.mc-tile.is-live[aria-selected=true] .mc-tile-art { box-shadow: 0 0 0 2px var(--live); }
+.mc-tile-state { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 6px; background: rgb(0 0 0 / .62); color: #fff; font-size: var(--fs-xs); font-weight: 800; }
+.mc-tile.is-live .mc-tile-state { background: var(--live); text-transform: uppercase; }
+.mc-tile-text { display: grid; min-width: 0; }
+.mc-tile-text strong { overflow: hidden; color: var(--text-primary); font-size: var(--fs-sm); font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.mc-tile-text small { overflow: hidden; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 
 .mc-info { display: flex; flex-direction: column; gap: 24px; min-width: 0; padding: clamp(8px, 1vw, 16px) clamp(4px, 1vw, 12px) clamp(8px, 1vw, 16px) 0; }
 .mc-kicker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); font-weight: 700; }
@@ -130,15 +178,16 @@
 .mc-count { align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: var(--surface-elevated); color: var(--text-secondary); font-size: var(--fs-sm); font-weight: 900; letter-spacing: 0; }
 
 /* ---------- Tablet and phone ---------- */
-@media (max-width: 1100px) {
-  .mc-hero { grid-template-columns: minmax(0, 1fr); }
-  .mc-info { padding: 0 8px 12px; }
-}
+
 @media (max-width: 640px) {
   .mc-head { min-height: 0; }
   .mc-multi { width: 100%; }
-  .mc-hero { border-radius: 20px; padding: 8px; }
-  .mc-wall { height: 240px; }
+  .mc-stage { height: auto; min-height: 420px; border-radius: 16px; }
+  .mc-stage-info { gap: 12px; }
+  .mc-stage .mc-crest { width: 44px; border-radius: 13px; }
+  .mc-stage .mc-side strong { font-size: 18px; }
+  .mc-stage-arrows { display: none; }
+  .mc-tile { flex-basis: 64vw; }
   .mc-feature-title { font-size: clamp(30px, 9vw, 42px); }
   .mc-actions .arena-primary { flex: 1; justify-content: center; }
   .mc-digit { min-width: 56px; }
