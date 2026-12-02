@@ -1,5 +1,5 @@
 import { isRetiredGame } from './lib/gameRanks';
-import { CAMPUS_SHORT_NAME } from './lib/institution';
+import { CAMPUS_DOMAIN, CAMPUS_SHORT_NAME } from './lib/institution';
 import { scheduleMatches } from './lib/formats/placement';
 import { isWatchableLiveMatch } from './lib/streamUtils';
 import { Modal } from './components/ui/Modal';
@@ -104,7 +104,7 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
 
   // Active View State
   const { hash, navigate } = useWorkspaceRoute();
-  // Signed-in guests (personal email, joined with a student invite) watch and comment only:
+  // Signed-in guests (personal email, joined with a student invite) watch and read chat only:
   // Arena AI and Fair play check open Home instead.
   const guestViewer = !!firebaseUser && !hasCampusEmail(firebaseUser.email);
   const requestedSpectatorTab = readHistoryTab('arena', hash, 'home');
@@ -476,6 +476,7 @@ function SpectatorAdmissionGate() {
     <Brand /><h1>Finish spectator admission</h1>
     <p>You’re signed in as <strong>{email}</strong>. Add a current student invitation to enter the arena.</p>
     <SpectatorQRReader admissionMode onVerified={async () => { const user = auth.currentUser; if (!user) throw new Error('Sign in before completing admission.'); await redeemSpectatorAccess(user); setState({ email, allowed: true }); }} />
+    <p className="auth-flow-hint">Student? Sign in with your @{CAMPUS_DOMAIN} account instead. No invitation needed.</p>
     <button className="auth-flow-text" onClick={() => void logout()}>Use a different account</button>
   </section></div>;
 }

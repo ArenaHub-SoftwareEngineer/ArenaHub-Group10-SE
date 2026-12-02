@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, doc, onSnapshot, updateDoc } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { auth, db } from '../../lib/firebase';
+import { apiUrl } from '../../lib/apiBase';
 import { hasCampusEmail } from '../../lib/campusAccess';
 import type { User, UserRole } from '../../lib/types';
 import { ROLE_LABEL, STAFF_ROLES, summarizeUsers } from '../../lib/adminInsights';
@@ -8,14 +9,14 @@ import { firestoreService } from '../../lib/firestore';
 import { ConfirmModal } from '../ui/ConfirmModal';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
-import { Ban, ChevronRight, PauseCircle, QrCode, RotateCcw, Search, X } from '../ui/Icons';
+import { Ban, Check, ChevronRight, Eye, Lock, MessageSquare, PauseCircle, QrCode, RotateCcw, Search, Sparkles, Trash2, Users, X } from '../ui/Icons';
 import { errorMessage } from '../../lib/errors';
 import { StatusRing, type StatusPart } from '../three/StatusRing';
 import './adminPoster.css';
 
 type StatusFilter = 'all' | 'active' | 'suspended' | 'banned' | 'pending';
 type RoleFilter = UserRole | 'all' | 'staff';
-type Action = 'suspend' | 'ban' | 'restore' | 'qr';
+type Action = 'suspend' | 'ban' | 'restore' | 'qr' | 'remove';
 
 const STATUS: Record<User['status'], { label: string; tone: 'success' | 'warning' | 'danger' }> = {
   active: { label: 'Active', tone: 'success' }, suspended: { label: 'Suspended', tone: 'warning' }, banned: { label: 'Banned', tone: 'danger' },
@@ -31,10 +32,37 @@ function accessOf(user: User, admitted: Set<string>, admissionsKnown: boolean): 
   if (campus) return { pending: false, label: 'Campus', hint: 'Verified campus account.' };
   if (!admissionsKnown) return { pending: false, label: 'Guest', hint: 'Personal email.' };
   return admitted.has(user.id)
-    ? { pending: false, label: 'Guest', hint: 'Joined with a student invite. Can watch and comment only.' }
+    ? { pending: false, label: 'Guest', hint: 'Joined with a student invite.' }
     : { pending: true, label: 'Pending · needs invite', hint: 'Personal email that has not entered a student invite QR or code yet.' };
 }
 const shortCollege = (name: string) => name.replace(/^College of /, '') || 'No college';
+const joinedLabel = (user: User) => user.joinedAt ? new Date(user.joinedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : user.joinedDate;
+
+/** Deletes the sign-in account and profile through the API (server/accountAdmin.ts); the rules forbid it from the browser. */
+async function removeAccount(uid: string) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in as an administrator.');
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(`/api/admin/users/${encodeURIComponent(uid)}`), { method: 'DELETE', headers: { Authorization: `Bearer ${await user.getIdToken()}` }, signal: AbortSignal.timeout(20_000) });
+  } catch { throw new Error('The server could not be reached. Check the connection and try again.'); }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'The account could not be removed.');
+}
+
+/** What this kind of account may do. Mirrors firestore.rules (campusStudent vs activeSpectator) and server/ai.ts. */
+type Can = { id: string; label: string; icon: typeof Eye; on: boolean; note?: string };
+function abilities(user: User, campus: boolean, staff: boolean): Can[] {
+  const active = user.status === 'active';
+  const invites = campus && (staff || user.spectatorInviteApproved !== false);
+  return [
+    { id: 'watch', label: 'Watch', icon: Eye, on: user.status !== 'banned' },
+    { id: 'chat', label: 'Chat', icon: MessageSquare, on: campus && active, note: campus ? undefined : 'Read only' },
+    { id: 'ai', label: 'Arena AI', icon: Sparkles, on: campus && active },
+    { id: 'teams', label: 'Join teams', icon: Users, on: campus && active },
+    { id: 'invite', label: 'Invite guests', icon: QrCode, on: invites && active },
+  ];
+}
 
 export const UsersView: React.FC<{ users: User[] }> = ({ users }) => {
   const { showToast } = useToast();
@@ -47,7 +75,12 @@ export const UsersView: React.FC<{ users: User[] }> = ({ users }) => {
   const summary = useMemo(() => summarizeUsers(users, Date.now()), [users]);
   // Which personal-email accounts have joined with a student invite (admins can list admissions).
   const [admitted, setAdmitted] = useState<Set<string> | null>(null);
-  useEffect(() => onSnapshot(collection(db, 'spectatorAdmissions'), snap => setAdmitted(new Set(snap.docs.map(d => d.id))), () => setAdmitted(null)), []);
+  // Guest uid -> the student who invited them (older admissions do not record it).
+  const [invitedBy, setInvitedBy] = useState<Map<string, string>>(new Map());
+  useEffect(() => onSnapshot(collection(db, 'spectatorAdmissions'), snap => {
+    setAdmitted(new Set(snap.docs.map(d => d.id)));
+    setInvitedBy(new Map(snap.docs.flatMap(d => typeof d.data().issuer === 'string' ? [[d.id, d.data().issuer as string] as [string, string]] : [])));
+  }, () => setAdmitted(null)), []);
   const access = (user: User) => accessOf(user, admitted || new Set(), admitted !== null);
   const pendingCount = users.filter(user => access(user).pending).length;
   const parts: StatusPart[] = [
@@ -70,10 +103,14 @@ export const UsersView: React.FC<{ users: User[] }> = ({ users }) => {
     if (!action) return;
     const { user, type } = action;
     try {
-      if (type === 'qr') {
-        const approved = !user.spectatorInviteApproved;
+      if (type === 'remove') {
+        await removeAccount(user.id);
+        setOpenId(null);
+        showToast(`${user.name} was removed from ArenaHub.`, 'success');
+      } else if (type === 'qr') {
+        const approved = user.spectatorInviteApproved === false;
         await updateDoc(doc(db, 'users', user.id), { spectatorInviteApproved: approved });
-        showToast(approved ? 'Student QR restored.' : 'Student QR revoked.', 'success');
+        showToast(approved ? `${user.name} can invite guests again.` : `${user.name} can no longer invite guests.`, 'success');
       } else {
         const next = type === 'ban' ? 'banned' : type === 'suspend' ? 'suspended' : 'active';
         await firestoreService.updateUserStatus(user.id, next);
@@ -87,9 +124,10 @@ export const UsersView: React.FC<{ users: User[] }> = ({ users }) => {
     suspend: user => ({ title: `Suspend ${user.name}?`, body: 'They cannot chat or join a team until restored.', label: 'Suspend', danger: true }),
     ban: user => ({ title: `Ban ${user.name}?`, body: 'They lose all access to ArenaHub. You can restore them later.', label: 'Ban', danger: true }),
     restore: user => ({ title: `Restore ${user.name}?`, body: 'Their account becomes active again.', label: 'Restore', danger: false }),
-    qr: user => user.spectatorInviteApproved
-      ? { title: 'Revoke student QR?', body: 'Their current spectator QR stops working.', label: 'Revoke QR', danger: true }
-      : { title: 'Restore student QR?', body: 'They can show a spectator QR again.', label: 'Restore QR', danger: false },
+    qr: user => user.spectatorInviteApproved !== false
+      ? { title: `Stop ${user.name} inviting guests?`, body: 'Their invite QR and code stop working at once. Guests they already invited keep watching.', label: 'Stop invites', danger: true }
+      : { title: `Let ${user.name} invite guests?`, body: 'Their invite QR and code work again.', label: 'Allow invites', danger: false },
+    remove: user => ({ title: `Remove ${user.name}?`, body: 'Deletes their account, sign-in and Arena AI chats. Chat messages and team history stay. They can sign up again, so Ban instead to keep them out.', label: 'Remove account', danger: true }),
   };
   const dialog = action ? copy[action.type](action.user) : null;
 
@@ -149,47 +187,72 @@ export const UsersView: React.FC<{ users: User[] }> = ({ users }) => {
               <span className="adp-person-name"><strong>{user.name}</strong><small>{user.email}</small></span>
               <span className="adp-person-college">{shortCollege(user.collegeName)}</span>
               <span className={`adp-pill is-${a.pending ? 'info' : s.tone}`} title={a.pending ? a.hint : undefined}>{a.pending ? a.label : s.label}</span>
-              <span className={`adp-pill${staff ? ' is-brand' : ''}`}>{staff || user.role !== 'user' ? ROLE_LABEL[user.role] || user.role : hasCampusEmail(user.email) ? 'Campus' : 'Guest'}</span>
+              <span className={`adp-pill${staff ? ' is-brand' : ''}`}>{staff || user.role !== 'user' ? ROLE_LABEL[user.role] || user.role : hasCampusEmail(user.email) ? 'Student' : 'Guest'}</span>
               <ChevronRight size={18} className="adp-log-go" aria-hidden="true" />
             </button>
           </li>;
         })}
       </ul> : <p className="adp-empty">{users.length ? 'No one matches.' : 'No accounts yet.'}</p>}
 
-      <Modal open={Boolean(person)} title={person?.name || 'Account'} onClose={() => setOpenId(null)} className="feature-dialog">
+      <Modal open={Boolean(person)} title={person?.name || 'Account'} onClose={() => setOpenId(null)} className="feature-dialog adp-account-dialog">
         {person && (() => {
           const s = STATUS[person.status] || STATUS.active;
           const staff = STAFF_ROLES.includes(person.role);
-          return <div className="adp-card">
-            <div className="adp-card-top">
+          const campus = hasCampusEmail(person.email);
+          const kind = staff || person.role !== 'user' ? ROLE_LABEL[person.role] || person.role : campus ? 'Student' : 'Guest';
+          const a = access(person);
+          const inviter = !campus ? users.find(u => u.id === invitedBy.get(person.id)) : undefined;
+          const self = auth.currentUser?.uid === person.id;
+          const canToggleInvites = campus && !staff && person.status === 'active';
+          return <div className="adp-account">
+            <div className="adp-account-top">
               <span className={`adp-avatar is-lg${staff ? ' is-staff' : ''}`} aria-hidden="true">{person.avatarInitials}<i className={`is-${s.tone}`} /></span>
-              <div>
+              <div className="adp-account-id">
                 <p className="adp-card-email">{person.email}</p>
                 <div className="adp-card-pills">
                   <span className={`adp-pill is-${s.tone}`}>{s.label}{person.status === 'suspended' && person.suspendedUntil ? ` · ${person.suspendedUntil}` : ''}</span>
-                  <span className={`adp-pill${staff ? ' is-brand' : ''}`}>{ROLE_LABEL[person.role] || person.role}</span>
-                  {(a => a.pending && <span className="adp-pill is-info">{a.label}</span>)(access(person))}
-                  {hasCampusEmail(person.email) && !person.spectatorInviteApproved && <span className="adp-pill is-danger">QR revoked</span>}
+                  <span className={`adp-pill${staff ? ' is-brand' : ''}`}>{kind}</span>
+                  {a.pending && <span className="adp-pill is-info">{a.label}</span>}
                 </div>
               </div>
             </div>
-            <dl className="adp-card-facts">
+
+            <dl className="adp-account-facts">
               <div><dt>College</dt><dd>{person.collegeName || 'No college'}</dd></div>
-              <div><dt>Joined</dt><dd>{person.joinedDate}</dd></div>
-              <div><dt>Access</dt><dd>{access(person).hint}</dd></div>
+              <div><dt>Joined</dt><dd>{joinedLabel(person)}</dd></div>
+              {!campus && <div className="is-wide"><dt>Invited by</dt><dd>{inviter ? inviter.name : a.pending ? 'Not yet' : 'Not recorded'}</dd></div>}
             </dl>
+
+            <section className="adp-can" aria-label="What this account can do">
+              <h3>{campus ? 'Can' : 'Guest access'}</h3>
+              <ul>
+                {abilities(person, campus, staff).map(item => {
+                  const Icon = item.icon;
+                  const toggle = item.id === 'invite' && canToggleInvites;
+                  const body = <>
+                    <Icon size={18} aria-hidden="true" />
+                    <span>{item.label}</span>
+                    {toggle ? <span className="adp-switch" aria-hidden="true"><i /></span>
+                      : item.on ? <Check size={16} className="adp-can-mark" aria-label="Allowed" />
+                      : item.note ? <small>{item.note}</small> : <Lock size={15} className="adp-can-mark" aria-label="Not allowed" />}
+                  </>;
+                  return <li key={item.id} className={item.on ? 'is-on' : item.note ? 'is-partial' : 'is-off'}>
+                    {toggle ? <button type="button" role="switch" aria-checked={item.on} title={item.on ? 'Stop this student inviting guests' : 'Let this student invite guests'}
+                      onClick={() => setAction({ user: person, type: 'qr' })}>{body}</button> : <div>{body}</div>}
+                  </li>;
+                })}
+              </ul>
+            </section>
+
             <div className="adp-card-actions">
-              {hasCampusEmail(person.email) && (person.status === 'active' || person.spectatorInviteApproved) && (
-                <button type="button" className="adp-act" onClick={() => setAction({ user: person, type: 'qr' })}>
-                  <QrCode size={18} aria-hidden="true" /><span>{person.spectatorInviteApproved ? 'Revoke QR' : 'Restore QR'}</span>
-                </button>
-              )}
               {person.status === 'active' ? <>
-                <button type="button" className="adp-act is-remove" onClick={() => setAction({ user: person, type: 'suspend' })}><PauseCircle size={18} aria-hidden="true" /><span>Suspend</span></button>
-                <button type="button" className="adp-act is-ban" onClick={() => setAction({ user: person, type: 'ban' })}><Ban size={18} aria-hidden="true" /><span>Ban</span></button>
+                <button type="button" className="adp-act is-remove" disabled={self} onClick={() => setAction({ user: person, type: 'suspend' })}><PauseCircle size={18} aria-hidden="true" /><span>Suspend</span></button>
+                <button type="button" className="adp-act is-ban" disabled={self} onClick={() => setAction({ user: person, type: 'ban' })}><Ban size={18} aria-hidden="true" /><span>Ban</span></button>
               </> : <button type="button" className="adp-act is-restore" onClick={() => setAction({ user: person, type: 'restore' })}><RotateCcw size={18} aria-hidden="true" /><span>Restore</span></button>}
             </div>
-            {staff && <p className="adp-note">Staff roles are set by the project administrator.</p>}
+            {staff || self
+              ? <p className="adp-note">{self ? 'This is your account.' : 'Staff roles are set by the project administrator.'}</p>
+              : <button type="button" className="adp-delete" onClick={() => setAction({ user: person, type: 'remove' })}><Trash2 size={16} aria-hidden="true" />Remove from ArenaHub</button>}
           </div>;
         })()}
       </Modal>

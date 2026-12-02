@@ -15,7 +15,7 @@
     "test:rules": "node --test --test-concurrency=1 tests/firestore.rules.test.mjs tests/operations.rules.test.mjs tests/data.rules.test.mjs tests/chat.rules.test.mjs tests/chat-sync.rules.test.mjs",
     "test:video-api": "tsx --test tests/fair-play-api.test.ts",
     "test:auth": "node --test tests/auth.test.mjs",
-    "test:api": "tsx --test tests/api.test.ts",
+    "test:api": "tsx --test tests/api.test.ts tests/account-admin.test.ts",
     "test:stream": "node --test tests/stream.integration.test.mjs",
     "test:storage": "node --test tests/evidence.storage.test.mjs",
     "configure:institution": "node scripts/sync-institution.mjs",

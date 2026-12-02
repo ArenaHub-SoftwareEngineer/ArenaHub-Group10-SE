@@ -11,8 +11,12 @@ export function hasCampusEmail(email?: string | null): boolean {
   return Boolean(local) && !/\s/.test(local) && domain === CAMPUS_DOMAIN && extra === undefined;
 }
 
-export const GOOGLE_DOMAIN_ERROR = `Continue with Google requires a verified @${CAMPUS_DOMAIN} account. Choose your institutional Google account.`;
+export const GOOGLE_DOMAIN_ERROR = 'Continue with Google needs a Google account with a verified email. Choose another account.';
 
+/**
+ * Any verified Google account may sign in. A campus address is a student; any other address is a guest, who
+ * still needs a current student invite to get in (SpectatorAdmissionGate, spectatorAdmissions rules).
+ */
 export function acceptsGoogleAccount(account: { email?: string | null; emailVerified: boolean }): boolean {
-  return account.emailVerified && hasCampusEmail(account.email);
+  return account.emailVerified && Boolean(account.email);
 }

@@ -39,7 +39,7 @@ export function StudentInviteCard({ user }: { user: User }) {
 
   return <section className="arena-panel student-invite">
     <h2 className="settings-section-title"><QrCode size={17} /> Spectator invitation</h2>
-    <p className="studio-muted">Show this QR, or read out the code, to someone you want to invite. Guests can watch matches and comment in chat. It refreshes every 20 minutes.</p>
+    <p className="studio-muted">Show this QR, or read out the code, to someone you want to invite. Guests can watch matches and read chat. It refreshes every 20 minutes.</p>
     {error ? <>
       <p className="module-error" role="alert">{error}</p>
       <button type="button" className="arena-outline" onClick={() => setAttempt(value => value + 1)}>Retry</button>

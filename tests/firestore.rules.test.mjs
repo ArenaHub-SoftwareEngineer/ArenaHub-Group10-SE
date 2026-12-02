@@ -51,7 +51,7 @@ test('ordinary users cannot grant themselves staff or review privileges', async 
   await assertFails(updateDoc(doc(db('reporter'), 'integrityCases', 'case-1'), { status: 'resolved', resolution: 'I approve my own report.', reviewerId: 'reporter', updatedAt: serverTimestamp() }));
 });
 test('trusted staff may review but cannot alter evidence, forge reviewer, or reopen a closed case', async () => {
-  const staff = db('staff', { role: 'moderator' });
+  const staff = db('staff', { role: 'moderator', email: 'staff@wmsu.edu.ph' });
   await assertSucceeds(getDocs(collection(staff, 'integrityCases')));
   await assertFails(updateDoc(doc(staff, 'integrityCases', 'case-1'), { details: 'A replacement allegation that must never be permitted.' }));
   await assertFails(updateDoc(doc(staff, 'integrityCases', 'case-1'), { status: 'resolved', resolution: 'Reviewed the supplied replay.', reviewerId: 'someone-else', updatedAt: serverTimestamp() }));
@@ -89,7 +89,7 @@ test('tournament publishing requires verified active staff; the legacy bracket d
   await assertSucceeds(getDoc(doc(db('other', { email: 'other@wmsu.edu.ph' }), 'arenahub', 'brackets')));
 });
 
-test('verified campus students issue QR invitations without admin approval for password spectators; external Google accounts stay blocked', async () => {
+test('verified campus students issue QR invitations without admin approval for email and personal Google guests', async () => {
   const student = db('other', { email: 'other@wmsu.edu.ph' });
   const personal = db('reporter', { email: 'reporter@example.com', firebase: { sign_in_provider: 'google.com' } });
   const password = db('reporter', { email: 'reporter@example.com', firebase: { sign_in_provider: 'password' } });
@@ -103,8 +103,8 @@ test('verified campus students issue QR invitations without admin approval for p
     batch.set(doc(database, 'campusInvites', value), { issuer: uid, createdAt: serverTimestamp() });
     return batch.commit();
   };
-  const redeem = (database, invite) => setDoc(doc(database, 'spectatorAdmissions', 'reporter'), {
-    email: 'reporter@example.com', invite, admittedAt: serverTimestamp(),
+  const redeem = (database, invite, extra = {}) => setDoc(doc(database, 'spectatorAdmissions', 'reporter'), {
+    email: 'reporter@example.com', invite, admittedAt: serverTimestamp(), ...extra,
   });
 
   await env.withSecurityRulesDisabled(async context => updateDoc(doc(context.firestore(), 'users', 'other'), { spectatorInviteApproved: false }));
@@ -129,9 +129,12 @@ test('verified campus students issue QR invitations without admin approval for p
   await assertFails(redeem(unverified, token));
   await assertFails(getDoc(doc(password, 'tournaments', 'rules-t1')));
   await assertFails(redeem(personal, 'd'.repeat(48)));
-  await assertFails(redeem(personal, token));
-  await assertSucceeds(redeem(password, token));
-  await assertFails(getDoc(doc(personal, 'tournaments', 'rules-t1')));
+  // A personal Google account joins with a student invite, like an email guest.
+  await assertSucceeds(redeem(personal, token, { issuer: 'other' }));
+  // "Invited by" must name the invite's real issuer.
+  await assertFails(redeem(password, token, { issuer: 'someone-else' }));
+  await assertSucceeds(redeem(password, token, { issuer: 'other' }));
+  await assertSucceeds(getDoc(doc(personal, 'tournaments', 'rules-t1')));
   await assertSucceeds(getDoc(doc(password, 'tournaments', 'rules-t1')));
   const message = async (database, uid, id, author, extra = {}) => {
     // Clear the pace record so the 2 second chat floor does not interfere; tests/chat.rules.test.mjs covers pacing.
@@ -147,9 +150,9 @@ test('verified campus students issue QR invitations without admin approval for p
   await assertFails(message(student, 'other', 'spoofed', 'Someone Else'));
   await assertFails(message(student, 'other', 'email-exposed', 'Anonymous', { email: 'other@wmsu.edu.ph' }));
   await assertFails(message(personal, 'reporter', 'spectator', 'Anonymous'));
-  // A guest admitted with a student invite can comment.
-  await assertSucceeds(message(password, 'reporter', 'guest-comment', 'Anonymous'));
-  await assertFails(getDoc(doc(personal, 'matchChat', 'test-match', 'messages', 'anonymous')));
+  // A guest admitted with a student invite reads chat but cannot post.
+  await assertFails(message(password, 'reporter', 'guest-comment', 'Anonymous'));
+  await assertSucceeds(getDoc(doc(personal, 'matchChat', 'test-match', 'messages', 'anonymous')));
   await assertFails(getDoc(doc(personal, 'matchChat', 'test-match', 'authors', 'anonymous')));
   await assertSucceeds(getDoc(doc(password, 'matchChat', 'test-match', 'messages', 'anonymous')));
   await env.withSecurityRulesDisabled(async context => updateDoc(doc(context.firestore(), 'users', 'other'), { spectatorInviteApproved: false }));
@@ -160,5 +163,9 @@ test('verified campus students issue QR invitations without admin approval for p
   await assertFails(issue(student, 'other', '7K3QMX9PRI'));
   await assertSucceeds(issue(student, 'other', '7K3QMX9PRT'));
   await assertSucceeds(getDoc(doc(anonymous, 'campusInvites', '7K3QMX9PRT')));
-  await assertFails(getDoc(doc(personal, 'tournaments', 'rules-t1')));
+  await assertSucceeds(getDoc(doc(personal, 'tournaments', 'rules-t1')));
+  // An admin claim on a personal account grants nothing: staff powers need a campus email.
+  const fakeAdmin = db('reporter', { email: 'reporter@example.com', admin: true, role: 'admin', firebase: { sign_in_provider: 'google.com' } });
+  await assertFails(getDocs(collection(fakeAdmin, 'spectatorAdmissions')));
+  await assertFails(getDoc(doc(fakeAdmin, 'users', 'other')));
 });

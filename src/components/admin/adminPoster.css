@@ -284,6 +284,43 @@
 .app-shell .adp-card-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .app-shell .adp-card-actions .adp-act { padding: 0 12px; white-space: nowrap; }
 
+/* Account pop-up: identity, facts, what they can do, then actions. Remove sits apart as a quiet text button. */
+.app-shell .adp-account { display: grid; gap: 20px; }
+.app-shell .adp-account-top { display: flex; align-items: center; gap: 16px; }
+.app-shell .adp-account-id { min-width: 0; }
+.app-shell .adp-account-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--border); }
+.app-shell .adp-account-facts > div { padding: 12px 14px; background: var(--surface-soft); }
+.app-shell .adp-account-facts > .is-wide { grid-column: 1 / -1; }
+.app-shell .adp-account-facts dt { color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; }
+.app-shell .adp-account-facts dd { margin: 2px 0 0; color: var(--text-primary); font-weight: 700; }
+.app-shell .adp-can h3 { margin: 0 0 8px; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; }
+.app-shell .adp-can ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.app-shell .adp-can li > div, .app-shell .adp-can li > button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px;
+  background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fs-sm); font-weight: 700; text-align: left;
+}
+.app-shell .adp-can li > div > span, .app-shell .adp-can li > button > span:not(.adp-switch) { flex: 1; min-width: 0; }
+.app-shell .adp-can li.is-on > div, .app-shell .adp-can li.is-on > button { color: var(--text-primary); border-color: var(--border-strong); }
+.app-shell .adp-can li.is-on .adp-can-mark { color: var(--success); }
+.app-shell .adp-can li.is-off > div { opacity: .55; }
+.app-shell .adp-can li.is-partial small { color: var(--info); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.app-shell .adp-can li > button { cursor: pointer; transition: border-color .2s, background-color .2s; }
+.app-shell .adp-can li > button:hover { background: var(--surface-hover); border-color: var(--text-muted); }
+.app-shell .adp-switch { position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px; background: var(--border-strong); transition: background-color .2s; }
+.app-shell .adp-switch i { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text-primary); transition: transform .2s var(--adp-ease); }
+.app-shell .adp-can button[aria-checked=true] .adp-switch { background: var(--success); }
+.app-shell .adp-can button[aria-checked=true] .adp-switch i { transform: translateX(14px); background: #05210f; }
+.app-shell .adp-delete {
+  justify-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--radius-btn);
+  background: transparent; color: var(--danger); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
+}
+.app-shell .adp-delete:hover { background: var(--danger-soft); }
+@media (max-width: 520px) {
+  .app-shell .adp-account-top { flex-direction: column; text-align: center; }
+  .app-shell .adp-account-top .adp-card-pills { justify-content: center; }
+  .app-shell .adp-can ul { grid-template-columns: 1fr 1fr; }
+}
+
 /* ================= Phone and tablet ================= */
 @media (max-width: 1000px) {
   .app-shell .adp-triage { grid-template-columns: 1fr; }

@@ -48,7 +48,7 @@ export async function checkSpectatorInvite(invite: string) {
   if (!tokenPattern.test(invite)) throw new Error('This invitation code is invalid. Scan a current student QR or enter its code.');
   try {
     const snapshot = await getDocFromServer(doc(db, 'campusInvites', invite));
-    if (snapshot.exists()) return { expiresAt: snapshot.data().createdAt.toMillis() + INVITE_DURATION };
+    if (snapshot.exists()) return { expiresAt: snapshot.data().createdAt.toMillis() + INVITE_DURATION, issuer: String(snapshot.data().issuer || '') };
   } catch (error) {
     if ((error as { code?: string }).code !== 'permission-denied') throw error;
   }
@@ -73,9 +73,10 @@ export async function redeemSpectatorAccess(user: User): Promise<void> {
   if (existing.data()?.email === user.email) return;
   const invite = pendingSpectatorInvite();
   if (!invite) throw new Error(`Scan a current ${CAMPUS_SHORT_NAME} student QR to access ArenaHub as a spectator.`);
-  await checkSpectatorInvite(invite);
+  const { issuer } = await checkSpectatorInvite(invite);
   try {
-    await setDoc(ref, { email: user.email, invite, admittedAt: serverTimestamp() });
+    // issuer = the student who vouched for this guest (shown to admins as "Invited by").
+    await setDoc(ref, { email: user.email, invite, issuer, admittedAt: serverTimestamp() });
   } catch (error) {
     if ((error as { code?: string }).code !== 'permission-denied') throw error;
     // Another tab may have redeemed the same account first.

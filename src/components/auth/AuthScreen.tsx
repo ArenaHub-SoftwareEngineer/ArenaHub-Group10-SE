@@ -142,7 +142,7 @@ export function AuthScreen({ initialTab = 'signin', initialNotice = '', onSucces
           {tab === 'reset' && <button type="button" className="auth-flow-text" disabled={disabled} onClick={() => changeTab('signin')}>Back to sign in</button>}
         </form>
         {tab !== 'reset' && <><div className="auth-flow-divider"><span>or continue with Google</span></div><button type="button" disabled={!isConfigured || disabled} className="auth-google-button" onClick={() => void google()}><GoogleMark />{googlePending ? 'Waiting for Google…' : 'Continue with Google'}</button>{(googlePending || redirectAvailable) && <div className="auth-google-fallback"><p>Google window didn’t open?</p><button type="button" className="auth-flow-text" onClick={() => void google(true)}>Continue in this tab</button></div>}</>}
-        <p className="auth-flow-footnote">{tab === 'reset' ? 'Use the email you registered with ArenaHub.' : playerCheckIn ? `Use your verified @${CAMPUS_DOMAIN} email. Google sign-in accepts @${CAMPUS_DOMAIN} only.` : `Google sign-in accepts @${CAMPUS_DOMAIN} only. Spectators sign in with email and a current student invitation.`}</p>
+        <p className="auth-flow-footnote">{tab === 'reset' ? 'Use the email you registered with ArenaHub.' : playerCheckIn ? `Use your verified @${CAMPUS_DOMAIN} email or Google account.` : `Students use their @${CAMPUS_DOMAIN} account. Guests can use any Google account or email with a current student invitation.`}</p>
       </>}
     </div>
   </div>;

@@ -7,11 +7,13 @@ service firebase.storage {
     }
     function acceptedGoogleIdentity() {
       return request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'google.com'
-        || (request.auth.token.get('email_verified', false) == true && institutionalEmail(request.auth.token.get('email', '')));
+        || request.auth.token.get('email_verified', false) == true;
     }
     // END INSTITUTION POLICY
     function active() {
+      // Uploads are for campus students and staff; invited guests (personal email) only watch.
       return request.auth != null && acceptedGoogleIdentity() && request.auth.token.email_verified == true
+        && institutionalEmail(request.auth.token.get('email', ''))
         && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.status == 'active';
     }
     function staff() { return active() && (request.auth.token.get('admin', false) == true || request.auth.token.get('role', '') in ['admin', 'organizer', 'school-admin', 'moderator']); }

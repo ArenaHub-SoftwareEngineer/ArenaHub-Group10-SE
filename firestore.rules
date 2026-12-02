@@ -7,13 +7,15 @@ service cloud.firestore {
     }
     function acceptedGoogleIdentity() {
       return request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'google.com'
-        || (request.auth.token.get('email_verified', false) == true && institutionalEmail(request.auth.token.get('email', '')));
+        || request.auth.token.get('email_verified', false) == true;
     }
     // END INSTITUTION POLICY
     function signedIn() { return request.auth != null && acceptedGoogleIdentity(); }
     function ownsProfile(uid) { return signedIn() && request.auth.uid == uid; }
-    function isAdmin() { return signedIn() && request.auth.token.get('admin', false) == true; }
-    function isStaff() { return signedIn() && (isAdmin() || request.auth.token.get('role', '') in ['admin', 'organizer', 'school-admin', 'moderator']); }
+    // Personal Google accounts may sign in (as invited guests), so staff powers also require a campus email.
+    function campusToken() { return institutionalEmail(request.auth.token.get('email', '')); }
+    function isAdmin() { return signedIn() && campusToken() && request.auth.token.get('admin', false) == true; }
+    function isStaff() { return signedIn() && campusToken() && (isAdmin() || request.auth.token.get('role', '') in ['admin', 'organizer', 'school-admin', 'moderator']); }
     function activeAccount() { return signedIn() && request.auth.token.get('email_verified', false) == true && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'; }
     // "Arena AI" is reserved for server-posted assistant replies.
     function reservedChatName(name) { return name is string && name.lower().matches('[^a-z0-9]*arena[^a-z0-9]*ai[^a-z0-9]*'); }
@@ -87,10 +89,13 @@ service cloud.firestore {
       allow get: if ownsProfile(uid) || isAdmin();
       allow list: if isAdmin();
       allow create, update: if ownsProfile(uid) && personalSpectator()
-        && request.resource.data.keys().hasOnly(['email', 'invite', 'admittedAt'])
+        && request.resource.data.keys().hasOnly(['email', 'invite', 'issuer', 'admittedAt'])
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.admittedAt == request.time
         && request.resource.data.invite is string
+        // Who vouched for this guest; must be the invite's own issuer.
+        && (!request.resource.data.keys().hasAny(['issuer'])
+          || request.resource.data.issuer == get(/databases/$(database)/documents/campusInvites/$(request.resource.data.invite)).data.issuer)
         && validInvite(request.resource.data.invite,
           get(/databases/$(database)/documents/campusInvites/$(request.resource.data.invite)).data);
     }
@@ -287,9 +292,10 @@ service cloud.firestore {
     }
     // Arena AI replies (isAI: true, author "Arena AI") are written by the server through firebase-admin.
     // Clients can write neither: isAI is not an allowed key and the name is reserved.
+    // Invited guests read the chat but cannot post: chat is for campus students.
     match /matchChat/{matchId}/messages/{messageId} {
       allow read: if campusStudent() || activeSpectator();
-      allow create: if admitted()
+      allow create: if campusStudent()
         && request.resource.data.keys().hasOnly(['author', 'text', 'createdAt', 'badge'])
         && request.resource.data.createdAt == request.time
         && request.resource.data.text is string && request.resource.data.text.size() >= 1
@@ -312,7 +318,7 @@ service cloud.firestore {
     }
     match /matchChat/{matchId}/authors/{messageId} {
       allow get, list: if activeStaff();
-      allow create: if admitted()
+      allow create: if campusStudent()
         && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
         && request.resource.data.uid == request.auth.uid && request.resource.data.createdAt == request.time
         && getAfter(/databases/$(database)/documents/matchChat/$(matchId)/messages/$(messageId)).data.createdAt == request.time;
@@ -320,7 +326,7 @@ service cloud.firestore {
     // One record per viewer per match: when they last posted. Slow mode (with a 2 second floor) is enforced here.
     match /matchChat/{matchId}/pace/{uid} {
       allow get: if ownsProfile(uid);
-      allow create, update: if ownsProfile(uid) && admitted()
+      allow create, update: if ownsProfile(uid) && campusStudent()
         && request.resource.data.keys().hasOnly(['lastMessageAt', 'messageId'])
         && request.resource.data.lastMessageAt == request.time
         && request.resource.data.messageId is string

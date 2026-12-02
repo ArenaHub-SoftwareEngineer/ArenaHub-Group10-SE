@@ -51,9 +51,10 @@ export const LiveMatchView: React.FC<LiveMatchViewProps> = ({ match, gameName, g
   const statusLabel = ({ live: 'Live', completed: 'Completed', upcoming: 'Upcoming', 'pre-match': 'Pre-match', alert: 'Needs review' } as Record<string, string>)[match.status] || match.status;
   const [more, setMore] = useState(false);
   // Everyone signed in here is admitted: campus accounts, or guests who joined with a student invite.
-  // Guests can comment; inviting others and Arena AI stay with campus accounts.
+  // Guests watch and read chat only; posting, reporting, inviting others and Arena AI stay with campus students
+  // (the rules enforce the same: matchChat messages need campusStudent()).
   const campus = hasCampusEmail(currentUser.email);
-  const canPost = !readOnly;
+  const canPost = !readOnly && campus;
   const team1 = match.team1?.name || 'Awaiting team', team2 = match.team2?.name || 'Awaiting team';
   // With a broadcast delay, the score changes here only when the delayed video catches up.
   const delay = match.status === 'live' ? safeBroadcastDelay(match.broadcastDelaySeconds) : 0;

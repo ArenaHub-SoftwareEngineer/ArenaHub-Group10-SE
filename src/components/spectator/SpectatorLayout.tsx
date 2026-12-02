@@ -39,7 +39,7 @@ export const SpectatorLayout: React.FC<SpectatorLayoutProps> = ({
       { id: 'standings', label: 'Standings', icon: Trophy, keywords: 'rankings table records' },
       { id: 'teams', label: 'Teams', title: 'Players & teams', icon: Users, keywords: 'rosters colleges ranks' },
     ] },
-    // Guests who joined with a student invite watch and comment; competing and Arena AI are for campus accounts.
+    // Guests who joined with a student invite watch and read chat; competing and Arena AI are for campus accounts.
     ...(campus ? [{ label: 'Compete', items: [
       { id: 'integrity', label: 'Fair play', icon: ShieldCheck, keywords: 'fair play check anti-cheat required scan companion android windows fair play appeal' },
     ] }] : []),

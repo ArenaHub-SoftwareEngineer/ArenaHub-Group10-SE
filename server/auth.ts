@@ -42,12 +42,12 @@ interface Identity { uid: string; email: string; verified: boolean; provider: st
 
 function classify(identity: Identity, active: boolean, spectatorEmail: () => Promise<string | undefined>) {
   const campus = identity.verified && hasCampusEmail(identity.email);
-  // acceptedGoogleIdentity(): Google sign-in is only accepted for verified campus addresses.
-  if (!identity.verified || (identity.provider === 'google.com' && !campus)) throw new AuthError(401, 'A verified account is required.');
+  // acceptedGoogleIdentity(): any verified account; a personal Google account is a guest and needs an admission.
+  if (!identity.verified) throw new AuthError(401, 'A verified account is required.');
   if (!active) throw new AuthError(403, 'This account is not active.');
   const staff = campus && (identity.admin || STAFF_ROLES.includes(identity.role));
   const facilitator = campus && !staff && identity.role === FACILITATOR_ROLE;
-  const base: Caller = { uid: identity.uid, email: identity.email, campus, admitted: campus, staff, facilitator, role: identity.admin ? 'admin' : identity.role };
+  const base: Caller = { uid: identity.uid, email: identity.email, campus, admitted: campus, staff, facilitator, role: campus && identity.admin ? 'admin' : identity.role };
   if (campus || !['google.com', 'password'].includes(identity.provider)) return Promise.resolve(base);
   return spectatorEmail().then(email => ({ ...base, admitted: !!email && email === identity.email }));
 }

@@ -37,17 +37,17 @@ test('Google cancellation and configuration failures have actionable messages', 
 import { CAMPUS_DOMAIN, hasCampusEmail, acceptsGoogleAccount } from '../src/lib/institution';
 import { institutionalGoogleProvider } from '../src/lib/googleAuth';
 
-test('Google authentication accepts only verified exact institutional domains', () => {
+test('only exact institutional addresses are campus; any verified Google account may sign in as a guest', () => {
   assert.equal(CAMPUS_DOMAIN, 'wmsu.edu.ph');
-  for (const email of ['student@wmsu.edu.ph', '  Student@WMSU.EDU.PH  ']) {
-    assert.equal(hasCampusEmail(email), true);
-    assert.equal(acceptsGoogleAccount({ email, emailVerified: true }), true);
-  }
+  for (const email of ['student@wmsu.edu.ph', '  Student@WMSU.EDU.PH  ']) assert.equal(hasCampusEmail(email), true);
   for (const email of ['student@gmail.com', 'student@up.edu.ph', 'student@sub.wmsu.edu.ph', 'student@wmsu.edu.ph.evil.test', 'student@notwmsu.edu.ph', 'student@wmsu.edu.ph@evil.test', '@wmsu.edu.ph', 'bad name@wmsu.edu.ph', null]) {
-    assert.equal(acceptsGoogleAccount({ email, emailVerified: true }), false);
+    assert.equal(hasCampusEmail(email), false);
   }
+  assert.equal(acceptsGoogleAccount({ email: 'student@wmsu.edu.ph', emailVerified: true }), true);
+  assert.equal(acceptsGoogleAccount({ email: 'guest@gmail.com', emailVerified: true }), true);
   assert.equal(acceptsGoogleAccount({ email: 'student@wmsu.edu.ph', emailVerified: false }), false);
-  assert.deepEqual(institutionalGoogleProvider().getCustomParameters(), { prompt: 'select_account', hd: CAMPUS_DOMAIN });
+  assert.equal(acceptsGoogleAccount({ email: null, emailVerified: true }), false);
+  assert.deepEqual(institutionalGoogleProvider().getCustomParameters(), { prompt: 'select_account' });
 });
 
 test('sign-up names: first and last are required, middle is optional, and the display name joins them', async () => {

@@ -8,6 +8,7 @@ import { createIntegrityRouter } from './integrity';
 import { publicAccessGuard, viaTunnel } from './publicAccess';
 import { createPresenceRouter } from './presence';
 import { createEmailVerificationRouter } from './emailVerification';
+import { createAccountAdminRouter } from './accountAdmin';
 import { corsPolicy } from './cors';
 import { adminMode } from './firebaseAdmin';
 import { publicErrorHandler, securityHeaders } from './securityHeaders';
@@ -63,6 +64,7 @@ export function createApp(env: Record<string, string | undefined>, options: AppO
   });
   app.use('/api/presence', cors, createPresenceRouter());
   app.use('/api/account', cors, createEmailVerificationRouter(env));
+  app.use('/api/admin', cors, createAccountAdminRouter(env));
   app.use('/api/ai', cors, createAiRouter(env));
   app.use('/api/fair-play', cors, createFairPlayRouter(env));
   if (options.integrity !== false) app.use('/api/integrity', cors, integrityOrUnavailable(env));

@@ -78,7 +78,7 @@ export function SpectatorQRReader({ onVerified, admissionMode = false }: { onVer
     } catch (e) { if (mounted.current) setError(errorMessage(e, 'The QR image could not be read.')); }
     finally { if (mounted.current) setBusy(false); }
   };
-  return <section className="auth-qr-reader"><div className="auth-qr-intro"><QrCode size={28} /><h3>Join with a student invitation</h3><p>Scan a {CAMPUS_SHORT_NAME} student's QR, or type the 10-character code they read out. Guests can watch matches and comment in chat.</p></div>
+  return <section className="auth-qr-reader"><div className="auth-qr-intro"><QrCode size={28} /><h3>Join with a student invitation</h3><p>Scan a {CAMPUS_SHORT_NAME} student's QR, or type the 10-character code they read out. Guests can watch matches and read chat.</p></div>
     {ready && <p className="auth-flow-success" role="status"><CheckCircle2 size={17} />{admissionMode ? 'Invitation checked. You can complete spectator admission.' : 'Invitation ready. Your account still needs to sign in and verify its email.'}</p>}
     {ready && admissionMode && <button type="button" disabled={busy} className="arena-primary auth-submit" onClick={() => void accept(pendingSpectatorInvite() || input)}>Complete admission</button>}
     {busy && <p className="auth-flow-hint" role="status">Checking the invitation…</p>}{error && <p className="auth-flow-error" role="alert">{error}</p>}
