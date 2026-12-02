@@ -437,3 +437,8 @@
   .draft-calendar .schedule-slot .schedule-slot-compact { display: block; font-size: .6875rem; font-weight: 700; }
   .draft-calendar-header .arena-outline { padding-inline: 10px; }
 }
+
+/* Viewer schedule: a game with nothing published yet keeps its tab, dimmed. */
+.schedule-page .bracket-game-tab.is-empty:not(.is-active) { opacity: .6; }
+.schedule-page .bracket-game-tab.is-empty img { filter: grayscale(.6); }
+.schedule-page .schedule-empty-panel { flex-wrap: wrap; }

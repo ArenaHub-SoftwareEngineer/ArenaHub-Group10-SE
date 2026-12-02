@@ -6,7 +6,7 @@ import { ArrowRight, CalendarDays, Edit2, Layers } from '../ui/Icons';
 import { Modal } from '../ui/Modal';
 import { calendarMonth, MatchCalendar, scheduleDayTitle, scheduledMatchesByDay } from './MatchCalendar';
 import { FaceOff, ScheduleDayView } from './ScheduleDay';
-import { publicationGameKey } from '../../lib/bracketPublication';
+import { GAME_ORDER, publicationGameKey, sortByGameOrder } from '../../lib/bracketPublication';
 import { FAIR_PLAY_GAMES } from '../../lib/fairPlayGames';
 import './schedule.css';
 
@@ -99,7 +99,10 @@ const SHORT_GAME_NAME: Record<string, string> = {
 
 const ALL = 'all';
 
-/** One game at a time, so the calendar never mixes MLBB, Dota 2 and CODM together. */
+type GameTab = { id: string; key: string; name: string; full: string; art?: string; bracket?: BracketDraft };
+
+/** One game at a time, so the calendar never mixes MLBB, Dota 2 and CODM together. The four event games always
+ *  have a tab (greyed when nothing is published yet), then any other game that has a published bracket. */
 export function SchedulePage({ brackets, onSelect, onManage, selectedId, onSelectGame }: {
   brackets: BracketDraft[];
   onSelect: (match: Match) => void;
@@ -110,28 +113,42 @@ export function SchedulePage({ brackets, onSelect, onManage, selectedId, onSelec
   const [picked, setPicked] = useState(selectedId || '');
   const chosen = selectedId ?? picked;
   const all = chosen === ALL;
-  const selected = all ? undefined : brackets.find(bracket => bracket.id === chosen) ?? brackets[0];
+  const ordered = sortByGameOrder(brackets);
+  const artFor = (key: string) => FAIR_PLAY_GAMES.find(game => `game-${game.id}` === key)?.image;
+  const tabs: GameTab[] = [
+    ...GAME_ORDER.map(key => {
+      const bracket = ordered.find(item => publicationGameKey(item) === key);
+      return { id: bracket?.id ?? key, key, name: SHORT_GAME_NAME[key], full: bracket?.title ?? SHORT_GAME_NAME[key], art: artFor(key), bracket };
+    }),
+    ...ordered.filter(bracket => !GAME_ORDER.includes(publicationGameKey(bracket))).map(bracket => ({
+      id: bracket.id, key: publicationGameKey(bracket), name: bracket.gameName, full: bracket.title, art: artFor(publicationGameKey(bracket)), bracket,
+    })),
+  ];
+  // A link may name another bracket of the same game, so fall back to matching by game.
+  const linked = brackets.find(bracket => bracket.id === chosen);
+  const current = all ? undefined
+    : tabs.find(tab => tab.id === chosen) ?? (linked && tabs.find(tab => tab.key === publicationGameKey(linked)))
+      ?? tabs.find(tab => tab.bracket) ?? tabs[0];
+  const selected = linked && current?.key === publicationGameKey(linked) ? linked : current?.bracket;
   const visible = all ? brackets : selected ? [selected] : [];
   const choose = (id: string) => { setPicked(id); onSelectGame?.(id); };
   return <div className="module-page schedule-page">
     <header className="dashboard-page-heading with-actions">
       <div>
         <h1>Match schedule</h1>
-        <p>{selected ? `${selected.gameName} · Manila time` : 'Every game · Manila time'}</p>
+        <p>{current ? `${selected?.gameName ?? current.full} · Manila time` : 'Every game · Manila time'}</p>
       </div>
       {onManage && <div className="page-actions">
         <button type="button" className="arena-primary" onClick={() => onManage(selected?.id)}><Edit2 size={16} /> Manage schedule</button>
       </div>}
     </header>
-    {brackets.length > 1 && <nav className="bracket-game-tabs" aria-label="Choose game">
-      {brackets.map(bracket => {
-        const key = publicationGameKey(bracket);
-        const art = FAIR_PLAY_GAMES.find(game => `game-${game.id}` === key)?.image;
-        const active = bracket.id === selected?.id;
-        return <button key={bracket.id} type="button" className={`bracket-game-tab${active ? ' is-active' : ''}`}
-          aria-current={active ? 'page' : undefined} title={bracket.title} onClick={() => choose(bracket.id)}>
-          {art ? <img src={art} alt="" /> : <span className="bracket-game-tab-blank" />}
-          <span>{SHORT_GAME_NAME[key] || bracket.gameName}</span>
+    <nav className="bracket-game-tabs" aria-label="Choose game">
+      {tabs.map(tab => {
+        const active = tab === current;
+        return <button key={tab.id} type="button" className={`bracket-game-tab${active ? ' is-active' : ''}${tab.bracket ? '' : ' is-empty'}`}
+          aria-current={active ? 'page' : undefined} title={tab.bracket ? tab.full : `${tab.full} · not published yet`} onClick={() => choose(tab.id)}>
+          {tab.art ? <img src={tab.art} alt="" /> : <span className="bracket-game-tab-blank" />}
+          <span>{tab.name}</span>
         </button>;
       })}
       <button type="button" className={`bracket-game-tab schedule-all-tab${all ? ' is-active' : ''}`} aria-current={all ? 'page' : undefined}
@@ -139,9 +156,13 @@ export function SchedulePage({ brackets, onSelect, onManage, selectedId, onSelec
         <span className="bracket-game-tab-blank"><Layers size={18} aria-hidden="true" /></span>
         <span>All games</span>
       </button>
-    </nav>}
+    </nav>
     {visible.length
       ? <PublishedCalendar key={all ? ALL : visible[0].id} brackets={visible} onSelect={onSelect} hero />
-      : <p className="schedule-empty">No published schedule yet.</p>}
+      : <div className="schedule-empty schedule-empty-panel">
+        <CalendarDays size={24} aria-hidden="true" />
+        <strong>{current ? `No ${current.name} schedule yet` : 'No published schedule yet'}</strong>
+        {current && <span>Match times show here once the {current.name} bracket is published.</span>}
+      </div>}
   </div>;
 }
