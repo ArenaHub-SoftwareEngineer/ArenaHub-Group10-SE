@@ -89,7 +89,7 @@ export const TournamentBracketCanvas: React.FC<Props> = ({ rounds, appearance, o
   const download = async () => {
     if (!rootRef.current || saving) return;
     setSaving(true);
-    try { await downloadBracketPng(layout, rootRef.current, exportTitle || title, exportSubtitle || `${matches.length} matches`); }
+    try { await downloadBracketPng(layout, rootRef.current, exportTitle || title, exportSubtitle || `${matches.length} matches`, appearance); }
     catch (error) { window.alert(error instanceof Error ? error.message : 'The bracket image could not be made.'); }
     finally { setSaving(false); }
   };

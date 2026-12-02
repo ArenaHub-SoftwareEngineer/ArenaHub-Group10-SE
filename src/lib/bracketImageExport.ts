@@ -14,10 +14,10 @@ const HEADER_HEIGHT = 132;
 const EDGE = 44;
 const CHAMPION_WIDTH = 176;
 
-type ExportBadge = { badge: TeamBadgeStyle; image?: HTMLImageElement };
-type ExportBadges = ReadonlyMap<string, ExportBadge>;
+export type ExportBadge = { badge: TeamBadgeStyle; image?: HTMLImageElement };
+export type ExportBadges = ReadonlyMap<string, ExportBadge>;
 
-async function loadBadges(styles: Record<string, TeamBadgeStyle> = {}): Promise<ExportBadges> {
+export async function loadBadges(styles: Record<string, TeamBadgeStyle> = {}): Promise<ExportBadges> {
   const entries = Object.entries(styles);
   const icons = entries.flatMap(([id, badge]) => {
     const Icon = badge.image ? undefined : bracketMotif(badge.motif);

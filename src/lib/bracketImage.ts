@@ -2,12 +2,14 @@ import type { Match } from './types';
 import { CARD_H, CARD_HEAD, CARD_W, CHAMP_H, CHAMP_W, COL_GAP, championLineY, linkPaths, teamRowY, type BracketLayout } from './bracketLayout';
 import { bracketScheduleLabel } from './calendar';
 import { matchName } from './matchName';
+import { teamBadgeColor, teamInitials, type BracketAppearance } from './bracketAppearance';
+import { loadBadges } from './bracketImageExport';
 
 /**
  * Draws a bracket to a PNG from its layout (the same positions the on-screen board uses), so it downloads
  * whole, not just the part that is scrolled into view. Colours are read from the board's own theme.
  */
-export async function downloadBracketPng(layout: BracketLayout, source: HTMLElement, title: string, subtitle: string) {
+export async function downloadBracketPng(layout: BracketLayout, source: HTMLElement, title: string, subtitle: string, appearance?: BracketAppearance) {
   const css = getComputedStyle(source);
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
   const c = {
@@ -17,6 +19,8 @@ export async function downloadBracketPng(layout: BracketLayout, source: HTMLElem
   };
   const font = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
   try { await document.fonts?.ready; } catch { /* draw with what is loaded */ }
+  // Team logos (uploaded images, or the drawn motif icon), loaded before drawing.
+  const badges = await loadBadges(appearance?.teams).catch(() => new Map() as Awaited<ReturnType<typeof loadBadges>>);
 
   const TOP = 92; // room for the title
   const W = layout.width, H = layout.height + TOP + 24;
@@ -40,6 +44,31 @@ export async function downloadBracketPng(layout: BracketLayout, source: HTMLElem
   const box = (x: number, y: number, w: number, h: number, r: number, fill: string, stroke?: string, lineWidth = 1) => {
     g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill();
     if (stroke) { g.strokeStyle = stroke; g.lineWidth = lineWidth; g.stroke(); }
+  };
+
+  /** A team's round badge, as on the board: its logo, else its motif icon, else its initials on its colour. */
+  const badge = (teamId: string | undefined, name: string, cx: number, cy: number, r: number, empty = false) => {
+    const entry = teamId ? badges.get(teamId) : undefined;
+    const accent = teamBadgeColor(entry?.badge.color) ?? c.soft;
+    g.save();
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2);
+    if (empty) {
+      g.setLineDash([3, 3]); g.strokeStyle = c.strong; g.lineWidth = 1; g.stroke();
+      g.restore(); return;
+    }
+    g.fillStyle = c.card; g.fill();
+    g.globalAlpha *= .14; g.fillStyle = accent; g.fill(); g.globalAlpha /= .14;
+    if (entry?.image) {
+      g.save(); g.clip();
+      const edge = entry.badge.image ? r * 2 : r * 1.5;
+      g.drawImage(entry.image, cx - edge / 2, cy - edge / 2, edge, edge);
+      g.restore();
+    } else {
+      text(teamInitials(name), cx, cy + .5, Math.round(r * .78), accent, 750, undefined, 'center');
+    }
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.strokeStyle = accent; g.globalAlpha *= .55; g.lineWidth = 1; g.stroke();
+    g.restore();
   };
 
   text(title, 36, 38, 26, c.text, 800);
@@ -94,8 +123,10 @@ export async function downloadBracketPng(layout: BracketLayout, source: HTMLElem
       }
       text(team?.seed != null ? String(team.seed) : '–', x + 22, rowY, 11, c.muted, 600, undefined, 'center');
       const sub = isBye(team) ? undefined : src ? `${src.result === 'winner' ? 'Winner' : 'Loser'} of ${matchName(layout.placed.find(p => p.match.id === src.matchId)?.match) || 'an earlier match'}` : undefined;
-      text(name, x + 40, sub ? rowY - 7 : rowY, 13, team?.name && !isBye(team) ? c.text : c.muted, 700, CARD_W - 90);
-      if (sub) text(sub, x + 40, rowY + 9, 10, c.muted, 500, CARD_W - 90);
+      const real = Boolean(team?.name) && !isBye(team);
+      badge(team?.id, name, x + 53, rowY, 13, !real);
+      text(name, x + 74, sub ? rowY - 7 : rowY, 13, real ? c.text : c.muted, 700, CARD_W - 120);
+      if (sub) text(sub, x + 74, rowY + 9, 10, c.muted, 500, CARD_W - 120);
       if (!bye) text(String(slot === 1 ? match.score.team1Score : match.score.team2Score), x + CARD_W - 16, rowY, 13, winner ? c.text : c.muted, 700, undefined, 'right');
     });
     g.globalAlpha = 1;
@@ -105,7 +136,8 @@ export async function downloadBracketPng(layout: BracketLayout, source: HTMLElem
   if (champ) {
     const top = champ.y - CHAMP_H / 2, cx = champ.x + CHAMP_W / 2;
     box(champ.x, top, CHAMP_W, CHAMP_H, 14, c.card, champ.team ? c.brand : c.border, champ.team ? 2 : 1);
-    text('🏆', cx, top + 52, 44, c.brand, 400, undefined, 'center');
+    if (champ.team) badge(champ.team.id, champ.team.name, cx, top + 54, 34);
+    else text('🏆', cx, top + 52, 44, c.brand, 400, undefined, 'center');
     text(champ.byStandings ? 'CHAMPION · BY STANDINGS' : 'CHAMPION', cx, top + 104, 11, c.muted, 700, undefined, 'center');
     text(champ.team?.name || 'To be decided', cx, top + 134, champ.team ? 17 : 13, champ.team ? c.text : c.muted, 800, CHAMP_W - 24, 'center');
   }
