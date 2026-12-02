@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { User } from '../../lib/types';
-import { Home, CalendarDays, Trophy, PlaySquare, GitBranch, Users, ShieldCheck, Bot, Settings2, HelpCircle } from '../ui/Icons';
+import { NAV_ICON } from '../ui/navIcons';
 import { hasCampusEmail } from '../../lib/campusAccess';
 import { CAMPUS_LOGO, CAMPUS_SHORT_NAME } from '../../lib/institution';
 import { AppShell, type ShellGroup, type ShellLive } from '../ui/AppShell';
@@ -32,21 +32,21 @@ export const SpectatorLayout: React.FC<SpectatorLayoutProps> = ({
 
   const groups = useMemo<ShellGroup[]>(() => [
     { label: 'Arena', items: [
-      { id: 'home', label: 'Home', icon: Home, keywords: 'start featured' },
-      { id: 'current-live', label: 'Watch', title: 'Match center', icon: PlaySquare, keywords: 'live stream watch match' },
-      { id: 'schedule', label: 'Schedule', icon: CalendarDays, keywords: 'calendar dates times' },
-      { id: 'choose-tournament', label: 'Brackets', icon: GitBranch, keywords: 'tournament bracket' },
-      { id: 'standings', label: 'Standings', icon: Trophy, keywords: 'rankings table records' },
-      { id: 'teams', label: 'Teams', title: 'Players & teams', icon: Users, keywords: 'rosters colleges ranks' },
+      { id: 'home', label: 'Home', icon: NAV_ICON.home, keywords: 'start featured' },
+      { id: 'current-live', label: 'Watch', title: 'Match center', icon: NAV_ICON.watch, keywords: 'live stream watch match' },
+      { id: 'schedule', label: 'Schedule', icon: NAV_ICON.schedule, keywords: 'calendar dates times' },
+      { id: 'choose-tournament', label: 'Brackets', icon: NAV_ICON.brackets, keywords: 'tournament bracket' },
+      { id: 'standings', label: 'Standings', icon: NAV_ICON.standings, keywords: 'rankings table records' },
+      { id: 'teams', label: 'Teams', title: 'Players & teams', icon: NAV_ICON.teams, keywords: 'rosters colleges ranks' },
     ] },
     // Guests who joined with a student invite watch and read chat; competing and Arena AI are for campus accounts.
     ...(campus ? [{ label: 'Compete', items: [
-      { id: 'integrity', label: 'Fair play', icon: ShieldCheck, keywords: 'fair play check anti-cheat required scan companion android windows fair play appeal' },
+      { id: 'integrity', label: 'Fair play', icon: NAV_ICON.fairPlay, keywords: 'fair play check anti-cheat required scan companion android windows fair play appeal' },
     ] }] : []),
     { label: 'Account', items: [
-      ...(campus ? [{ id: 'ai-assistant', label: 'Assistant', title: 'Arena AI', icon: Bot, keywords: 'assistant ask' }] : []),
-      { id: 'support', label: 'Help', title: 'Support', icon: HelpCircle, keywords: 'help faq' },
-      { id: 'settings', label: 'Settings', icon: Settings2, keywords: 'profile preferences account' },
+      ...(campus ? [{ id: 'ai-assistant', label: 'Assistant', title: 'Arena AI', icon: NAV_ICON.assistant, keywords: 'assistant ask' }] : []),
+      { id: 'support', label: 'Help', title: 'Support', icon: NAV_ICON.help, keywords: 'help faq' },
+      { id: 'settings', label: 'Settings', icon: NAV_ICON.settings, keywords: 'profile preferences account' },
     ] },
   ], [campus]);
 

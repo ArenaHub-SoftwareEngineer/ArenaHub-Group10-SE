@@ -26,7 +26,7 @@ import { useArchivedBrackets } from '../../lib/data/useArchivedBrackets';
 import { groupSeasons, seasonOf, NO_SEASON } from '../../lib/seasons';
 import { championOf } from '../../lib/champion';
 import { isRetiredGame } from '../../lib/gameRanks';
-import { ArrowLeft, Camera, Check, Crown, Edit2, ExternalLink, History, LoaderCircle, Plus, Trash2, Upload, X } from '../ui/Icons';
+import { ArrowLeft, Camera, Check, Crown, Edit2, ExternalLink, History, LoaderCircle, Plus, Search, Trash2, Upload, Users as UsersIcon, X } from '../ui/Icons';
 import { squadHasResults } from '../../lib/teamEdits';
 import { Req } from '../ui/Req';
 import { Modal } from '../ui/Modal';
@@ -89,6 +89,8 @@ const gameLabel = (event: BracketDraft) => event.gameName || event.title;
 const readyCount = (college: College) => college.games.filter(game => game.status === 'ready').length;
 const playerCount = (college: College) => college.games.reduce((sum, game) => sum + (game.team.players?.length || 0), 0);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** One filter key per game: the four event games by name, a custom game by its title. */
+const gameKey = (event: BracketDraft) => { const game = championGame(event); return game === 'other' ? `other:${gameLabel(event)}` : game; };
 
 export function TeamsManager({ events: currentEvents, readOnly: viewer = false }: { events: BracketDraft[]; readOnly?: boolean }) {
   const archived = useArchivedBrackets();
@@ -126,6 +128,34 @@ export function TeamsManager({ events: currentEvents, readOnly: viewer = false }
   const rosters = colleges.reduce((sum, college) => sum + college.games.length, 0);
   const ready = colleges.reduce((sum, college) => sum + readyCount(college), 0);
   const logos = colleges.filter(college => college.logo).length;
+  const players = colleges.reduce((sum, college) => sum + playerCount(college), 0);
+  const needPlayers = colleges.filter(college => readyCount(college) < college.games.length).length;
+  const noLogo = colleges.length - logos;
+  // Teams first; the Hall of champions is one tab away instead of pushing the crests below the fold.
+  const [view, setView] = useState<'teams' | 'hall'>('teams');
+  const [query, setQuery] = useState('');
+  const [gameFilter, setGameFilter] = useState('all');
+  const [need, setNeed] = useState<'all' | 'players' | 'logo'>('all');
+  const gameOptions = useMemo(() => {
+    const options = new Map<string, { key: string; label: string; count: number }>();
+    for (const college of colleges) for (const entry of college.games) {
+      const key = gameKey(entry.event);
+      const option = options.get(key) || { key, label: eventLabel(entry.event), count: 0 };
+      option.count += 1;
+      options.set(key, option);
+    }
+    // MLBB, Dota 2, CODM Multiplayer, CODM Battle Royale, then any custom game, like every other page.
+    const order = (key: string) => { const index = ['mlbb', 'dota2', 'codm-mp', 'codm-br'].indexOf(key); return index === -1 ? 9 : index; };
+    return [...options.values()].sort((a, b) => order(a.key) - order(b.key) || a.label.localeCompare(b.label));
+  }, [colleges]);
+  const shown = colleges.filter(college => {
+    const text = query.trim().toLowerCase();
+    if (text && ![college.teamName, college.code, college.name].some(value => value.toLowerCase().includes(text))) return false;
+    if (gameFilter !== 'all' && !college.games.some(entry => gameKey(entry.event) === gameFilter)) return false;
+    if (need === 'players' && readyCount(college) >= college.games.length) return false;
+    if (need === 'logo' && college.logo) return false;
+    return true;
+  });
   const [adding, setAdding] = useState(false);
   // The hall reads every bracket the page knows, so finished ones from any season fill their year.
   const hallEvents = useMemo(() => [...currentEvents, ...archived.brackets].filter(event => !isRetiredGame(event)), [currentEvents, archived.brackets]);
@@ -168,9 +198,7 @@ export function TeamsManager({ events: currentEvents, readOnly: viewer = false }
             <span className="adp-giant" aria-hidden="true">Teams</span>
             <div className="adp-title">
               <h2><span className="adp-count">{colleges.length}</span> <span className="is-thin">teams</span></h2>
-              {readOnly ? <p>{plural(rosters, 'game team')} · {plural(colleges.reduce((sum, college) => sum + playerCount(college), 0), 'player')}</p>
-                : <p title="Full roster: at least 5 players (4 in Battle Royale) entered for that game. Counted from the saved rosters.">
-                {ready} of {rosters} game rosters full · {logos} of {colleges.length} logos</p>}
+              <p>{readOnly ? 'Click a crest to see the team’s players in every game.' : 'Click a crest to add players, a logo or a new team name.'}</p>
             </div>
             {!readOnly && <div className="adp-head-actions">
               <button type="button" className="arena-outline" disabled={linking || !archived.loaded} onClick={() => void linkHistory()}
@@ -181,8 +209,39 @@ export function TeamsManager({ events: currentEvents, readOnly: viewer = false }
           </header>
           {seasonBar}
           {past && <p className="tm-season-note">{past.name} · a past season. Teams, players and results are kept as they were when it ended.</p>}
-          {!past && <HallOfChampions events={hallEvents} logos={currentLogos} readOnly={viewer} />}
-          {past && champions.length > 0 && <section className="tm-champs" aria-labelledby="tm-champs-title">
+
+          <ul className="tm-stats" aria-label="Teams summary">
+            {readOnly ? <>
+              <li className="is-brand"><b>{colleges.length}</b><span>Teams</span><small>one per college</small></li>
+              <li className="is-info"><b>{rosters}</b><span>Game teams</span><small>across {plural(gameOptions.length, 'game')}</small></li>
+              <li className="is-violet"><b>{players}</b><span>Players</span><small>on every roster</small></li>
+            </> : <>
+              <li><button type="button" className={needPlayers ? 'is-warning' : 'is-success'} aria-pressed={need === 'players'} disabled={!needPlayers && need !== 'players'}
+                onClick={() => setNeed(need === 'players' ? 'all' : 'players')}
+                title="Full roster: at least 5 players (4 in Battle Royale) entered for that game.">
+                <b>{needPlayers || <Check size={34} strokeWidth={3.5} aria-hidden="true" />}</b>
+                <span>{needPlayers ? 'Need players' : 'All rosters full'}</span>
+                <small>{need === 'players' ? 'Showing only these · click to show all' : `${ready} of ${rosters} game rosters full`}</small>
+              </button></li>
+              <li><button type="button" className={noLogo ? 'is-warning' : 'is-success'} aria-pressed={need === 'logo'} disabled={!noLogo && need !== 'logo'}
+                onClick={() => setNeed(need === 'logo' ? 'all' : 'logo')}>
+                <b>{noLogo || <Check size={34} strokeWidth={3.5} aria-hidden="true" />}</b>
+                <span>{noLogo ? 'No logo yet' : 'All have a logo'}</span>
+                <small>{need === 'logo' ? 'Showing only these · click to show all' : `${logos} of ${colleges.length} have one`}</small>
+              </button></li>
+              <li className="is-violet"><b>{players}</b><span>Players</span><small>in {plural(rosters, 'game team')}</small></li>
+            </>}
+          </ul>
+
+          <div className="ah-tabs tm-tabs" role="tablist" aria-label="Teams page">
+            <button type="button" role="tab" aria-selected={view === 'teams'} onClick={() => setView('teams')}>
+              <UsersIcon size={16} aria-hidden="true" /> Teams <span className="ah-chip-count">{colleges.length}</span></button>
+            {(!past || champions.length > 0) && <button type="button" role="tab" aria-selected={view === 'hall'} onClick={() => setView('hall')}>
+              <Crown size={16} aria-hidden="true" /> Hall of champions</button>}
+          </div>
+
+          {view === 'hall' && !past && <HallOfChampions events={hallEvents} logos={currentLogos} readOnly={viewer} />}
+          {view === 'hall' && past && champions.length > 0 && <section className="tm-champs" aria-labelledby="tm-champs-title">
             <h3 id="tm-champs-title" className="tm-champs-title"><Crown size={16} aria-hidden="true" /> {past ? `${past.name} champions` : 'Champions'}</h3>
             <ul>
               {champions.map(({ event, champion }) => <li key={event.id} className="tm-champ" style={{ '--crest': champion!.color } as CSSProperties}>
@@ -199,11 +258,24 @@ export function TeamsManager({ events: currentEvents, readOnly: viewer = false }
             </ul>
           </section>}
           {adding && <AddTeam events={events} onClose={() => setAdding(false)} />}
-          <ul className="tm-grid" aria-label="Teams">
-            {colleges.map((college, index) => <li key={college.key} style={{ '--i': index } as CSSProperties}>
-              <CrestCard college={college} readOnly={readOnly} onOpen={() => setOpenKey(college.key)} />
-            </li>)}
-          </ul>
+          {view === 'teams' && <>
+            <div className="tm-toolbar">
+              <label className="page-search">
+                <Search size={16} aria-hidden="true" />
+                <input type="search" aria-label="Search teams" value={query} onChange={event => setQuery(event.target.value)} placeholder="Team name or college" />
+              </label>
+              {gameOptions.length > 1 && <div className="ah-chips" role="group" aria-label="Game">
+                <button type="button" className="ah-chip" aria-pressed={gameFilter === 'all'} onClick={() => setGameFilter('all')}>All games</button>
+                {gameOptions.map(option => <button key={option.key} type="button" className="ah-chip" aria-pressed={gameFilter === option.key} onClick={() => setGameFilter(option.key)}>
+                  {option.label} <span className="ah-chip-count">{option.count}</span></button>)}
+              </div>}
+            </div>
+            {shown.length ? <ul className="tm-grid" aria-label="Teams">
+              {shown.map((college, index) => <li key={college.key} style={{ '--i': index } as CSSProperties}>
+                <CrestCard college={college} readOnly={readOnly} onOpen={() => setOpenKey(college.key)} />
+              </li>)}
+            </ul> : <p className="adp-empty tm-none">No team matches. <button type="button" className="arena-outline arena-sm" onClick={() => { setQuery(''); setGameFilter('all'); setNeed('all'); }}>Show all teams</button></p>}
+          </>}
         </>}
     </LayoutGroup>
   </div>;
@@ -237,6 +309,10 @@ function CrestCard({ college, readOnly, onOpen }: { college: College; readOnly: 
     <span className="tm-card-name" aria-hidden="true">
       <strong>{college.teamName}</strong>
       <small>{college.code}{college.logo || readOnly ? '' : ' · No logo yet'}</small>
+    </span>
+    <span className={`tm-card-status ${readOnly ? '' : done === college.games.length ? 'is-ready' : 'is-missing'}`} aria-hidden="true">
+      {readOnly ? `${plural(college.games.length, 'game')} · ${plural(playerCount(college), 'player')}`
+        : done === college.games.length ? (done === 1 ? 'Roster full' : `All ${done} rosters full`) : `${done} of ${plural(college.games.length, 'roster')} full`}
     </span>
     <span className="tm-card-games" aria-hidden="true">
       {college.games.map(game => <span key={game.event.id} className={`tm-game-dot is-${readOnly ? 'ready' : game.status}`} title={gameLabel(game.event)}>

@@ -1,7 +1,7 @@
 import { FACILITATOR_TABS } from '../../lib/navigation';
 import React, { useMemo } from 'react';
 import { User } from '../../lib/types';
-import { ShieldAlert, Sparkles, LayoutDashboard, Users as UsersIcon, Gamepad2, AlertTriangle, CalendarDays, GitBranch, Shield, Radio, Settings2, HelpCircle, History } from '../ui/Icons';
+import { NAV_ICON } from '../ui/navIcons';
 import { AppShell, type ShellGroup, type ShellLive } from '../ui/AppShell';
 import { ProfileMenu, type AccountPanel } from '../common/ProfileMenu';
 import { NotificationBell } from '../common/NotificationBell';
@@ -28,25 +28,25 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const facilitator = currentUser.role === 'facilitator';
   const groups = useMemo<ShellGroup[]>(() => ([
     { label: 'Events', items: [
-      { id: 'overview', label: 'Overview', icon: LayoutDashboard, keywords: 'home dashboard schedule' },
-      { id: 'teams', label: 'Teams', title: 'Teams', icon: Shield, keywords: 'roster players logo college photo registration' },
-      { id: 'bracket-studio', label: 'Brackets', title: 'Bracket Studio', icon: GitBranch, keywords: 'create publish tournament' },
-      { id: 'schedule', label: 'Schedule', title: 'Match schedule', icon: CalendarDays, keywords: 'schedule calendar dates match times' },
+      { id: 'overview', label: 'Overview', icon: NAV_ICON.overview, keywords: 'home dashboard schedule' },
+      { id: 'teams', label: 'Teams', title: 'Teams', icon: NAV_ICON.teams, keywords: 'roster players logo college photo registration' },
+      { id: 'bracket-studio', label: 'Brackets', title: 'Bracket Studio', icon: NAV_ICON.brackets, keywords: 'create publish tournament' },
+      { id: 'schedule', label: 'Schedule', title: 'Match schedule', icon: NAV_ICON.schedule, keywords: 'schedule calendar dates match times' },
     ] },
     { label: 'Media', items: [
-      { id: 'live-stream', label: 'Broadcast', title: 'Broadcast desk', icon: Radio, keywords: 'stream youtube facebook live' },
+      { id: 'live-stream', label: 'Broadcast', title: 'Broadcast desk', icon: NAV_ICON.broadcast, keywords: 'stream youtube facebook live' },
     ] },
     { label: 'Manage', items: [
-      { id: 'users', label: 'Users', icon: UsersIcon, keywords: 'people accounts roles' },
-      { id: 'games', label: 'Games', title: 'Game catalog', icon: Gamepad2, keywords: 'categories titles' },
-      { id: 'reports', label: 'Reports', title: 'Community reports', icon: AlertTriangle, badge: { kind: 'count', value: openReportsCount }, keywords: 'issues flags match cases appeals evidence' },
-      { id: 'logs', label: 'Logs', title: 'System log', icon: History, keywords: 'activity audit history events what happened' },
-      { id: 'match-monitor', label: 'Fair play', title: 'Fair play check', icon: ShieldAlert, keywords: 'fair play check anti-cheat monitor live player screens check-in code device scan pairing qr phone cheating prism' },
+      { id: 'users', label: 'Users', icon: NAV_ICON.users, keywords: 'people accounts roles' },
+      { id: 'games', label: 'Games', title: 'Game catalog', icon: NAV_ICON.games, keywords: 'categories titles' },
+      { id: 'reports', label: 'Reports', title: 'Community reports', icon: NAV_ICON.reports, badge: { kind: 'count', value: openReportsCount }, keywords: 'issues flags match cases appeals evidence' },
+      { id: 'logs', label: 'Logs', title: 'System log', icon: NAV_ICON.logs, keywords: 'activity audit history events what happened' },
+      { id: 'match-monitor', label: 'Fair play', title: 'Fair play check', icon: NAV_ICON.fairPlay, keywords: 'fair play check anti-cheat monitor live player screens check-in code device scan pairing qr phone cheating prism' },
     ] },
     { label: 'Account', items: [
-      { id: 'ai-assistant', label: 'Assistant', title: 'Arena AI', icon: Sparkles, keywords: 'assistant ask' },
-      { id: 'support', label: 'Help', title: 'Support', icon: HelpCircle, keywords: 'help faq' },
-      { id: 'settings', label: 'Settings', icon: Settings2, keywords: 'profile preferences account' },
+      { id: 'ai-assistant', label: 'Assistant', title: 'Arena AI', icon: NAV_ICON.assistant, keywords: 'assistant ask' },
+      { id: 'support', label: 'Help', title: 'Support', icon: NAV_ICON.help, keywords: 'help faq' },
+      { id: 'settings', label: 'Settings', icon: NAV_ICON.settings, keywords: 'profile preferences account' },
     ] },
   ] as ShellGroup[]).map(group => facilitator ? { ...group, items: group.items.filter(item => FACILITATOR_TABS.includes(item.id)) } : group)
     .filter(group => group.items.length), [openReportsCount, facilitator]);

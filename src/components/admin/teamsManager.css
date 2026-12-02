@@ -261,3 +261,50 @@
 .tm-add-done svg { color: var(--success); margin-top: 2px; }
 .tm-add-done p, .tm-add-bracket p { margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.5; }
 .tm-add-done strong, .tm-add-bracket strong { display: block; color: var(--text-primary); }
+
+/* ---------- Dec 2 poster pass: count tiles, tabs, search and the card status line ---------- */
+/* Three count tiles. On the staff page the first two are filters (Need players, No logo). */
+.app-shell .tm-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.app-shell .tm-stats > li:not(:has(> button)), .app-shell .tm-stats > li > button {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "num label" "num hint"; align-items: center; gap: 0 14px;
+  width: 100%; height: 100%; padding: 14px 16px; border-radius: 16px; text-align: left; font: inherit;
+  border: 1px solid var(--tone-border, var(--border)); background: color-mix(in srgb, var(--tone-soft, transparent) 45%, var(--surface)); color: inherit;
+  animation: adp-rise .6s .05s var(--adp-ease) both;
+}
+.app-shell .tm-stats > li > button { cursor: pointer; transition: transform .2s var(--adp-ease), border-color .2s; }
+.app-shell .tm-stats > li > button:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--tone, var(--border-strong)); }
+.app-shell .tm-stats > li > button:disabled { cursor: default; }
+.app-shell .tm-stats > li > button[aria-pressed="true"] { border-color: var(--tone); background: color-mix(in srgb, var(--tone-soft) 90%, var(--surface)); }
+.app-shell .tm-stats > li > button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.app-shell .tm-stats b {
+  grid-area: num; min-width: 1.2ch; color: var(--tone, var(--text-primary)); font-size: clamp(34px, 3.4vw, 48px); font-weight: 1000; line-height: 1;
+  letter-spacing: -.05em; font-variant-numeric: tabular-nums;
+}
+.app-shell .tm-stats b svg { display: block; }
+.app-shell .tm-stats span { grid-area: label; align-self: end; color: var(--text-primary); font-size: var(--fs-md); font-weight: 800; }
+.app-shell .tm-stats small { grid-area: hint; align-self: start; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; }
+
+.app-shell .tm-tabs > button { display: inline-flex; align-items: center; gap: 8px; }
+/* min-width: 0 keeps a long chip row scrolling inside the page instead of widening it. */
+.app-shell .tm-toolbar { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.app-shell .tm-stats, .app-shell .tm-tabs { min-width: 0; }
+.app-shell .tm-toolbar .page-search { flex: 0 1 300px; }
+.app-shell .tm-toolbar .ah-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.app-shell .tm-none { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+
+/* What the small game icons mean, in words: rosters full (staff) or games and players (viewers). */
+.app-shell .tm-card-status { font-size: var(--fs-xs); font-weight: 800; color: var(--text-secondary); transform: translateZ(18px); }
+.app-shell .tm-card-status.is-ready { color: var(--success); }
+.app-shell .tm-card-status.is-missing { color: var(--warning); }
+
+@media (max-width: 720px) {
+  .app-shell .tm-stats { gap: 8px; }
+  .app-shell .tm-stats > li:not(:has(> button)), .app-shell .tm-stats > li > button { grid-template-columns: 1fr; grid-template-areas: "num" "label"; gap: 4px; padding: 10px; }
+  .app-shell .tm-stats b { font-size: 28px; }
+  .app-shell .tm-stats b svg { width: 26px; height: 26px; }
+  .app-shell .tm-stats span { font-size: var(--fs-xs); line-height: 1.2; }
+  .app-shell .tm-stats small { display: none; }
+  .app-shell .tm-toolbar .page-search { flex: 1 1 100%; }
+  .app-shell .tm-toolbar .ah-chips { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: 100%; }
+  .app-shell .tm-toolbar .ah-chip { flex: none; }
+}

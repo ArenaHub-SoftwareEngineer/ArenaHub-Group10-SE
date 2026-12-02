@@ -7,7 +7,8 @@ import { FAIR_PLAY_GAMES } from '../../lib/fairPlayGames';
 import { firestoreService } from '../../lib/firestore';
 import { isWatchableLiveMatch } from '../../lib/streamUtils';
 import { ROLE_LABEL, buildSystemLog, countdown, isBye, mapTotals, matchMap, matchup, shortGame, startsAt, summarizeUsers, type Tone } from '../../lib/adminInsights';
-import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, ChevronRight, Clock, Flag, GitBranch, Plus, QrCode, Radio, Trophy, Users } from '../ui/Icons';
+import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, ChevronRight, Clock, GitBranch, Plus, QrCode, Radio, Trophy } from '../ui/Icons';
+import { NAV_ICON } from '../ui/navIcons';
 import { Countdown, Faceoff, MatchStatusChip, teamCode } from '../common/MatchPoster';
 import { ScheduleSheet } from './ScheduleSheet';
 import { Modal } from '../ui/Modal';
@@ -128,10 +129,10 @@ export function AdminOverview({ brackets, auditLogs, users, reports, onOpenBrack
 
   const next = upcoming[0];
   const stats: { id: string; label: string; value: number; note: string; tone: Tone; icon: typeof Radio; run: () => void }[] = [
-    { id: 'live', label: 'Live', value: live.length, note: live.length ? `${live.length - noBroadcast.length} on air` : 'Nothing live', tone: live.length ? 'live' : 'neutral', icon: Radio, run: () => live[0] ? setMatchId(live[0].match.id) : openSchedule() },
-    { id: 'next', label: 'Up next', value: upcoming.length, note: next && next.at !== Infinity ? `First ${countdown(next.at, now)}` : 'Nothing scheduled', tone: 'info', icon: CalendarDays, run: () => openSchedule() },
-    { id: 'reports', label: 'Reports', value: openReports, note: openReports ? 'Waiting for you' : 'Queue is clear', tone: openReports ? 'danger' : 'success', icon: Flag, run: () => onNavigate('reports') },
-    { id: 'users', label: 'Users', value: people.total, note: people.newThisWeek ? `${people.newThisWeek} new this week` : `${people.active} active`, tone: 'violet', icon: Users, run: () => onNavigate('users') },
+    { id: 'live', label: 'Live', value: live.length, note: live.length ? `${live.length - noBroadcast.length} on air` : 'Nothing live', tone: live.length ? 'live' : 'neutral', icon: NAV_ICON.broadcast, run: () => live[0] ? setMatchId(live[0].match.id) : openSchedule() },
+    { id: 'next', label: 'Up next', value: upcoming.length, note: next && next.at !== Infinity ? `First ${countdown(next.at, now)}` : 'Nothing scheduled', tone: 'info', icon: NAV_ICON.schedule, run: () => openSchedule() },
+    { id: 'reports', label: 'Reports', value: openReports, note: openReports ? 'Waiting for you' : 'Queue is clear', tone: openReports ? 'danger' : 'success', icon: NAV_ICON.reports, run: () => onNavigate('reports') },
+    { id: 'users', label: 'Users', value: people.total, note: people.newThisWeek ? `${people.newThisWeek} new this week` : `${people.active} active`, tone: 'violet', icon: NAV_ICON.users, run: () => onNavigate('users') },
   ];
   const playable = entries.length;
   const ticker = [...live, ...upcoming].slice(0, 10);
