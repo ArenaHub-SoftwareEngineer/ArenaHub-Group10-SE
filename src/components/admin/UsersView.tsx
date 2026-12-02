@@ -13,6 +13,7 @@ import { Ban, Check, ChevronRight, Eye, Lock, MessageSquare, PauseCircle, QrCode
 import { errorMessage } from '../../lib/errors';
 import { StatusRing, type StatusPart } from '../three/StatusRing';
 import './adminPoster.css';
+import { UserRound } from '../ui/Icons';
 
 type StatusFilter = 'all' | 'active' | 'suspended' | 'banned' | 'pending';
 type RoleFilter = UserRole | 'all' | 'staff';
@@ -194,7 +195,7 @@ export const UsersView: React.FC<{ users: User[] }> = ({ users }) => {
         })}
       </ul> : <p className="adp-empty">{users.length ? 'No one matches.' : 'No accounts yet.'}</p>}
 
-      <Modal open={Boolean(person)} title={person?.name || 'Account'} onClose={() => setOpenId(null)} className="feature-dialog adp-account-dialog">
+      <Modal icon={<UserRound size={22} />} open={Boolean(person)} title={person?.name || 'Account'} onClose={() => setOpenId(null)} className="feature-dialog adp-account-dialog">
         {person && (() => {
           const s = STATUS[person.status] || STATUS.active;
           const staff = STAFF_ROLES.includes(person.role);

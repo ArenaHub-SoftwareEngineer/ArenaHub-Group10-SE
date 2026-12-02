@@ -7,6 +7,7 @@ import { MAX_BRACKET_TEAMS } from '../../../lib/bracketUtils';
 import { ChevronRight } from '../../ui/Icons';
 import { BracketFormat } from './shared';
 import { SWISS_MAX_TEAMS, swissRoundCount } from '../../../lib/formats/swiss';
+import { GitBranch } from '../../ui/Icons';
 
 // ── Manual Bracket Setup Modal (Quick Pop-Up) ────────────────────────────────
 
@@ -36,7 +37,7 @@ export const ManualBracketSetupModal: React.FC<ManualBracketSetupModalProps> = (
 
 
   return (
-    <Modal open={isOpen} title="Create Manual Bracket" description="Choose the tournament format and team count. Fill in team names on the canvas." onClose={onClose}>
+    <Modal icon={<GitBranch size={22} />} open={isOpen} title="Create Manual Bracket" description="Choose the tournament format and team count. Fill in team names on the canvas." onClose={onClose}>
         {/* Form Body */}
         <div className="p-6 space-y-5 text-xs">
           {/* Bracket Name */}

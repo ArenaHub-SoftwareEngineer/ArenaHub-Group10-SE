@@ -59,6 +59,7 @@ import { auth } from './lib/firebase';
 import { firestoreService } from './lib/firestore';
 import type { BracketDraft } from './lib/types';
 import type { AskFocus } from './lib/ai';
+import { HelpCircle, Settings } from './components/ui/Icons';
 
 // ─── Full-screen loading skeleton ─────────────────────────────────────────────
 /** Inside the shell: a lazily loaded tab shows this while its code arrives; the navigation stays. */
@@ -247,11 +248,11 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
   useEffect(() => firestoreService.subscribe(() => setSharedError(firestoreService.getSharedError())), []);
 
   const accountDialogs = <>
-    <Modal open={accountPanel === 'settings'} title="Settings" description="Manage your ArenaHub account and display preferences."
+    <Modal icon={<Settings size={22} />} open={accountPanel === 'settings'} title="Settings" description="Manage your ArenaHub account and display preferences."
       className="account-dialog" onClose={() => setAccountPanel(null)}>
       <PreferencesPage user={currentUser} inDialog onSignIn={() => { setAccountPanel(null); onSignIn?.(); }} />
     </Modal>
-    <Modal open={accountPanel === 'support'} title="Support" description="Find answers about matches, accounts, and fair play."
+    <Modal icon={<HelpCircle size={22} />} open={accountPanel === 'support'} title="Support" description="Find answers about matches, accounts, and fair play."
       className="account-dialog" onClose={() => setAccountPanel(null)}>
       <SupportPage inDialog guest={guestViewer} admin={appShell === 'admin'} onNavigate={tab => {
         setAccountPanel(null);

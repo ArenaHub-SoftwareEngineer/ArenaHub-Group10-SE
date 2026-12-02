@@ -158,7 +158,7 @@ function SessionDialog({ id, onClose, onChanged }: { id: string; onClose: () => 
   useEffect(() => { if (detail) { setNote(n => n || detail.reviewNote); setHold(h => h || detail.hold); } }, [detail?.id]);
   const act = async (work: () => Promise<unknown>, done: string) => { setBusy(true); setError(''); setNotice(''); try { await work(); setNotice(done); await load(); onChanged(); } catch (e) { setError(errorMessage(e, 'That action failed.')); } finally { setBusy(false); } };
   const unverified = detail?.signals.filter(s => s.id === 'game-signature-unverified') || [];
-  return <Modal open title={detail ? `${detail.playerName} · ${detail.gameLabel}` : 'Monitor session'} description={detail ? `${detail.matchLabel} · ${CONNECTION_LABEL[detail.connection]}` : 'Loading'} busy={busy} onClose={onClose} className="feature-dialog feature-dialog-wide">
+  return <Modal icon={<Monitor size={22} />} open title={detail ? `${detail.playerName} · ${detail.gameLabel}` : 'Monitor session'} description={detail ? `${detail.matchLabel} · ${CONNECTION_LABEL[detail.connection]}` : 'Loading'} busy={busy} onClose={onClose} className="feature-dialog feature-dialog-wide">
     <div className="feature-dialog-body monitor-detail">
       {error && <p className="field-error" role="alert">{error}</p>}{notice && <p className="module-notice" role="status">{notice}</p>}
       {!detail ? <p className="field-hint" role="status">Loading session...</p> : <>
@@ -304,7 +304,7 @@ export function MatchMonitorView({ brackets = [], facilitator = false, manage = 
         </button>} />
     </>}
 
-    <Modal open={alertsOpen} title="Needs your attention" onClose={() => setAlertsOpen(false)} className="feature-dialog feature-dialog-wide">
+    <Modal icon={<ShieldAlert size={22} />} open={alertsOpen} title="Needs your attention" onClose={() => setAlertsOpen(false)} className="feature-dialog feature-dialog-wide">
       <section className="monitor-alerts" role="alert" aria-label="Needs your attention">
         {alerts.length ? <ul>{alerts.map(alert => <li key={alert.key}>
           <span>{alert.text}</span>

@@ -191,7 +191,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ reports, matches, init
 
       <p className="adp-keys" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> move · <kbd>K</kbd> keep · <kbd>R</kbd> remove · <kbd>B</kbd> ban</p>
 
-      <Modal open={evidenceOpen} title="Match reports and appeals" onClose={() => setEvidenceOpen(false)} className="feature-dialog feature-dialog-wide">
+      <Modal icon={<Flag size={22} />} open={evidenceOpen} title="Match reports and appeals" onClose={() => setEvidenceOpen(false)} className="feature-dialog feature-dialog-wide">
         {evidenceOpen && <Suspense fallback={<p role="status">Loading match reports…</p>}>
           <FairPlayCenter matches={matches} staff initialCaseId={initialCaseId} />
         </Suspense>}

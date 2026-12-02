@@ -109,7 +109,7 @@ export function StudentInviteCard({ user }: { user: User }) {
       <div className="stg-rights-col is-no"><p>Guests can’t</p><ul>{GUEST_CANNOT.map(item => <li key={item}><XCircle size={15} aria-hidden="true" />{item}</li>)}</ul></div>
     </div>
 
-    <Modal open={present && !!live} onClose={() => setPresent(false)} title="Scan to join ArenaHub" description={live ? `Code ${formatInviteCode(invite.code)} · ${clock} left` : undefined} className="stg-present">
+    <Modal icon={<QrCode size={22} />} open={present && !!live} onClose={() => setPresent(false)} title="Scan to join ArenaHub" description={live ? `Code ${formatInviteCode(invite.code)} · ${clock} left` : undefined} className="stg-present">
       {live && <div className="stg-present-body">
         <img src={invite.large} width="360" height="360" alt="Large QR to open ArenaHub guest sign-up" />
         <p className="stg-present-code">{formatInviteCode(invite.code)}</p>

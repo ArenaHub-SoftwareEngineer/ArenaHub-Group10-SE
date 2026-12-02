@@ -86,7 +86,7 @@ export function ShareMatchDialog({ open, onClose, match, gameName, canInvite }: 
   const canNativeShare = typeof navigator.share === 'function';
   const nativeShare = () => navigator.share?.({ title: `${team1} vs ${team2} · ArenaHub`, text: `Watch ${team1} vs ${team2} live on ArenaHub`, url: link }).catch(() => {});
 
-  return <Modal open={open} onClose={onClose} title="Share this match" description={`${team1} vs ${team2}${gameName ? ` · ${gameName}` : ''}`} className="share-dialog">
+  return <Modal icon={<Share2 size={22} />} open={open} onClose={onClose} title="Share this match" description={`${team1} vs ${team2}${gameName ? ` · ${gameName}` : ''}`} className="share-dialog">
     <div className="share-body">
       {canInvite && <div className="share-modes" role="tablist" aria-label="Who is it for">
         {([['campus', `${CAMPUS_SHORT_NAME} link`], ['guest', 'Invite a guest']] as const).map(([id, label]) =>

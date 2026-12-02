@@ -89,7 +89,7 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
   }
 
   return <>
-    <Modal open={open} title="Set up a broadcast" description={bracketTitle} className="broadcast-setup-dialog"
+    <Modal icon={<Radio size={22} />} open={open} title="Set up a broadcast" description={bracketTitle} className="broadcast-setup-dialog"
       busy={busy || uploading} onClose={() => { setPreviewUrl(''); setError(''); setNotice(''); onClose(); }}>
       <form className="bw bw-modal" onSubmit={event => void submit(event)} noValidate>
         <div className="bw-summary">

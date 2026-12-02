@@ -112,7 +112,7 @@ function AssignDialog({ match, assigned, known, onClose, onSaved }: { match: Scr
     } catch (err) { setError(errorMessage(err, 'Facilitators could not be saved.')); }
     finally { setBusy(false); }
   };
-  return <Modal open title="Who watches this match?" description={match.title} busy={busy} onClose={onClose} className="feature-dialog">
+  return <Modal icon={<Video size={22} />} open title="Who watches this match?" description={match.title} busy={busy} onClose={onClose} className="feature-dialog">
     <form className="feature-dialog-body ws-assign" onSubmit={save}>
       {people.length > 0 && <div className="ws-people" role="group" aria-label="Facilitators">
         {people.map(who => { const on = picked.includes(who); return <button key={who} type="button" className="ws-person" aria-pressed={on} onClick={() => toggle(who)} disabled={!on && picked.length >= 4}>

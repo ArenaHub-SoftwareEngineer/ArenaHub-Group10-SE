@@ -5,6 +5,7 @@ import leagueArt from '../../assets/images/lol_real_banner.jpg';
 import venueArt from '../../assets/images/wmsu_gym_bg_1791620796788.jpg';
 import { Modal } from '../ui/Modal';
 import { BracketDraft, ExtractedTeam } from '../../lib/types';
+import { Sparkles } from '../ui/Icons';
 
 export interface GenerationFeedbackData {
   source: 'ai' | 'csv';
@@ -56,7 +57,7 @@ export const BracketGenerationFeedbackModal: React.FC<BracketGenerationFeedbackM
     ?? bracketArtwork.find(art => art.match.test(data?.draft.title ?? ''));
 
   return (
-    <Modal
+    <Modal icon={<Sparkles size={22} />}
       open={isOpen && Boolean(data)}
       title="Bracket details"
       description={data?.draft.title || 'Tournament bracket'}

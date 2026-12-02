@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal } from './Modal';
 import { errorMessage } from '../../lib/errors';
+import { AlertTriangle, HelpCircle } from './Icons';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -33,7 +34,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     catch (error) { setError(errorMessage(error, 'The action could not be completed. Please try again.')); }
     finally { setBusy(false); }
   };
-  return <Modal open={isOpen} title={title} description={description} onClose={onCancel} busy={busy}>
+  return <Modal icon={isDestructive ? <AlertTriangle size={22} /> : <HelpCircle size={22} />} open={isOpen} title={title} description={description} onClose={onCancel} busy={busy}>
     {error && <p className="module-error" role="alert">{error}</p>}
     <div className="dialog-actions">
       <button type="button" className="arena-outline" disabled={busy} onClick={onCancel}>{cancelLabel}</button>

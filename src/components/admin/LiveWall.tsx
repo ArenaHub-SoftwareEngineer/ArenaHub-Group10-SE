@@ -338,7 +338,7 @@ function PauseDialog({ match, state, onClose }: { match: WallMatch; state: RoomS
       onClose();
     } catch (err) { setError(errorMessage(err, resume ? 'The match could not be resumed.' : 'The match could not be paused.')); setBusy(false); }
   };
-  return <Modal open title={resume ? 'Resume this match?' : 'Pause this match?'} description={match.title} busy={busy} onClose={onClose} className="feature-dialog">
+  return <Modal icon={resume ? <Play size={22} /> : <Pause size={22} />} open title={resume ? 'Resume this match?' : 'Pause this match?'} description={match.title} busy={busy} onClose={onClose} className="feature-dialog">
     <form className="feature-dialog-body module-form" onSubmit={confirm}>
       <p>{resume ? 'Players’ pause notice goes away.' : 'Every player in this match sees a full pause notice on their sharing screen. Tell the lobby host to pause the game too: ArenaHub cannot pause Mobile Legends, CODM or Dota 2 itself.'}</p>
       {!resume && <label>Reason players see (optional)<input maxLength={200} value={note} onChange={event => setNote(event.target.value)} placeholder="e.g. Checking a player's screen" /></label>}

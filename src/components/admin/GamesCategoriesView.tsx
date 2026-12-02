@@ -223,7 +223,7 @@ export const GamesCategoriesView: React.FC<GamesCategoriesViewProps> = ({ games 
       </div>
 
       {/* POP-UP MODAL: Add / Edit Game */}
-      <Modal open={isModalOpen} title={editingGameId ? 'Edit Game Title' : 'Add New Game Title'} description="Configure a game in this browser’s sample workspace." onClose={() => setIsModalOpen(false)}>
+      <Modal icon={<Gamepad2 size={22} />} open={isModalOpen} title={editingGameId ? 'Edit Game Title' : 'Add New Game Title'} description="Configure a game in this browser’s sample workspace." onClose={() => setIsModalOpen(false)}>
             <form onSubmit={handleSaveGame} className="space-y-5">
               {formError && <p role="alert" className="module-error">{formError}</p>}
               {/* Game Name */}

@@ -10,6 +10,7 @@ import { Check, Plus } from '../../ui/Icons';
 import { errorMessage } from '../../../lib/errors';
 import { matchName } from '../../../lib/matchName';
 import { scheduleTimeLabel } from '../../../lib/matchTiming';
+import { Upload } from '../../ui/Icons';
 
 // ── Publish Bracket to Game Modal ─────────────────────────────────────────────
 export interface PublishBracketModalProps {
@@ -86,7 +87,7 @@ export const PublishBracketModal: React.FC<PublishBracketModalProps> = ({
   };
 
   return (
-    <Modal open={isOpen} title="Publish Bracket" description="Choose a game and review the bracket and schedule. ArenaHub saves the latest draft first, then publishes it live for the selected game or mode." className="studio-publish" onClose={onClose} busy={publishing}>
+    <Modal icon={<Upload size={22} />} open={isOpen} title="Publish Bracket" description="Choose a game and review the bracket and schedule. ArenaHub saves the latest draft first, then publishes it live for the selected game or mode." className="studio-publish" onClose={onClose} busy={publishing}>
         {/* Body */}
         <fieldset disabled={publishing} className="studio-publish-body">
           {/* Game Selection */}

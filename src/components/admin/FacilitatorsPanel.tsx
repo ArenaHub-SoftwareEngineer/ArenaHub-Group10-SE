@@ -29,7 +29,7 @@ function MatchPicker({ person, cards, onClose, onSaved }: { person: Facilitator;
     catch (err) { setError(errorMessage(err, 'Matches could not be saved.')); }
     finally { setBusy(false); }
   };
-  return <Modal open title="Their matches" description={person.email} busy={busy} onClose={onClose} className="feature-dialog feature-dialog-wide">
+  return <Modal icon={<Swords size={22} />} open title="Their matches" description={person.email} busy={busy} onClose={onClose} className="feature-dialog feature-dialog-wide">
     <div className="feature-dialog-body">
       {!cards.length ? <p className="adp-empty">No upcoming matches yet.</p> : <div className="fx-picker">
         {days.map(day => <section key={day}><h4>{dayLabel(day)}</h4><ul>
@@ -120,7 +120,7 @@ export function FacilitatorsPanel({ brackets, data, onChange }: { brackets: Brac
       })}</ul>}
 
     {picking && <MatchPicker person={picking} cards={cards} onClose={() => setPicking(null)} onSaved={list => { onChange(list); setNotice(`Saved ${picking.email}'s matches.`); }} />}
-    {removing && <Modal open title="Remove facilitator?" description={removing.email} busy={busy} onClose={() => setRemoving(null)} className="feature-dialog">
+    {removing && <Modal icon={<Trash2 size={22} />} open title="Remove facilitator?" description={removing.email} busy={busy} onClose={() => setRemoving(null)} className="feature-dialog">
       <div className="feature-dialog-body">
         <p className="field-hint">They lose Fair play check access and come off every match.</p>
         <div className="feature-dialog-actions"><button type="button" className="arena-outline" onClick={() => setRemoving(null)} disabled={busy}>Cancel</button><button type="button" className="arena-primary" onClick={() => void remove(removing)} disabled={busy}>Remove</button></div>

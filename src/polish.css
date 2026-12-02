@@ -324,14 +324,75 @@ html[data-motion=reduced] .app-shell :is(.stream-game-card, .directory-game, .di
   .app-shell .ios-indicators { padding: 12px 10px; }
 }
 
-/* ---------- Dialogs: one panel, a plain dim backdrop (no blur); bottom sheets on phones ---------- */
-.arena-dialog::backdrop { background: rgb(0 0 0 / .66); backdrop-filter: none; animation: ah-fade var(--dur-2) var(--ease-out); }
+/* ---------- Dialogs: a small glass poster (Dec 2) ----------
+   Same language as the Match center "Not live yet" pop-up and the poster pages: a dark glass panel with a brand glow,
+   a light sweep and a brand stripe as it opens, one heavy uppercase title, glass chips and pill buttons. */
+.arena-dialog::backdrop {
+  background: radial-gradient(60% 50% at 50% 35%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 70%), rgb(0 0 0 / .74);
+  backdrop-filter: none; animation: ah-fade var(--dur-2) var(--ease-out);
+}
 @keyframes ah-fade { from { opacity: 0; } }
-.arena-dialog .dialog-panel { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: 0 24px 64px rgb(0 0 0 / .55); }
-.arena-dialog .dialog-header h2 { font-size: var(--fs-xl); font-weight: 700; }
-.arena-dialog .dialog-header p { color: var(--text-secondary); font-size: var(--fs-sm); }
-.arena-dialog .dialog-close { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--radius-btn); color: var(--text-secondary); background: transparent; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
-.arena-dialog .dialog-close:hover { background: var(--surface-hover); color: var(--text-primary); }
+.arena-dialog .dialog-panel {
+  --dlg-base: #131316;
+  position: relative; isolation: isolate; border: 1px solid rgb(255 255 255 / .1); border-radius: 26px;
+  background: var(--dlg-base); box-shadow: 0 30px 90px rgb(0 0 0 / .6), inset 0 1px 0 rgb(255 255 255 / .06);
+}
+/* Glow + sweep live on a pseudo layer so nothing inside the panel is ever clipped (menus, pickers). */
+.arena-dialog:not(.player-profile-dialog) .dialog-panel::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background:
+    linear-gradient(112deg, transparent 38%, rgb(255 255 255 / .07) 48%, transparent 58%) no-repeat,
+    radial-gradient(90% 55% at 0% 0%, color-mix(in srgb, var(--brand) 20%, transparent), transparent 62%),
+    radial-gradient(70% 45% at 100% 0%, color-mix(in srgb, var(--info) 9%, transparent), transparent 60%);
+  background-size: 260% 100%, auto, auto; background-position: -80% 0, 0 0, 0 0;
+  animation: ah-dialog-sweep 1.3s var(--ease-out) .12s both;
+}
+@keyframes ah-dialog-sweep { from { background-position: 140% 0, 0 0, 0 0; } }
+.arena-dialog .dialog-panel::after {
+  content: ''; position: absolute; top: -1px; left: 28px; width: 56px; height: 3px; border-radius: 0 0 3px 3px; pointer-events: none;
+  background: var(--brand); box-shadow: 0 0 18px color-mix(in srgb, var(--brand) 70%, transparent);
+  transform-origin: left; animation: ah-dialog-stripe .7s var(--ease-out) .1s both;
+}
+@keyframes ah-dialog-stripe { from { transform: scaleX(0); } }
+.arena-dialog .dialog-header { position: relative; z-index: 1; align-items: flex-start; gap: 16px; }
+.arena-dialog .dialog-heading { min-width: 0; animation: ah-dialog-rise .5s var(--ease-out) .06s both; }
+@keyframes ah-dialog-rise { from { opacity: 0; transform: translateY(10px); } }
+.arena-dialog .dialog-header h2 {
+  color: #fff; font-size: clamp(22px, 2.4vw, 30px); font-weight: 950; line-height: .98; letter-spacing: -.035em;
+  text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance;
+}
+.arena-dialog .dialog-header p { margin-top: 10px; color: rgb(255 255 255 / .62); font-size: var(--fs-sm); font-weight: 600; line-height: 1.5; text-wrap: pretty; }
+.arena-dialog .dialog-icon {
+  display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 16px; color: var(--brand);
+  border: 1px solid rgb(255 255 255 / .1); background: linear-gradient(160deg, rgb(255 255 255 / .1), rgb(255 255 255 / .02));
+  animation: ah-dialog-pop .6s var(--ease-out) both;
+}
+.arena-dialog .dialog-icon svg { width: 22px; height: 22px; }
+@keyframes ah-dialog-pop { from { opacity: 0; transform: scale(.6) rotate(-12deg); } }
+.arena-dialog .dialog-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+.arena-dialog .dialog-close {
+  width: 40px; height: 40px; display: grid; place-items: center; flex: none; border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / .12); background: rgb(255 255 255 / .05); color: rgb(255 255 255 / .8);
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), transform .3s var(--ease-out);
+}
+.arena-dialog .dialog-close:hover:not(:disabled) { background: rgb(255 255 255 / .12); color: #fff; transform: rotate(90deg); }
+/* Game cover fading in behind the title. */
+.dialog-art { position: absolute; inset: 0 0 auto; z-index: -1; height: 230px; overflow: hidden; border-radius: 26px 26px 0 0; pointer-events: none;
+  -webkit-mask: linear-gradient(180deg, #000 10%, transparent 95%); mask: linear-gradient(180deg, #000 10%, transparent 95%); }
+.dialog-art img { width: 100%; height: 100%; object-fit: cover; opacity: .3; filter: saturate(1.05); animation: ah-dialog-art 1.6s var(--ease-out) both; }
+@keyframes ah-dialog-art { from { opacity: 0; transform: scale(1.12); } }
+/* Buttons read as clear pills; small inline buttons (.arena-sm) keep their size. */
+.arena-dialog :is(.arena-primary, .arena-outline) { min-height: 46px; padding-inline: 20px; gap: 8px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 800; }
+.arena-dialog .arena-outline { border-color: rgb(255 255 255 / .14); background: rgb(255 255 255 / .05); color: #fff; }
+.arena-dialog .arena-outline:hover:not(:disabled) { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .24); }
+.arena-dialog .arena-primary:not(.arena-danger):not(.confirm-destructive) { box-shadow: 0 10px 28px color-mix(in srgb, var(--brand) 32%, transparent); }
+.arena-dialog .dialog-actions { border-top-color: rgb(255 255 255 / .08); }
+.arena-dialog .dialog-actions > * { min-width: 120px; }
+html[data-motion=reduced] .arena-dialog :is(.dialog-heading, .dialog-icon, .dialog-art img) { animation: none; }
+html[data-motion=reduced] .arena-dialog .dialog-panel::before, html[data-motion=reduced] .arena-dialog .dialog-panel::after { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .arena-dialog .dialog-panel::before, .arena-dialog .dialog-panel::after, .arena-dialog :is(.dialog-heading, .dialog-icon, .dialog-art img) { animation: none; }
+}
 .dialog-grabber { display: none; }
 @media (max-width: 640px) {
   .arena-dialog.is-sheet:not(.auth-entry-dialog) { margin: auto 0 0; padding: 0; width: 100%; max-width: none; max-height: 94dvh; overflow: visible; }
@@ -339,7 +400,7 @@ html[data-motion=reduced] .app-shell :is(.stream-game-card, .directory-game, .di
     max-height: 94dvh; overflow-y: auto; overscroll-behavior: contain; border-bottom: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     padding: 0 var(--sp-5) calc(var(--sp-5) + env(safe-area-inset-bottom));
   }
-  .arena-dialog.is-sheet .dialog-grabber { position: sticky; top: 0; z-index: 2; display: flex; justify-content: center; padding: var(--sp-3) 0 var(--sp-2); margin-inline: calc(-1 * var(--sp-5)); background: var(--surface); touch-action: none; cursor: grab; }
+  .arena-dialog.is-sheet .dialog-grabber { position: sticky; top: 0; z-index: 2; display: flex; justify-content: center; padding: var(--sp-3) 0 var(--sp-2); margin-inline: calc(-1 * var(--sp-5)); background: var(--dlg-base, var(--surface)); touch-action: none; cursor: grab; }
   .arena-dialog.is-sheet .dialog-grabber span { width: 40px; height: 4px; border-radius: 2px; background: var(--border-strong); }
   .arena-dialog.is-sheet.auth-entry-dialog .dialog-grabber { display: none; }
 }

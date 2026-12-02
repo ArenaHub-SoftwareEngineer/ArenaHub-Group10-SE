@@ -2,9 +2,10 @@ import React from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import './Broadcasting.css';
+import { Radio } from '../ui/Icons';
 
 export function BroadcastSetupGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
-  return <Modal open={open} onClose={onClose} title="Broadcast setup" className="broadcast-guide-dialog">
+  return <Modal icon={<Radio size={22} />} open={open} onClose={onClose} title="Broadcast setup" className="broadcast-guide-dialog">
     <ol className="broadcast-setup-steps">
       <li>Start the stream in your encoder and allow embedding on YouTube or Facebook.</li>
       <li>Paste the public video link in ArenaHub, check the preview, and upload a thumbnail.</li>

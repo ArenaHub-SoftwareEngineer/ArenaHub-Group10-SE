@@ -28,7 +28,7 @@ export function TeamImagesDialog({ open, draft, onClose, onChange }: {
     finally { setBusy(''); }
   }
 
-  return <Modal open={open} title="Team images" description="Add a logo or photo to any team. It will fit into a circular badge on every match the team plays."
+  return <Modal icon={<Image size={22} />} open={open} title="Team images" description="Add a logo or photo to any team. It will fit into a circular badge on every match the team plays."
     className="team-images-dialog" onClose={onClose} busy={!!busy}>
     {teams.length > 8 && <label className="team-images-search">Find a team
       <input type="search" value={query} disabled={!!busy} onChange={event => setQuery(event.target.value)} />

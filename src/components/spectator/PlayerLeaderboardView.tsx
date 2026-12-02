@@ -84,7 +84,7 @@ export function PlayerLeaderboardView({ brackets, game, sort, onChange }: {
       <LeaderboardNotes board={board!} />
     </section>}
 
-    <Modal open={!!open} onClose={() => setOpenKey(null)} title={open?.ign || 'Player'} description={open ? `${open.teamName}${open.collegeCode ? ` · ${open.collegeCode}` : ''}${open.role ? ` · ${open.role}` : ''}` : undefined} className="standings-detail-dialog">
+    <Modal icon={<Crown size={22} />} open={!!open} onClose={() => setOpenKey(null)} title={open?.ign || 'Player'} description={open ? `${open.teamName}${open.collegeCode ? ` · ${open.collegeCode}` : ''}${open.role ? ` · ${open.role}` : ''}` : undefined} className="standings-detail-dialog">
       {open && <PlayerHistory row={open} />}
     </Modal>
   </div>;

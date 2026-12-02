@@ -22,7 +22,7 @@ export function AIFeedbackReview() {
     <button type="button" className="arena-outline ai-feedback-open" aria-label={`Answer feedback${down ? ` (${down})` : ""}`} onClick={() => setOpen(true)}>
       <ThumbsDown size={15} /> Answer feedback{down ? ` (${down})` : ''}
     </button>
-    <Modal open={open} title="Arena AI answer feedback" description={helpful === null ? 'When anyone taps thumbs up or thumbs down under an Arena AI answer, it lands here with their question and the answer, so staff can spot wrong answers and fix the records behind them.' : `${helpful}% of the latest ${items.length} rated answers were marked helpful. Open a not-helpful one to see the question, the answer and which records it used.`} onClose={() => setOpen(false)} className="ai-feedback-dialog">
+    <Modal icon={<ThumbsUp size={22} />} open={open} title="Arena AI answer feedback" description={helpful === null ? 'When anyone taps thumbs up or thumbs down under an Arena AI answer, it lands here with their question and the answer, so staff can spot wrong answers and fix the records behind them.' : `${helpful}% of the latest ${items.length} rated answers were marked helpful. Open a not-helpful one to see the question, the answer and which records it used.`} onClose={() => setOpen(false)} className="ai-feedback-dialog">
       {error && <p className="module-error" role="alert">{error}</p>}
       <div className="ai-feedback-filter" role="group" aria-label="Which ratings to show">
         <button type="button" aria-pressed={show === 'down'} onClick={() => setShow('down')}>Not helpful ({down})</button>

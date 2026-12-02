@@ -16,6 +16,7 @@ import { Modal } from '../ui/Modal';
 import { Clock, Flag, Pin, Send, Settings2, Shield, Sparkles, X } from '../ui/Icons';
 import { aliasOf, rerollAlias, sessionAlias } from '../../lib/anonAlias';
 import { AnonAvatar } from '../ui/AnonAvatar';
+import { VolumeX } from '../ui/Icons';
 
 interface LiveChatPanelProps {
   matchId: string;
@@ -269,7 +270,7 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({ matchId, currentUs
       : !readOnly && <p className="watch-chat-readonly">Guests can read chat. Only students can post.</p>}
 
     {/* Mute with reason dialog */}
-    <Modal open={!!muteTarget} title={`Mute ${muteTarget?.message.author || 'viewer'} for ${muteTarget?.minutes} min?`}
+    <Modal icon={<VolumeX size={22} />} open={!!muteTarget} title={`Mute ${muteTarget?.message.author || 'viewer'} for ${muteTarget?.minutes} min?`}
       description="Optionally add a reason — it's saved in the moderation log." onClose={() => { setMuteTarget(null); setMuteReason(''); }}>
       <div className="watch-chat-mute-reason">
         <label>

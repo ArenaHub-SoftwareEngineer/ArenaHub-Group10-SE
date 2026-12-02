@@ -19,9 +19,11 @@ function useSheet() {
  * Native dialog supplies focus containment, Escape, and an inert background.
  * Desktop: the panel springs in at the centre. Phone: a bottom sheet that slides up and can be dragged down
  * by its handle to close (the content itself still scrolls normally).
+ * Every dialog is a small glass poster (polish.css): a brand glow, a light sweep on open and a heavy title.
+ * `art` fades a game cover in behind the title; `kicker` is a row of chips above it.
  */
-export function Modal({ open, title, description, icon, onClose, children, busy = false, className = '' }: {
-  open: boolean; title: string; description?: string; icon?: React.ReactNode; onClose: () => void;
+export function Modal({ open, title, description, icon, kicker, art, onClose, children, busy = false, className = '' }: {
+  open: boolean; title: string; description?: string; icon?: React.ReactNode; kicker?: React.ReactNode; art?: string; onClose: () => void;
   children: React.ReactNode; busy?: boolean; className?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -49,7 +51,7 @@ export function Modal({ open, title, description, icon, onClose, children, busy 
       transition: reduced ? { duration: 0 } : { type: 'spring' as const, stiffness: 420, damping: 42 } }
     : { initial: { opacity: 0, y: reduced ? 0 : 14, scale: reduced ? 1 : .97 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: reduced ? 0 : 6, scale: reduced ? 1 : .99 },
       transition: reduced ? { duration: 0 } : { type: 'spring' as const, stiffness: 560, damping: 38, mass: .8 } };
-  return <dialog ref={dialog} className={`arena-dialog${sheet ? ' is-sheet' : ''} ${className}`} aria-labelledby={titleId}
+  return <dialog ref={dialog} className={`arena-dialog${sheet ? ' is-sheet' : ''}${art ? ' has-art' : ''} ${className}`} aria-labelledby={titleId}
     aria-describedby={description ? descriptionId : undefined} aria-busy={busy}
     onCancel={e => { e.preventDefault(); if (!busy) onClose(); }}
     onClick={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
@@ -58,8 +60,10 @@ export function Modal({ open, title, description, icon, onClose, children, busy 
         drag={sheet && !busy && !reduced ? 'y' : false} dragListener={false} dragControls={drag}
         dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: .7 }}
         onDragEnd={(_, info) => { if (info.offset.y > 110 || info.velocity.y > 600) onClose(); }}>
+        {art && <div className="dialog-art" aria-hidden="true"><img src={art} alt="" /></div>}
         {sheet && <div className="dialog-grabber" aria-hidden="true" onPointerDown={event => drag.start(event)}><span /></div>}
-        <header className="dialog-header">{icon && <span className="dialog-icon" aria-hidden="true">{icon}</span>}<div className="dialog-heading"><h2 id={titleId}>{title}</h2>
+        <header className="dialog-header">{icon && <span className="dialog-icon" aria-hidden="true">{icon}</span>}<div className="dialog-heading">
+          {kicker && <div className="dialog-kicker">{kicker}</div>}<h2 id={titleId}>{title}</h2>
           {description && <p id={descriptionId}>{description}</p>}</div>
           <button type="button" className="dialog-close" aria-label="Close dialog" disabled={busy} onClick={onClose}><X size={18} /></button>
         </header>{children}

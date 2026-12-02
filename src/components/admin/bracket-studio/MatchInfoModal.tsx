@@ -7,6 +7,9 @@ import { prepareTeamImage, TEAM_IMAGE_TYPES } from '../../../lib/teamImage';
 import { BracketTeamBadge } from '../../common/BracketTeamBadge';
 import { LoaderCircle } from '../../ui/Icons';
 import { Modal } from '../../ui/Modal';
+import { Save, Swords } from '../../ui/Icons';
+import { matchName } from '../../../lib/matchName';
+import '../../common/matchPoster.css';
 
 export interface MatchInfoModalProps {
   match: Match | null;
@@ -56,7 +59,8 @@ export const MatchInfoModal: React.FC<MatchInfoModalProps> = ({
   }
 
   return (
-    <Modal open={isOpen} title="Match details" description={`${match.roundName} · ${match.matchFormat}`} onClose={close} busy={busy}>
+    <Modal icon={<Swords size={22} />} open={isOpen} title={match.roundName || 'Match details'}
+      kicker={<>{matchName(match) && <span className="mc-glass-chip">{matchName(match)}</span>}{match.matchFormat && <span className="mc-glass-chip">{match.matchFormat}</span>}<span className="mc-glass-chip">Edit teams and score</span></>} onClose={close} busy={busy}>
       <div className="match-details-content p-5 space-y-4">
         <div className="flex items-center justify-between text-xs font-bold text-(--text-muted) px-1">
           <span>PARTICIPANTS</span>
@@ -132,13 +136,11 @@ export const MatchInfoModal: React.FC<MatchInfoModalProps> = ({
         </fieldset>
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-(--border) bg-(--surface-soft)">
+      <div className="match-details-footer flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-(--border)">
         <span className="text-xs text-(--text-muted)">Select or type BYE to advance the other team.</span>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={close} disabled={busy}
-            className="px-3 py-1.5 rounded-[4px] border border-(--border-strong) text-(--text-secondary) hover:text-(--text-primary) text-xs font-semibold transition-colors cursor-pointer">Cancel</button>
-          <button type="button" onClick={onSave} disabled={busy}
-            className="px-4 py-1.5 rounded-[4px] bg-(--brand) hover:bg-(--brand-hover) text-black text-xs font-bold transition-colors cursor-pointer">Save</button>
+          <button type="button" onClick={close} disabled={busy} className="arena-outline">Cancel</button>
+          <button type="button" onClick={onSave} disabled={busy} className="arena-primary"><Save size={16} aria-hidden="true" />Save match</button>
         </div>
       </div>
     </Modal>

@@ -3,6 +3,7 @@ import { PLATFORM_LABEL } from '../../lib/integrityRisk';
 import { groupScanSessions, latestScanSessions, scanCountKey, scanCounts, scanTeam, SCAN_SERIES, type ScanChartSession, type ScanGroup } from '../../lib/monitorScanCounts';
 import { Modal } from '../ui/Modal';
 import { StageBoundary, reducedMotion, saveData, webglAvailable } from '../three/ArenaHero';
+import { SearchCheck } from '../ui/Icons';
 
 const ScanChartStage = lazy(() => import('../three/ScanChartStage'));
 type MonitorConnection = 'waiting' | 'online' | 'paired' | 'lost' | 'ended' | 'declined';
@@ -131,7 +132,7 @@ export function ScanOverview({ sessions, loading, onOpenSession, onRefresh, acti
       </div>
       <ScanChart groups={groups} byTeam={byTeam} onOpen={setDetails} />
     </>}
-    <Modal open={details !== null} title={breakdown ? `${breakdown.label} · Player scans` : 'Player scans'}
+    <Modal icon={<SearchCheck size={22} />} open={details !== null} title={breakdown ? `${breakdown.label} · Player scans` : 'Player scans'}
       description={breakdown ? `${breakdown.sessions.length} player entries` : 'Sessions in the selected game and match'}
       onClose={() => setDetails(null)} className="feature-dialog feature-dialog-wide">
       {details !== null && <ScanBreakdown key={details} sessions={breakdown?.sessions ?? scoped} gameDetails={!byTeam || details === 'all'} onOpenSession={onOpenSession} />}

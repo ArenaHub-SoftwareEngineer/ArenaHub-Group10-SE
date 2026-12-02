@@ -122,7 +122,7 @@ export function FairPlayCenter({ matches, staff = false, initialCaseId }: { matc
       <summary>File evidence for a match</summary>
       <div className="operations-actions">{FAIR_PLAY_GAMES.map(g => <button type="button" className="arena-outline" key={g.id} aria-haspopup="dialog" onClick={() => openUpload(g.id)}>{fairPlayLabel(g)}</button>)}</div>
     </details>}
-    <Modal open={dialog !== null} title={dialog === 'upload' ? `${fairPlayLabel(game)} · Submit evidence` : 'Private evidence review'} description={dialog === 'upload' ? 'Choose a match and share the encounter.' : selected ? `Case ${selected.id}` : 'Loading your report…'} busy={locked} onClose={close} className="feature-dialog feature-dialog-wide">
+    <Modal icon={<ShieldCheck size={22} />} open={dialog !== null} title={dialog === 'upload' ? `${fairPlayLabel(game)} · Submit evidence` : 'Private evidence review'} description={dialog === 'upload' ? 'Choose a match and share the encounter.' : selected ? `Case ${selected.id}` : 'Loading your report…'} busy={locked} onClose={close} className="feature-dialog feature-dialog-wide">
       {dialog && <div className="feature-dialog-body">
         {dialogError && <p className="field-error feature-dialog-error" role="alert">{dialogError}</p>}
         {uploadProgress !== null && <p className="video-stage" role="status">Uploading original evidence · {uploadProgress}%</p>}

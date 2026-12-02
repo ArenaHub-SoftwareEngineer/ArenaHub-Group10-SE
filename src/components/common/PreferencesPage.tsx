@@ -207,7 +207,7 @@ export function PreferencesPage({ user, onSignIn, inDialog = false }: { user: Us
       {panel}
     </section>
 
-    <Modal open={editor !== null} busy={busy} onClose={close}
+    <Modal icon={<Pencil size={22} />} open={editor !== null} busy={busy} onClose={close}
       title={editor === 'profile' ? 'Edit your profile' : editor === 'email' ? 'Change email address' : 'Reset your password'}
       description={editor === 'profile' ? 'Your name and campus appear across your arena workspace.' : editor === 'email' ? 'Verify your new address before it replaces your current sign-in email.' : 'We’ll send a secure reset link to your account email.'}>
       <form className="module-form" onSubmit={save}>

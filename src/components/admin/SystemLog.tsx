@@ -7,6 +7,7 @@ import { ActivitySkyline, CATEGORY_TONE } from '../three/ActivitySkyline';
 import { ArrowUpRight, BellOff, Bell, ChevronDown, ChevronRight, Download, Flag, GitBranch, Info, Pause, Play, Radio, Search, Star, Swords, Users, X } from '../ui/Icons';
 import './adminOverview.css';
 import './adminPoster.css';
+import { History } from '../ui/Icons';
 
 const CATEGORY_ICON: Record<LogCategory, typeof Info> = {
   matches: Swords, brackets: GitBranch, broadcast: Radio, accounts: Users, moderation: Flag, content: Star, system: Info,
@@ -201,7 +202,7 @@ export function SystemLogView({ auditLogs, users, reports, brackets, onNavigate 
       </button>}
     </section>
 
-    <Modal open={muteOpen} title="Mute activity" description="Muted categories are hidden from the log and Overview on this browser." onClose={() => setMuteOpen(false)}>
+    <Modal icon={<BellOff size={22} />} open={muteOpen} title="Mute activity" description="Muted categories are hidden from the log and Overview on this browser." onClose={() => setMuteOpen(false)}>
       <ul className="adp-mute-list">
         {LOG_CATEGORIES.map(item => {
           const Icon = CATEGORY_ICON[item.id];
@@ -222,7 +223,7 @@ export function SystemLogView({ auditLogs, users, reports, brackets, onNavigate 
       </div>
     </Modal>
 
-    <Modal open={Boolean(selected)} title="Log entry" onClose={() => setSelected(null)}>
+    <Modal icon={<History size={22} />} open={Boolean(selected)} title="Log entry" onClose={() => setSelected(null)}>
       {selected && <div className="log-detail">
         <CategoryBadge category={selected.category} />
         <p><strong>{selected.actor}</strong> {selected.text}</p>

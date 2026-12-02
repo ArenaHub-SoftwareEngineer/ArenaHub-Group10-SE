@@ -7,7 +7,8 @@ import { FAIR_PLAY_GAMES } from '../../lib/fairPlayGames';
 import { firestoreService } from '../../lib/firestore';
 import { isWatchableLiveMatch } from '../../lib/streamUtils';
 import { ROLE_LABEL, buildSystemLog, countdown, isBye, mapTotals, matchMap, matchup, shortGame, startsAt, summarizeUsers, type Tone } from '../../lib/adminInsights';
-import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, ChevronRight, Clock, Flag, GitBranch, Plus, QrCode, Radio, Users } from '../ui/Icons';
+import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, ChevronRight, Clock, Flag, GitBranch, Plus, QrCode, Radio, Trophy, Users } from '../ui/Icons';
+import { Countdown, Faceoff, MatchStatusChip, teamCode } from '../common/MatchPoster';
 import { ScheduleSheet } from './ScheduleSheet';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
@@ -270,23 +271,39 @@ export function AdminOverview({ brackets, auditLogs, users, reports, onOpenBrack
     <ScheduleSheet open={scheduleOpen} brackets={brackets} now={now} startAt={scheduleStart} onClose={() => setScheduleOpen(false)}
       onOpenMatch={id => { setScheduleOpen(false); setMatchId(id); }} />
 
-    <Modal open={Boolean(matchId)} title={selected ? matchup(selected.match) : 'Match unavailable'} onClose={() => setMatchId('')}
-      description={selected && `${selected.bracket.gameName} · ${selected.bracket.title} · ${selected.match.roundName}`}>
-      {selected && <div className="organizer-panel">
-        <p>{matchName(selected.match)} · {selected.match.matchFormat} · {bracketScheduleLabel(selected.match)}</p>
-        <p><span className={`status-pill ${({ live: 'is-danger', completed: 'is-success', alert: 'is-warning' } as Record<string, string>)[selected.match.status] || 'is-info'}`}>{selected.match.status.replace('-', ' ')}</span> · {selected.match.score.team1Score}–{selected.match.score.team2Score}</p>
-        {selected.match.winnerId && <p>Winner: {[selected.match.team1, selected.match.team2].find(team => team?.id === selected.match.winnerId)?.name || 'Team name unavailable'}</p>}
-        {selected.match.status === 'live' && selected.match.team1 && selected.match.team2 && <div className="organizer-actions">
-          <button type="button" className="arena-outline" disabled={scoring} onClick={() => void addWin(selected.match.id, 'team1')}>+1 {selected.match.team1.name}</button>
-          <button type="button" className="arena-outline" disabled={scoring} onClick={() => void addWin(selected.match.id, 'team2')}>+1 {selected.match.team2.name}</button>
-        </div>}
-        <div className="organizer-actions">
-          <button type="button" className="arena-outline" onClick={() => onOpenLiveStreamManager(selected.bracket.id, selected.match.id)}>Open in Broadcast desk</button>
-          <button type="button" className="arena-outline" onClick={() => onOpenBracketStudio(selected.bracket.id)}>Open bracket</button>
-        </div>
-      </div>}
+    <Modal open={Boolean(matchId)} className="match-poster-dialog" onClose={() => setMatchId('')}
+      art={selected && gameArt(selected.bracket)}
+      title={selected ? selected.match.roundName || matchName(selected.match) || 'Match' : 'Match unavailable'}
+      kicker={selected && <>
+        <span className="mc-glass-chip">{shortGame(selected.bracket.gameName)}</span>
+        {matchName(selected.match) && <span className="mc-glass-chip">{matchName(selected.match)}</span>}
+        {selected.match.matchFormat && <span className="mc-glass-chip">{selected.match.matchFormat}</span>}
+        <MatchStatusChip status={selected.match.status} />
+      </>}>
+      {selected && (() => {
+        const { match, bracket } = selected;
+        const played = match.status === 'live' || match.status === 'completed';
+        const winner = [match.team1, match.team2].find(team => team && team.id === match.winnerId);
+        return <div className="mp-body">
+          <p className="sr-only">{matchup(match)}. {bracketScheduleLabel(match)}.</p>
+          <Faceoff match={match} calm={calm} score={played} names />
+          {match.status === 'live' && match.team1 && match.team2 ? <div className="mp-score" role="group" aria-label="Add a game win">
+            <span className="mp-label">Add a game win</span>
+            {(['team1', 'team2'] as const).map(side => <button key={side} type="button" className="arena-outline" disabled={scoring}
+              aria-label={`Add a game win for ${match[side]!.name}`} onClick={() => void addWin(match.id, side)}>
+              <Plus size={16} aria-hidden="true" />{teamCode(match[side])}
+            </button>)}
+          </div>
+            : match.status === 'completed' ? <p className="mp-winner"><Trophy size={18} aria-hidden="true" />{winner ? <><span>Winner</span><b>{winner.name}</b></> : <span>Result saved</span>}</p>
+            : <Countdown match={match} waiting={match.status === 'pre-match'} hint="" />}
+          <div className="mp-actions">
+            <button type="button" className="arena-primary" onClick={() => onOpenLiveStreamManager(bracket.id, match.id)}><Radio size={16} aria-hidden="true" />Broadcast desk</button>
+            <button type="button" className="arena-outline" onClick={() => onOpenBracketStudio(bracket.id)}><GitBranch size={16} aria-hidden="true" />Open bracket</button>
+          </div>
+        </div>;
+      })()}
     </Modal>
-    <Modal open={sharing} title="Share a viewer QR" description="Choose where the QR should take spectators." onClose={() => setSharing(false)}>
+    <Modal open={sharing} icon={<QrCode size={22} />} title="Share a viewer QR" description="Choose where the QR should take spectators." onClose={() => setSharing(false)}>
       <ViewerQr brackets={brackets} live={live.filter(({ match }) => isWatchableLiveMatch(match))} />
     </Modal>
   </div>;
