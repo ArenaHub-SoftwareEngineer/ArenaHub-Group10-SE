@@ -21,6 +21,9 @@
 // Laptop mode (no cloud VM): set only IPHONE_RELAY_SECRET. The organizer's laptop runs the relay behind free
 // tunnels (scripts/iphone-relay-laptop.ts) and tells this server its current addresses every 20 s
 // (POST /relay/register, signed with the same secret), because tunnel addresses change on every start.
+//   IPHONE_RELAY_FALLBACK_RTMP / IPHONE_RELAY_FALLBACK_WEB  optional, laptop mode: the laptop's FIXED addresses
+//     (Tailscale Funnel). Used when the saved place cannot be read (Firestore quota or outage), so the wall and
+//     players never get sent to a dead address. LiveKit then runs on the same laptop (wss://<web host>).
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { SCREEN_KEY } from './liveScreens.ts';
 
@@ -74,7 +77,12 @@ export function iphoneRelayFromEnv(env: Env, fetcher: typeof fetch = fetch, plac
   const secret = (env.IPHONE_RELAY_SECRET || '').trim(), api = (env.IPHONE_RELAY_API || '').trim().replace(/\/+$/, '') || undefined;
   if (!secret) return null;
   if (secret.length < 24) throw new Error('IPHONE_RELAY_SECRET must be at least 24 characters.');
-  if (!rtmp && !web) return createIphoneRelay({ secret, places: places ? places() : memoryRelayPlaceStore() }, fetcher);
+  if (!rtmp && !web) {
+    const fallbackRtmp = (env.IPHONE_RELAY_FALLBACK_RTMP || '').trim().replace(/\/+$/, ''), fallbackWeb = (env.IPHONE_RELAY_FALLBACK_WEB || '').trim().replace(/\/+$/, '');
+    const fallback: RelayPlace | undefined = RTMP_ADDRESS.test(fallbackRtmp) && /^https:\/\/[^/\s]+$/.test(fallbackWeb)
+      ? { rtmp: fallbackRtmp, web: fallbackWeb, hls: true, livekit: fallbackWeb.replace(/^https/, 'wss') } : undefined;
+    return createIphoneRelay({ secret, places: places ? places() : memoryRelayPlaceStore(), fallback }, fetcher);
+  }
   if (!RTMP_ADDRESS.test(rtmp)) throw new Error('IPHONE_RELAY_RTMP must look like rtmp://relay-host:1935');
   if (!WEB_ADDRESS.test(web)) throw new Error('IPHONE_RELAY_WEB must look like https://relay-host');
   return createIphoneRelay({ rtmp, web, secret, api }, fetcher);
@@ -87,20 +95,31 @@ export function relayRegistrationSignature(secret: string, place: { rtmp: string
   return createHmac('sha256', secret).update(text).digest('base64url');
 }
 
-type RelayOptions = { secret: string } & ({ rtmp: string; web: string; api?: string } | { places: RelayPlaceStore });
+type RelayOptions = { secret: string } & ({ rtmp: string; web: string; api?: string } | { places: RelayPlaceStore; fallback?: RelayPlace });
+/** How long one API instance trusts the place it read. The laptop re-registers every 20 s; its address is fixed. */
+const PLACE_CACHE_MS = 60_000;
 
 export function createIphoneRelay(options: RelayOptions, fetcher: typeof fetch = fetch): IphoneRelay {
   const { secret } = options;
   const places = 'places' in options ? options.places : null;
   const fixed: RelayPlace | null = 'places' in options ? null : { rtmp: options.rtmp, web: options.web, api: options.api || options.web };
+  const fallback = 'places' in options ? options.fallback : undefined;
   let placeCache: { at: number; value: Promise<RelayPlace | null> } | null = null;
+  // The last place read successfully. Kept when Firestore fails (daily quota, outage) so a running wall is not cut off.
+  let lastGood: RelayPlace | null = null;
   const place = (): Promise<RelayPlace | null> => {
     if (fixed) return Promise.resolve(fixed);
-    // Read at most every 5 s: the match list and several walls ask often, and Firestore reads cost.
-    if (!placeCache || Date.now() - placeCache.at > 5000) {
-      const value = places!.get().then(found => found && Date.now() - (found.at || 0) < RELAY_PLACE_TTL_MS ? found : null);
+    // Read at most once a minute per instance: walls and check-in pages ask every few seconds, and every Firestore
+    // read counts against the free daily quota (which ran out on 2 Dec).
+    if (!placeCache || Date.now() - placeCache.at > PLACE_CACHE_MS) {
+      const value = places!.get()
+        .then(found => {
+          const fresh = found && Date.now() - (found.at || 0) < RELAY_PLACE_TTL_MS ? found : null;
+          if (fresh) lastGood = fresh;
+          return fresh;
+        })
+        .catch(() => lastGood || fallback || null);
       placeCache = { at: Date.now(), value };
-      value.catch(() => { if (placeCache?.value === value) placeCache = null; });
     }
     return placeCache.value;
   };
@@ -169,7 +188,9 @@ export function createIphoneRelay(options: RelayOptions, fetcher: typeof fetch =
       if (!RTMP_ADDRESS.test(rtmp) || !/^https:\/\/[^/\s]+$/.test(web) || Math.abs(now - at) > 120_000) return false;
       if (!same(relayRegistrationSignature(secret, { rtmp, web, at, livekit: livekit as string | undefined }), sig)) return false;
       const next: RelayPlace = { rtmp, web, hls: true, at: now, ...(livekit ? { livekit: livekit as string } : {}) };
-      await places.set(next);
+      // A failed save (Firestore quota) must not refuse the laptop: this instance still knows, others use the fallback.
+      await places.set(next).catch(() => {});
+      lastGood = next;
       placeCache = { at: Date.now(), value: Promise.resolve(next) };
       cached = null;
       return true;

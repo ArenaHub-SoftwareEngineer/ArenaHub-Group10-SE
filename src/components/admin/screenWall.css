@@ -57,6 +57,7 @@
 .lw-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--lw-muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .lw-paused { margin: 4px 14px; padding: 10px 14px; border: 1px solid rgba(242, 63, 67, .5); border-radius: 10px; background: rgba(242, 63, 67, .16); color: #ffe1e1; font-size: var(--fs-sm); }
+.lw-paused.is-soft { border-color: rgba(240, 178, 50, .45); background: rgba(240, 178, 50, .12); color: #ffefcc; }
 
 /* The area is measured to size the tiles, so it uses margin (not padding) for its edge. */
 .lw-area { position: relative; flex: 1; min-height: 0; margin: 6px 12px; }

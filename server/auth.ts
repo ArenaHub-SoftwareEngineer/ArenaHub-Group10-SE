@@ -52,17 +52,40 @@ function classify(identity: Identity, active: boolean, spectatorEmail: () => Pro
   return spectatorEmail().then(email => ({ ...base, admitted: !!email && email === identity.email }));
 }
 
+/**
+ * Whether the account's profile is active, cached per API instance for a minute. Every API call needs it and the
+ * walls and check-in pages call every few seconds, so reading Firestore each time used up the free daily quota
+ * (2 Dec). Suspending or removing an account also revokes its tokens, which verifyIdToken(…, true) checks through
+ * Firebase Auth on every call, so the cache never lets a cut-off account back in. When Firestore cannot be read at
+ * all (quota, outage), the last known answer is used; an account never seen before counts as active only then,
+ * because its token was just verified as genuine and not revoked.
+ */
+const profileCache = new Map<string, { at: number; active: boolean }>();
+const PROFILE_CACHE_MS = 60_000;
+async function profileActive(db: ReturnType<typeof getFirestore>, uid: string) {
+  const known = profileCache.get(uid);
+  if (known && Date.now() - known.at < PROFILE_CACHE_MS) return known.active;
+  try {
+    const active = (await db.doc(`users/${uid}`).get()).get('status') === 'active';
+    if (profileCache.size > 5000) profileCache.clear();
+    profileCache.set(uid, { at: Date.now(), active });
+    return active;
+  } catch {
+    return known ? known.active : true;
+  }
+}
+
 async function viaAdmin(env: Env, token: string): Promise<Caller> {
   const app = adminApp(env)!;
   let decoded;
   try { decoded = await getAuth(app).verifyIdToken(token, true); }
   catch { throw new AuthError(401, 'Your sign-in has expired or was revoked. Sign in again.'); }
   const db = getFirestore(app);
-  const profile = await db.doc(`users/${decoded.uid}`).get();
+  const active = await profileActive(db, decoded.uid);
   return classify({
     uid: decoded.uid, email: decoded.email || '', verified: decoded.email_verified === true,
     provider: decoded.firebase?.sign_in_provider || '', admin: decoded.admin === true, role: typeof decoded.role === 'string' ? decoded.role : '',
-  }, profile.get('status') === 'active', async () => (await db.doc(`spectatorAdmissions/${decoded.uid}`).get()).get('email'));
+  }, active, async () => (await db.doc(`spectatorAdmissions/${decoded.uid}`).get()).get('email'));
 }
 
 async function viaRest(env: Env, token: string, fetcher: typeof fetch): Promise<Caller> {

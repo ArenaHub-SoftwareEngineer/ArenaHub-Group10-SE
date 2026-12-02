@@ -189,7 +189,7 @@ function ScreenTile({ tile, spotlight, maximized, compact, size, onSpotlight, on
   </div>;
 }
 
-function Wall({ match, manage, facilitators, onBack, onEditFacilitators, onReport }: WallProps) {
+function Wall({ match, manage, facilitators, onBack, onEditFacilitators, onReport, linkDown = false }: WallProps & { linkDown?: boolean }) {
   // Report grabs the frame on screen right now, before anything else changes, and hands it to the report form.
   const report = (tile: Tile) => { if (tile.sessionId) void snapshotOf(tile.name).then(file => onReport(tile.sessionId!, file)); };
   const participants = useParticipants();
@@ -240,7 +240,8 @@ function Wall({ match, manage, facilitators, onBack, onEditFacilitators, onRepor
   for (const tile of tiles) {
     const who = tile.team + '/' + tile.name;
     if (tile.track || tile.relay) { seenLive.current.add(who); lost.current.delete(who); }
-    else if (seenLive.current.has(who) && !lost.current.has(who)) lost.current.set(who, Date.now());
+    // While this wall's own link is down, players are not gone; only screens that really stopped count as dropped.
+    else if (!linkDown && seenLive.current.has(who) && !lost.current.has(who)) lost.current.set(who, Date.now());
     tile.lostAt = lost.current.get(who);
   }
   const dropped = tiles.filter(tile => tile.lostAt);
@@ -276,8 +277,8 @@ function Wall({ match, manage, facilitators, onBack, onEditFacilitators, onRepor
     tile, onReport: report, spotlight: tile === focused, maximized: tile.id === maximized,
     onSpotlight: () => setSpotlight(current => current === tile.id ? '' : tile.id), onMaximize: () => toggleMaximize(tile), ...extra,
   });
-  const status = connection === ConnectionState.Connected ? `${sharing} of ${Math.max(tiles.length, match.seats.length)} sharing`
-    : connection === ConnectionState.Reconnecting ? 'Reconnecting…' : 'Connecting…';
+  const status = connection === ConnectionState.Connected || sharing ? `${sharing} of ${Math.max(tiles.length, match.seats.length)} sharing`
+    : connection === ConnectionState.Reconnecting || linkDown ? 'Reconnecting…' : 'Connecting…';
 
   return <div ref={root} className={`lw-stage lw-call${state.paused ? ' is-paused' : ''}${big ? ' is-maximized' : ''}`} role="group" aria-label={`Live screens: ${match.title}`}>
     <header className="lw-top">
@@ -289,6 +290,8 @@ function Wall({ match, manage, facilitators, onBack, onEditFacilitators, onRepor
       </div>
     </header>
     {state.paused && <p className="lw-paused" role="alert"><strong>Match paused</strong>{state.by && ` by ${state.by}`}{state.at && ` at ${new Date(state.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}. Players see a pause notice on their device.{state.note && ` Reason: ${state.note}`}</p>}
+
+    {linkDown && <p className="lw-paused is-soft" role="status"><strong>Reconnecting Android and PC screens…</strong> iPhone screens keep playing. This retries by itself.</p>}
 
     {dropped.length > 0 && <p className="lw-paused" role="alert"><strong>{dropped.length === 1 ? `${dropped[0].name}'s screen dropped` : `${dropped.length} screens dropped`}</strong>. {dropped.length > 1 ? dropped.map(tile => tile.name).join(', ') + '. ' : ''}They can resume from their phone.</p>}
 
@@ -358,24 +361,33 @@ interface WallProps {
   onBack: () => void; onEditFacilitators?: () => void; onReport: (sessionId: string, snapshot: File | null) => void;
 }
 export default function LiveWall(props: WallProps) {
+  // The wall never gives way to an error screen: iPhone tiles play from the relay without LiveKit, and every tile
+  // keeps its place while the Android/PC link (LiveKit) reconnects by itself, waiting a little longer each time.
   const [access, setAccess] = useState<{ url: string; token: string }>();
-  const [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const [down, setDown] = useState(false);
+  const joined = useRef(false), failures = useRef(0), retry = useRef<number | undefined>(undefined), mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; window.clearTimeout(retry.current); }, []);
+  const retryLater = useCallback(() => {
+    if (!mounted.current) return;
+    joined.current = false;
+    setDown(true); setAccess(undefined);
+    window.clearTimeout(retry.current);
+    const wait = Math.min(20_000, 2000 * 2 ** Math.min(failures.current++, 4));
+    retry.current = window.setTimeout(() => setAttempt(n => n + 1), wait);
+  }, []);
   useEffect(() => {
     let live = true;
-    setAccess(undefined); setError('');
     antiCheatCall<{ url: string; token: string }>(`/screenwall/${props.match.key}/watch`, { body: {} })
-      .then(next => { if (live) setAccess(next); })
-      .catch(err => { if (live) setError(errorMessage(err, 'The live wall could not open.')); });
+      .then(next => { if (live) { joined.current = true; setAccess(next); } })
+      .catch(() => { if (live) retryLater(); });
     return () => { live = false; };
-  }, [props.match.key, attempt]);
-  if (error) return <div className="lw-stage lw-call is-message"><header className="lw-top">
-      <div className="lw-title"><Video size={18} aria-hidden="true" /><span><strong>{props.match.title}</strong></span></div>
-      <button type="button" className="lw-close" onClick={props.onBack} aria-label="Matches" title="Back to matches"><X size={20} aria-hidden="true" /></button></header>
-    <div className="lw-area lw-message"><p className="field-error" role="alert">{error}</p><button type="button" className="lw-ctl lw-ctl-main" onClick={() => setAttempt(n => n + 1)}>Try again</button></div></div>;
-  if (!access) return <div className="lw-stage lw-call is-message"><div className="lw-area lw-message"><p role="status">Opening the live wall…</p></div></div>;
-  return <LiveKitRoom serverUrl={access.url} token={access.token} connect audio={false} video={false}
-    options={{ adaptiveStream: true }} onError={err => setError(err.message || 'The live connection failed.')}
-    onDisconnected={() => setError('The live connection closed.')} className="lw-room">
-    <Wall {...props} />
+  }, [props.match.key, attempt, retryLater]);
+  return <LiveKitRoom serverUrl={access?.url} token={access?.token} connect={!!access} audio={false} video={false}
+    options={{ adaptiveStream: true }}
+    onConnected={() => { failures.current = 0; setDown(false); }}
+    onError={() => retryLater()}
+    onDisconnected={() => { if (joined.current) retryLater(); }} className="lw-room">
+    <Wall {...props} linkDown={down} />
   </LiveKitRoom>;
 }
