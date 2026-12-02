@@ -121,14 +121,15 @@ export const UsersView: React.FC<{ users: User[] }> = ({ users }) => {
     setAction(null);
   }
 
+  // Short titles: the name goes in the line under it, so a long name never turns the title into three shouting lines.
   const copy: Record<Action, (user: User) => { title: string; body: string; label: string; danger: boolean }> = {
-    suspend: user => ({ title: `Suspend ${user.name}?`, body: 'They cannot chat or join a team until restored.', label: 'Suspend', danger: true }),
-    ban: user => ({ title: `Ban ${user.name}?`, body: 'They lose all access to ArenaHub. You can restore them later.', label: 'Ban', danger: true }),
-    restore: user => ({ title: `Restore ${user.name}?`, body: 'Their account becomes active again.', label: 'Restore', danger: false }),
+    suspend: user => ({ title: 'Suspend this account?', body: `${user.name} cannot chat or join a team until restored.`, label: 'Suspend', danger: true }),
+    ban: user => ({ title: 'Ban this account?', body: `${user.name} loses all access to ArenaHub. You can restore them later.`, label: 'Ban', danger: true }),
+    restore: user => ({ title: 'Restore this account?', body: `${user.name} becomes active again.`, label: 'Restore', danger: false }),
     qr: user => user.spectatorInviteApproved !== false
-      ? { title: `Stop ${user.name} inviting guests?`, body: 'Their invite QR and code stop working at once. Guests they already invited keep watching.', label: 'Stop invites', danger: true }
-      : { title: `Let ${user.name} invite guests?`, body: 'Their invite QR and code work again.', label: 'Allow invites', danger: false },
-    remove: user => ({ title: `Remove ${user.name}?`, body: 'Deletes their account, sign-in and Arena AI chats. Chat messages and team history stay. They can sign up again, so Ban instead to keep them out.', label: 'Remove account', danger: true }),
+      ? { title: 'Stop guest invites?', body: `${user.name}'s invite QR and code stop working at once. Guests they already invited keep watching.`, label: 'Stop invites', danger: true }
+      : { title: 'Allow guest invites?', body: `${user.name}'s invite QR and code work again.`, label: 'Allow invites', danger: false },
+    remove: user => ({ title: 'Remove this account?', body: `Deletes ${user.name}'s account, sign-in and Arena AI chats. Chat messages and team history stay. They can sign up again, so Ban instead to keep them out.`, label: 'Remove account', danger: true }),
   };
   const dialog = action ? copy[action.type](action.user) : null;
 
@@ -195,7 +196,7 @@ export const UsersView: React.FC<{ users: User[] }> = ({ users }) => {
         })}
       </ul> : <p className="adp-empty">{users.length ? 'No one matches.' : 'No accounts yet.'}</p>}
 
-      <Modal icon={<UserRound size={22} />} open={Boolean(person)} title={person?.name || 'Account'} onClose={() => setOpenId(null)} className="feature-dialog adp-account-dialog">
+      <Modal icon={<UserRound size={22} />} open={Boolean(person) && !action} title={person?.name || 'Account'} onClose={() => setOpenId(null)} className="feature-dialog adp-account-dialog">
         {person && (() => {
           const s = STATUS[person.status] || STATUS.active;
           const staff = STAFF_ROLES.includes(person.role);

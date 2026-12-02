@@ -1,0 +1,109 @@
+/*
+ * Staff Games (#/admin/games, GamesCategoriesView). Poster header + number strip shared with Schedule
+ * (adminPoster.css, schedulePoster.css), then one big cover card per game: the art fills the card, the name sits
+ * on it in the heavy uppercase display type, the team count reads as a big number.
+ * Rules kept: full 1px borders, no left accent bars, no glows outside 3D. --tone comes from .is-<tone> (adminPoster.css).
+ */
+
+/* ---------- Cards ---------- */
+.app-shell .gm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: clamp(12px, 1.4vw, 18px); margin: 0; padding: 0; list-style: none; }
+.app-shell .gm-card {
+  position: relative; min-width: 0; border-radius: 20px; overflow: hidden; isolation: isolate;
+  border: 1px solid var(--border); background: var(--surface);
+  animation: adp-rise .6s calc(.05s + var(--i, 0) * .05s) var(--adp-ease) both;
+  transition: border-color var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+}
+.app-shell .gm-card:not(.is-add):hover { border-color: var(--tone-border, var(--border-strong)); transform: translateY(-3px); }
+
+.app-shell .gm-cover { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; padding: 0; border: 0; background: #0c0c0e; color: #fff; text-align: left; cursor: pointer; }
+.app-shell :is(.gm-cover, .gm-preview) > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--adp-ease); }
+.app-shell .gm-card:hover .gm-cover > img { transform: scale(1.05); }
+.app-shell .gm-card.is-hidden .gm-cover > img { filter: grayscale(.85) brightness(.75); }
+.app-shell .gm-art-blank { position: absolute; inset: 0; display: grid; place-items: center; color: rgb(255 255 255 / .3); background: linear-gradient(150deg, #24242a, #111114); }
+.app-shell .gm-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / .15) 0%, transparent 30%, rgb(0 0 0 / .55) 60%, rgb(0 0 0 / .9) 100%); }
+.app-shell .gm-body { position: absolute; inset: auto 0 0; display: grid; justify-items: start; gap: 8px; padding: clamp(14px, 1.6vw, 20px); }
+.app-shell .gm-name {
+  max-width: 100%; color: #fff; font-size: clamp(24px, 2.3vw, 32px); font-weight: 1000; line-height: .92; letter-spacing: -.04em;
+  text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance;
+}
+.app-shell .gm-teams { display: flex; align-items: baseline; gap: 8px; }
+.app-shell .gm-teams b { color: var(--brand); font-size: clamp(30px, 2.8vw, 40px); font-weight: 1000; line-height: .9; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.app-shell .gm-teams small { color: rgb(255 255 255 / .7); font-size: var(--fs-xs); font-weight: 700; }
+/* Pills over art need a dark glass base so they read on any cover. */
+.app-shell :is(.gm-cover, .gm-preview) .gm-vis { background: color-mix(in srgb, var(--tone-soft, transparent) 60%, rgb(0 0 0 / .55)); backdrop-filter: blur(8px); }
+
+.app-shell .gm-tools { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; opacity: 0; transform: translateY(-4px); transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
+.app-shell .gm-card:is(:hover, :focus-within) .gm-tools { opacity: 1; transform: none; }
+@media (hover: none) { .app-shell .gm-tools { opacity: 1; transform: none; } }
+.app-shell .gm-tool {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / .18); background: rgb(0 0 0 / .5); color: #fff; backdrop-filter: blur(8px);
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.app-shell .gm-tool:hover { background: rgb(0 0 0 / .75); }
+.app-shell .gm-tool.is-danger:hover { color: var(--danger); border-color: var(--danger-border); }
+
+/* Add tile: same size as a card, dashed. */
+.app-shell .gm-card.is-add { border-style: dashed; border-color: var(--border-strong); background: transparent; }
+.app-shell .gm-add {
+  display: grid; place-content: center; justify-items: center; gap: 6px; width: 100%; height: 100%; min-height: 180px; aspect-ratio: 16 / 10;
+  border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
+}
+.app-shell .gm-add:hover { background: var(--brand-soft); color: var(--text-primary); }
+.app-shell .gm-add-icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 6px; border-radius: 18px; border: 1px solid var(--brand-border); background: var(--brand-soft); color: var(--brand-ink); }
+.app-shell .gm-add strong { font-size: var(--fs-lg); font-weight: 1000; letter-spacing: -.03em; text-transform: uppercase; }
+.app-shell .gm-add small { color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; }
+
+/* ---------- Add / edit pop-up ---------- */
+.arena-dialog.gm-dialog { max-width: 620px; }
+.gm-form { display: grid; gap: 18px; margin-top: 18px; }
+.gm-preview { position: relative; display: block; aspect-ratio: 16 / 6; border-radius: 18px; overflow: hidden; border: 1px solid rgb(255 255 255 / .1); background: #0c0c0e; }
+.gm-preview .gm-body { gap: 6px; }
+.gm-preview .gm-name { font-size: clamp(22px, 3vw, 30px); }
+.gm-field { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.gm-field > span:first-child, .gm-field > legend { padding: 0; margin-bottom: 0; color: rgb(255 255 255 / .8); font-size: var(--fs-sm); font-weight: 700; }
+.gm-field > legend { margin-bottom: 8px; }
+.gm-field > input, .gm-url {
+  width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid rgb(255 255 255 / .12); border-radius: 14px;
+  background: rgb(255 255 255 / .04); color: #fff; font: inherit; font-size: var(--fs-sm);
+}
+.gm-field > input:focus, .gm-url:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.gm-url { display: flex; align-items: center; gap: 10px; margin-top: 4px; color: rgb(255 255 255 / .5); }
+.gm-url input { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; outline: none; background: transparent; color: #fff; font: inherit; }
+.gm-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.gm-cover-pick {
+  position: relative; aspect-ratio: 16 / 10; padding: 0; overflow: hidden; border-radius: 12px; cursor: pointer;
+  border: 1px solid rgb(255 255 255 / .12); background: rgb(255 255 255 / .04); color: rgb(255 255 255 / .75);
+  transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.gm-cover-pick:hover { transform: translateY(-2px); border-color: rgb(255 255 255 / .3); }
+.gm-cover-pick img { width: 100%; height: 100%; object-fit: cover; }
+.gm-cover-pick[aria-pressed=true] { border-color: var(--brand); box-shadow: inset 0 0 0 2px var(--brand); }
+.gm-cover-pick i { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--brand); color: #111; }
+.gm-cover-pick.is-upload { display: grid; place-content: center; justify-items: center; gap: 4px; border-style: dashed; font-size: var(--fs-xs); font-weight: 700; }
+.gm-vis-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gm-vis-option {
+  display: grid; align-content: start; gap: 4px; padding: 14px; border-radius: 16px; cursor: pointer;
+  border: 1px solid rgb(255 255 255 / .12); background: rgb(255 255 255 / .03); color: rgb(255 255 255 / .6);
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+.gm-vis-option > svg { margin-bottom: 6px; }
+.gm-vis-option strong { color: #fff; font-size: var(--fs-sm); font-weight: 800; }
+.gm-vis-option small { font-size: var(--fs-xs); font-weight: 600; line-height: 1.35; }
+.gm-vis-option:hover { border-color: rgb(255 255 255 / .24); }
+.gm-vis-option.is-on { border-color: var(--tone-border); background: var(--tone-soft); color: var(--tone); }
+.gm-vis-option:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* The pop-up is outside .adp, so give its tones here. */
+.gm-dialog .is-success { --tone: var(--success); --tone-soft: var(--success-soft); --tone-border: var(--success-border); }
+.gm-dialog .is-info { --tone: var(--info); --tone-soft: var(--info-soft); --tone-border: var(--info-border); }
+.gm-dialog .is-muted { --tone: rgb(255 255 255 / .7); --tone-soft: rgb(255 255 255 / .08); --tone-border: rgb(255 255 255 / .3); }
+.gm-dialog .dialog-actions { margin-top: 0; }
+
+@media (max-width: 560px) {
+  .gm-vis-options { grid-template-columns: 1fr; }
+  .gm-vis-option { grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; }
+  .gm-vis-option > svg { grid-row: span 2; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .gm-card, .app-shell .gm-cover > img { animation: none; transition: none; }
+}

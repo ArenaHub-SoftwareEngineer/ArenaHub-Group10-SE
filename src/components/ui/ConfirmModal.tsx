@@ -34,7 +34,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     catch (error) { setError(errorMessage(error, 'The action could not be completed. Please try again.')); }
     finally { setBusy(false); }
   };
-  return <Modal icon={isDestructive ? <AlertTriangle size={22} /> : <HelpCircle size={22} />} open={isOpen} title={title} description={description} onClose={onCancel} busy={busy}>
+  return <Modal icon={isDestructive ? <AlertTriangle size={22} /> : <HelpCircle size={22} />} open={isOpen} title={title} description={description} onClose={onCancel} busy={busy} className="confirm-dialog">
     {error && <p className="module-error" role="alert">{error}</p>}
     <div className="dialog-actions">
       <button type="button" className="arena-outline" disabled={busy} onClick={onCancel}>{cancelLabel}</button>

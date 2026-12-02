@@ -10,7 +10,7 @@ import { BroadcastPlayer } from '../../common/BroadcastPlayer';
 import { matchTitle } from '../../common/MatchPicker';
 import { ConfirmModal } from '../../ui/ConfirmModal';
 import { Req } from '../../ui/Req';
-import { ArrowRight, Check, Eye, Link2, LoaderCircle, Radio, Upload } from '../../ui/Icons';
+import { ArrowRight, Check, CheckCircle2, Eye, Link2, LoaderCircle, Radio, Upload } from '../../ui/Icons';
 import { useToast } from '../../ui/Toast';
 import { Modal } from '../../ui/Modal';
 import { LiveChatPanel } from '../../spectator/LiveChatPanel';
@@ -116,30 +116,57 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
         </div>
 
         <div className="bw-setup-grid">
-          <div className="bw-link-fields">
-            <label className="bw-field"><Req>Live link</Req>
-              <span className={`bw-url is-${source ? 'ok' : invalidLink ? 'bad' : 'empty'}`}>
-                <Link2 size={18} aria-hidden="true" />
-                <input id="broadcast-live-link" type="url" value={url} maxLength={2000} autoComplete="off" disabled={disabled} required
-                  onChange={event => { edit({ url: event.target.value }); setError(''); setNotice(''); }}
-                  placeholder="https://…" aria-invalid={invalidLink} aria-describedby="bw-url-state" />
-              </span>
-            </label>
-            <p id="bw-url-state" className={invalidLink ? 'field-error' : 'field-hint'} role={invalidLink ? 'status' : undefined}>
-              {invalidLink ? 'Paste the public link of the live itself, starting with https://.'
-                : source ? `${broadcastPlatformLabel(source)} · ${plays ? 'Plays in ArenaHub' : 'Viewers tap Watch stream to open it'}`
-                : 'Facebook, YouTube, TikTok, Twitch, Kick or any public live link.'}
-            </p>
-          </div>
-          <section className="bw-preview" aria-label="Broadcast preview">
-            {previewing ? <BroadcastPlayer match={{ ...selected, streamUrl: source.embedUrl ?? undefined, broadcastLinks: source.embedUrl ? undefined : [{ platform: source.platform, url: source.url }] }} preview />
-              : <div className="bw-preview-placeholder">
-                {artwork && <img src={artwork} alt="" />}
-                <span><Eye size={22} aria-hidden="true" /><strong>{source ? 'Opening preview…' : 'Preview appears when you paste a link'}</strong></span>
-              </div>}
-          </section>
+          <div className="bw-main">
+            <div className="bw-link-fields">
+              <label className="bw-field"><Req>Live link</Req>
+                <span className={`bw-url is-${source ? 'ok' : invalidLink ? 'bad' : 'empty'}`}>
+                  <Link2 size={18} aria-hidden="true" />
+                  <input id="broadcast-live-link" type="url" value={url} maxLength={2000} autoComplete="off" disabled={disabled} required
+                    onChange={event => { edit({ url: event.target.value }); setError(''); setNotice(''); }}
+                    placeholder="https://…" aria-invalid={invalidLink} aria-describedby="bw-url-state" />
+                </span>
+              </label>
+              <p id="bw-url-state" className={invalidLink ? 'field-error' : 'field-hint'} role={invalidLink ? 'status' : undefined}>
+                {invalidLink ? 'Paste the public link of the live itself, starting with https://.'
+                  : source ? `${broadcastPlatformLabel(source)} · ${plays ? 'Plays in ArenaHub' : 'Viewers tap Watch stream to open it'}`
+                  : 'Facebook, YouTube, TikTok, Twitch, Kick or any public live link.'}
+              </p>
+            </div>
 
-          <div className="bw-details-fields">
+            <label className="bw-field"><Req>Broadcast title</Req><input type="text" value={title} maxLength={160} disabled={disabled} onChange={event => { edit({ title: event.target.value }); setNotice(''); }} /></label>
+
+            <fieldset className="bw-field bw-delay" disabled={disabled}>
+              <legend>Broadcast delay</legend>
+              <div className="bw-delay-chips" role="radiogroup" aria-label="Broadcast delay" aria-describedby="bw-delay-hint">
+                {BROADCAST_DELAYS.map(seconds => <button key={seconds} type="button" role="radio" aria-checked={delay === seconds}
+                  className={`bw-delay-chip${delay === seconds ? ' is-on' : ''}`} onClick={() => { edit({ delay: seconds }); setNotice(''); }}>{broadcastDelayLabel(seconds)}</button>)}
+              </div>
+              <p id="bw-delay-hint" className="field-hint bw-delay-hint">{delay
+                ? <>Stops stream sniping. In OBS, open <b>Settings → Advanced → Stream Delay</b>, tick Enable and set <b>{delay} seconds</b>. ArenaHub holds the score back by the same {broadcastDelayLabel(delay)}.</>
+                : 'Players in the match can watch the live as it happens. Add a delay to stop stream sniping.'}</p>
+            </fieldset>
+
+            <ul className="bw-ready" aria-label="Ready to go live">
+              {[
+                { label: 'Live link', done: Boolean(source), note: source ? broadcastPlatformLabel(source) : 'Paste it above' },
+                { label: 'Title', done: Boolean(title.trim()), note: title.trim() ? 'Set' : 'Add one' },
+                { label: 'Thumbnail', done: thumbChoice === 'stream' || Boolean(uploaded), note: thumbChoice === 'custom' ? (uploaded ? 'Your picture' : 'Choose a picture') : 'From the live' },
+                { label: 'Delay', done: true, note: broadcastDelayLabel(delay) },
+              ].map(item => <li key={item.label} className={item.done ? 'is-done' : ''}>
+                {item.done ? <CheckCircle2 size={18} aria-hidden="true" /> : <span className="bw-ready-dot" aria-hidden="true" />}
+                <span>{item.label}</span><small>{item.note}</small>
+              </li>)}
+            </ul>
+          </div>
+
+          <div className="bw-side">
+            <section className="bw-preview" aria-label="Broadcast preview">
+              {previewing ? <BroadcastPlayer match={{ ...selected, streamUrl: source.embedUrl ?? undefined, broadcastLinks: source.embedUrl ? undefined : [{ platform: source.platform, url: source.url }] }} preview />
+                : <div className="bw-preview-placeholder">
+                  {artwork && <img src={artwork} alt="" />}
+                  <span><Eye size={22} aria-hidden="true" /><strong>{source ? 'Opening preview…' : 'Preview appears when you paste a link'}</strong></span>
+                </div>}
+            </section>
             <fieldset className="bw-field bw-thumb-choice" disabled={disabled}>
               <legend>Thumbnail <span className="field-optional">Optional</span></legend>
               <div className="bw-thumb-options" role="radiogroup" aria-label="Thumbnail">
@@ -162,17 +189,6 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
               </label>}
               {thumbChoice === 'custom' && !uploaded && <p id="bw-thumbnail-hint" className="field-hint">Choose a picture, or switch back to the live's thumbnail.</p>}
             </fieldset>
-
-            <label className="bw-field">Broadcast delay
-              <select value={delay} disabled={disabled} onChange={event => { edit({ delay: Number(event.target.value) }); setNotice(''); }} aria-describedby="bw-delay-hint">
-                {BROADCAST_DELAYS.map(seconds => <option key={seconds} value={seconds}>{broadcastDelayLabel(seconds)}</option>)}
-              </select>
-            </label>
-            <p id="bw-delay-hint" className="field-hint bw-delay-hint">{delay
-              ? <>Stops stream sniping. In OBS, open <b>Settings → Advanced → Stream Delay</b>, tick Enable and set <b>{delay} seconds</b>. ArenaHub holds the score back by the same {broadcastDelayLabel(delay)} and tells viewers the stream is delayed.</>
-              : 'Players in the match can watch the live as it happens. Add a delay to stop stream sniping.'}</p>
-
-            <label className="bw-field"><Req>Broadcast title</Req><input type="text" value={title} maxLength={160} disabled={disabled} onChange={event => { edit({ title: event.target.value }); setNotice(''); }} /></label>
           </div>
         </div>
 

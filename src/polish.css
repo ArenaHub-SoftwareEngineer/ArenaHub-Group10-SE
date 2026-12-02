@@ -438,3 +438,9 @@ html[data-motion=reduced] .arena-dialog .dialog-panel::before, html[data-motion=
 .app-shell .monitor-more { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
 .app-shell .monitor-more > summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); }
 @media (max-width: 520px) { .app-shell .ios-row { grid-template-columns: 1fr; } }
+
+/* ---------- Yes / no pop-ups (ConfirmModal) ----------
+   One size everywhere: a narrow card, a title that fits on one or two lines, the two pill buttons sharing the row. */
+.arena-dialog.confirm-dialog { max-width: 480px; }
+.arena-dialog.confirm-dialog .dialog-header h2 { font-size: clamp(20px, 2vw, 26px); }
+.arena-dialog.confirm-dialog .dialog-actions > * { flex: 1 1 0; }
