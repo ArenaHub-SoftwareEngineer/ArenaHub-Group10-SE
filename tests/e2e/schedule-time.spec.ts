@@ -8,7 +8,7 @@ test('scheduling a match: type or pick the start and end time, with the typical 
   const errors = watchErrors(page);
   await signIn(page, ORGANIZER);
   await page.goto('/#/admin/bracket-studio?new=1');
-  const builder = page.locator('details.studio-builder').filter({ has: page.locator('summary', { hasText: 'Build settings' }) });
+  const builder = page.locator('details.studio-build');
   if (!(await builder.evaluate(el => (el as HTMLDetailsElement).open))) await builder.locator('summary').click();
   await page.getByRole('button', { name: 'Prompt', exact: true }).click();
   await page.getByLabel(/Tournament prompt/).fill('Create a seeded 4-team single-elimination Mobile Legends bracket with Bo3 matches. Schedule Match 3 on 2026-12-04 at 1 PM.');
@@ -18,7 +18,7 @@ test('scheduling a match: type or pick the start and end time, with the typical 
   await settings.getByRole('button', { name: 'Build bracket' }).click();
   await expect(page.getByRole('heading', { name: /Single elimination/ })).toBeVisible({ timeout: 30_000 });
 
-  await page.locator('details.studio-builder summary', { hasText: 'Draft schedule' }).click();
+  await page.locator('details.studio-builder summary', { hasText: 'Match times' }).click();
   await page.getByRole('button', { name: /December 4, 2026, 1 scheduled/ }).click();
   const dialog = page.getByRole('dialog', { name: 'December 4, 2026' });
   const unscheduled = dialog.getByLabel('Unscheduled matches');
@@ -117,7 +117,7 @@ test('draft calendar dates open the generated schedule and let organizers add, m
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
   await signIn(page, ORGANIZER);
   await page.goto('/#/admin/bracket-studio?new=1');
-  const builder = page.locator('details.studio-builder').filter({ has: page.locator('summary', { hasText: 'Build settings' }) });
+  const builder = page.locator('details.studio-build');
   if (!(await builder.evaluate(el => (el as HTMLDetailsElement).open))) await builder.locator('summary').click();
   await page.getByRole('button', { name: 'Prompt', exact: true }).click();
   await page.getByLabel(/Tournament prompt/).fill('Create a seeded 4-team single-elimination MLBB bracket. Schedule Match 3 on 2027-01-08 at 1 PM.');

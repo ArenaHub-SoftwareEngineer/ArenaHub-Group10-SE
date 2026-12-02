@@ -55,8 +55,8 @@ test('Bracket Studio: prompt draft, mode switch, manual setup, PNG export and pu
   // The page opens on the step tabs; New, then a game card (here MLBB), opens the editor.
   await page.getByRole('tab', { name: /New$/ }).click();
   await page.getByRole('button', { name: /^Mobile Legends/ }).click();
-  // Build settings is a <details> that closes once a bracket is on the canvas.
-  const builder = page.locator('details.studio-builder').filter({ has: page.locator('summary', { hasText: 'Build settings' }) });
+  // The Build section is a <details> that closes once a bracket is on the canvas.
+  const builder = page.locator('details.studio-build');
   const openBuilder = async () => { if (!(await builder.evaluate(el => (el as HTMLDetailsElement).open))) await builder.locator('summary').click(); };
   await openBuilder();
   await page.getByRole('button', { name: 'Prompt', exact: true }).click();
@@ -92,10 +92,10 @@ test('Bracket Studio: prompt draft, mode switch, manual setup, PNG export and pu
   await page.getByRole('button', { name: 'Save image' }).click();
   expect((await download).suggestedFilename()).toMatch(/\.png$/);
 
-  await page.getByRole('button', { name: 'Publish Bracket' }).first().click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByText(/remaining matches before publishing/)).toBeVisible();
   await scheduleDraft(page);
-  await page.getByRole('button', { name: 'Publish Bracket' }).first().click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Publish Bracket' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).or(page.getByRole('dialog').getByRole('button', { name: 'Cancel' })).first().click();
   await expect(page.getByRole('dialog', { name: 'Publish Bracket' })).toHaveCount(0);
@@ -118,7 +118,7 @@ test('staff can create and publish a new bracket while matches are live', async 
     await admin.getByRole('dialog').getByRole('button', { name: 'Yes, Create Bracket' }).click();
   };
   const review = async () => {
-    await admin.getByRole('button', { name: 'Publish Bracket', exact: true }).first().click();
+    await admin.getByRole('button', { name: 'Publish', exact: true }).click();
     const dialog = admin.getByRole('dialog', { name: 'Publish Bracket', exact: true });
     await dialog.getByRole('button', { name: 'Use a custom game' }).click();
     await dialog.getByLabel('Custom game title').fill(game);

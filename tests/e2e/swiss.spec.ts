@@ -38,7 +38,7 @@ test('Swiss setup, scoring, publication and viewer standings work at both widths
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 
   await scheduleDraft(page);
-  await page.getByRole('button', { name: 'Publish Bracket', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
   const publish = page.getByRole('dialog', { name: 'Publish Bracket', exact: true });
   await publish.getByRole('button', { name: 'Use a custom game' }).click();
   await publish.getByLabel('Custom game title').fill(`QA Swiss ${info.project.name}`);

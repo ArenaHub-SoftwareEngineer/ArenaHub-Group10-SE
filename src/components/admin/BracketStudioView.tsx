@@ -26,7 +26,9 @@ import { swissRoundCount } from '../../lib/formats/swiss';
 import { BracketAIDraft } from './bracket-studio/BracketAIDraft';
 import { duplicateMessage, duplicateNames, teamNameProblem } from '../../lib/teamNames';
 import { LiveBoard, type NewGame } from './bracket-studio/LiveBoard';
-import { ChevronLeft } from '../ui/Icons';
+import { ChevronLeft, Radio } from '../ui/Icons';
+import './adminPoster.css';
+import './bracket-studio/studioEditor.css';
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
@@ -614,105 +616,98 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
       {view === 'home' ? <LiveBoard live={publishedBrackets} drafts={drafts}
         working={currentDraft && currentDraft !== loadedBracket.current ? currentDraft : null}
         onNew={startNewBracket} onContinue={() => setView('editor')} onEdit={requestBracket}
-        onRemove={setBracketToUnpublish} onDeleteDraft={setDraftToDelete} /> : <>
+        onRemove={setBracketToUnpublish} onDeleteDraft={setDraftToDelete} /> : <div className="adp bse">
       <button type="button" className="studio-back" onClick={() => setView('home')}>
         <ChevronLeft size={16} aria-hidden="true" /> All brackets
       </button>
-      {/* ── Top Header ── */}
-      <header className="studio-header">
-        <div>
-          <h1>Bracket Studio</h1>
-          <p>Create a tournament bracket, edit matches, and publish it for spectators.</p>
-        </div>
-
-        <div className="studio-actions">
-          <button
-            onClick={() => currentDraft && setShowConfirmDiscard(true)}
-            disabled={!currentDraft}
-            className="arena-outline"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Clear canvas</span>
-          </button>
-
-          {/* Feedback & Specs Inspector Button */}
-          <button
-            onClick={() => {
-              if (!currentDraft) return;
-              const staged = /swiss|round robin/i.test(currentDraft.format);
-              const treeSize = staged ? currentDraft.teamsCount : Math.max(2, Math.pow(2, Math.ceil(Math.log2(currentDraft.teamsCount))));
-              const byesCount = Math.max(0, treeSize - currentDraft.teamsCount);
-              setGenerationFeedback({
-                source: 'ai',
-                draft: currentDraft,
-                teams: currentDraft.teams || [],
-                teamCount: currentDraft.teamsCount,
-                treeSize,
-                byesCount,
-                format: currentDraft.format,
-                matchFormat: currentDraft.matchFormat || 'Bo3',
-                explanation: staged ? `${currentDraft.teamsCount} teams play ${currentDraft.format === 'Swiss' ? swissRoundCount(currentDraft.teamsCount) : currentDraft.teamsCount - 1 + currentDraft.teamsCount % 2} rounds. ${currentDraft.format === 'Swiss' ? 'Pairings are drawn after the previous round finishes.' : 'Every team meets every opponent once.'}` : `Active tournament bracket with ${currentDraft.teamsCount} teams accommodated in an ${treeSize}-slot tree.`,
-              });
-              setShowFeedbackModal(true);
-            }}
-            disabled={!currentDraft}
-            className="arena-outline"
-            title="Inspect bracket specifications & feedback module"
-          >
-            <FileText size={16} />
-            <span>Bracket details</span>
-          </button>
-
-          <button type="button" className="arena-outline" onClick={requestSaveDraft}
-            disabled={!currentDraft || currentDraft === loadedBracket.current}>
-            <Check size={16} aria-hidden="true" /> Save draft
-          </button>
-
-          <button
-            onClick={() => currentDraft && requestPublish(currentDraft)}
-            disabled={!currentDraft}
-            className="arena-primary"
-          >
-            <Check className="w-4 h-4 stroke-[2.5]" />
-            <span>Publish Bracket</span>
-          </button>
-        </div>
-      </header>
-
       {(() => {
-        const published = Boolean(currentDraft && currentDraft.status === 'published' && currentDraft === loadedBracket.current);
-        const steps = [
-          { label: 'Build', hint: 'Prompt, manual setup or roster', done: Boolean(currentDraft) },
-          { label: 'Edit and schedule', hint: 'Names, scores, series and times', done: published },
-          { label: 'Publish', hint: 'Spectators see it live', done: published },
-        ];
-        const current = !currentDraft ? 0 : published ? 3 : 1;
-        return <ol className="studio-steps" aria-label="Bracket progress">
-          {steps.map((step, index) => <li key={step.label} className={step.done ? 'is-done' : index === current ? 'is-current' : undefined} aria-current={index === current ? 'step' : undefined}>
-            <span className="studio-step-dot" aria-hidden="true">{step.done ? <Check size={14} strokeWidth={3} /> : index + 1}</span>
-            <span><strong>{step.label}</strong><small>{step.hint}</small></span>
-          </li>)}
-        </ol>;
-      })()}
+        // One header that says what this bracket is, and one panel that says what to do next.
+        const unsaved = Boolean(currentDraft && currentDraft !== loadedBracket.current);
+        const state: 'new' | 'live' | 'live-changed' | 'draft' | 'unsaved' = !currentDraft ? 'new'
+          : previouslyPublished ? (unsaved ? 'live-changed' : 'live')
+          : unsaved ? 'unsaved' : 'draft';
+        const word = state === 'new' ? 'New' : state.startsWith('live') ? 'Live' : 'Draft';
+        const stepAt = state === 'new' ? 0 : state.startsWith('live') ? 3 : 1;
+        const status = {
+          new: { tone: 'is-muted', pill: 'Empty canvas', title: 'Build the bracket first.', hint: 'Use a prompt, set it up by hand, or upload a team list below.' },
+          draft: { tone: 'is-warning', pill: 'Not live', title: 'Spectators can’t see this yet.', hint: scheduleMissing ? `Give ${scheduleMissing} ${scheduleMissing === 1 ? 'match' : 'matches'} a time, then publish.` : 'Everything is scheduled. Publish when ready.' },
+          unsaved: { tone: 'is-warning', pill: 'Unsaved', title: 'You have changes that aren’t saved.', hint: 'Save a draft to keep them, or publish to show spectators.' },
+          live: { tone: 'is-live', pill: 'Live', title: 'Spectators see this bracket now.', hint: 'Change a score, name or time below, then press Update live.' },
+          'live-changed': { tone: 'is-warning', pill: 'Changes not live', title: 'Spectators still see the old version.', hint: 'Press Update live to show your changes.' },
+        }[state];
+        return <>
+          <header className="adp-head bse-head">
+            <span className="adp-giant" aria-hidden="true">Studio</span>
+            <div className="adp-title">
+              <h1>{word} <span className="is-thin">bracket</span></h1>
+              <p>{currentDraft ? <>{currentDraft.title} · {currentDraft.teamsCount} teams · {currentDraft.matchFormat}</> : 'Pick how to start below. Nothing is shown to spectators until you publish.'}</p>
+            </div>
+            {currentDraft && <div className="adp-head-actions">
+              <button type="button" className="arena-outline" onClick={() => {
+                const staged = /swiss|round robin/i.test(currentDraft.format);
+                const treeSize = staged ? currentDraft.teamsCount : Math.max(2, Math.pow(2, Math.ceil(Math.log2(currentDraft.teamsCount))));
+                setGenerationFeedback({
+                  source: 'ai',
+                  draft: currentDraft,
+                  teams: currentDraft.teams || [],
+                  teamCount: currentDraft.teamsCount,
+                  treeSize,
+                  byesCount: Math.max(0, treeSize - currentDraft.teamsCount),
+                  format: currentDraft.format,
+                  matchFormat: currentDraft.matchFormat || 'Bo3',
+                  explanation: staged ? `${currentDraft.teamsCount} teams play ${currentDraft.format === 'Swiss' ? swissRoundCount(currentDraft.teamsCount) : currentDraft.teamsCount - 1 + currentDraft.teamsCount % 2} rounds. ${currentDraft.format === 'Swiss' ? 'Pairings are drawn after the previous round finishes.' : 'Every team meets every opponent once.'}` : `Active tournament bracket with ${currentDraft.teamsCount} teams accommodated in an ${treeSize}-slot tree.`,
+                });
+                setShowFeedbackModal(true);
+              }}>
+                <FileText size={16} aria-hidden="true" /> Details
+              </button>
+              <button type="button" className="arena-outline" onClick={() => setShowConfirmDiscard(true)}>
+                <Trash2 size={16} aria-hidden="true" /> Clear canvas
+              </button>
+            </div>}
+          </header>
 
-      {previouslyPublished && currentDraft && <div className="studio-live-banner" role="status">
-        <span className="adp-pill is-live" style={{ '--tone': 'var(--live)', '--tone-border': 'rgb(233 25 22 / .45)' } as React.CSSProperties}><i className="lbd-live-dot" /> Live</span>
-        <span><strong>Spectators can see this bracket.</strong><small>{currentDraft === loadedBracket.current ? 'No changes yet.' : 'Press Update live to show your changes.'}</small></span>
-        <span className="studio-row-actions">
-          <button type="button" className="arena-primary" disabled={currentDraft === loadedBracket.current || updatingLive} onClick={() => void handleUpdateLive()}>
-            {updatingLive ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />} Update live
-          </button>
-          <button type="button" className="arena-outline arena-danger-text" onClick={() => {
-            const live = publishedBrackets.find(bracket => bracket.id === currentDraft.id);
-            if (live) setBracketToUnpublish(live);
-          }}><Trash2 size={15} aria-hidden="true" /> Remove from live</button>
-        </span>
-      </div>}
+          <section className={`bse-status ${status.tone}`} aria-label="Bracket status">
+            <ol className="bse-track" aria-label="Steps">
+              {['Build', 'Edit and schedule', 'Publish'].map((label, index) => {
+                const done = index < stepAt;
+                return <li key={label} className={done ? 'is-done' : index === stepAt ? 'is-current' : undefined} aria-current={index === stepAt ? 'step' : undefined}>
+                  <span aria-hidden="true">{done ? <Check size={13} strokeWidth={3} /> : index + 1}</span>{label}
+                </li>;
+              })}
+            </ol>
+            {state !== 'new' && <div className="bse-status-main">
+              <span className={`adp-pill ${status.tone}`}>{status.tone === 'is-live' && <i className="lbd-live-dot" />}{status.pill}</span>
+              <span className="bse-status-text"><strong>{status.title}</strong><small>{status.hint}</small></span>
+              <span className="bse-status-actions">
+                {(state === 'draft' || state === 'unsaved') && <>
+                  <button type="button" className="arena-outline" onClick={requestSaveDraft} disabled={!unsaved}>
+                    <Check size={16} aria-hidden="true" /> Save draft
+                  </button>
+                  <button type="button" className="arena-primary" onClick={() => currentDraft && requestPublish(currentDraft)}>
+                    <Radio size={16} aria-hidden="true" /> Publish
+                  </button>
+                </>}
+                {state.startsWith('live') && <>
+                  <button type="button" className="arena-outline arena-danger-text" onClick={() => {
+                    const live = currentDraft && publishedBrackets.find(bracket => bracket.id === currentDraft.id);
+                    if (live) setBracketToUnpublish(live);
+                  }}><Trash2 size={15} aria-hidden="true" /> Remove from live</button>
+                  <button type="button" className="arena-primary" disabled={state === 'live' || updatingLive} onClick={() => void handleUpdateLive()}>
+                    {updatingLive ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />} Update live
+                  </button>
+                </>}
+              </span>
+            </div>}
+          </section>
+        </>;
+      })()}
 
       <div className="studio-top is-solo">
         <details className="studio-builder studio-build" open={!currentDraft}>
           <summary>
-            <span><strong>Build settings</strong><small>Start from a prompt, set up manually, or upload a roster.</small></span>
+            <span className="bse-sum-num" aria-hidden="true">1</span>
+            <span><strong>{currentDraft ? 'Start over' : 'Build the bracket'}</strong><small>{currentDraft ? 'Replace this bracket with a new one from a prompt, a setup or a team list.' : 'Describe it, set it up by hand, or upload a team list.'}</small></span>
             <ChevronDown size={18} />
           </summary>
           <div className="studio-builder-body">
@@ -832,7 +827,8 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
 
       <div className="studio-workspace">
       {currentDraft && <details className="studio-builder schedule-section" ref={schedulePanel}>
-        <summary><span><strong>Draft schedule</strong><small>{scheduleMissing ? `${scheduleMissing} ${scheduleMissing === 1 ? 'match needs' : 'matches need'} a date and start time` : 'All playable matches are scheduled'}</small></span><ChevronDown size={18} /></summary>
+        <summary><span className="bse-sum-num" aria-hidden="true">2</span><span><strong>Match times</strong><small>Set the date and start time of every match in one list.</small></span>
+          <span className={`adp-pill ${scheduleMissing ? 'is-warning' : 'is-success'}`}>{scheduleMissing ? `${scheduleMissing} need a time` : 'All set'}</span><ChevronDown size={18} /></summary>
         <div className="studio-builder-body">
           <StreamScheduleEditor key={currentDraft.id} game={{ id: currentDraft.gameId, name: currentDraft.gameName }}
             matches={currentDraft.matches.filter(isScheduleMatch)} includeStarted={!previouslyPublished}
@@ -894,25 +890,16 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
                       </button>
                     </div>
                   )}
-
-                  <span className="studio-board-badge">
-                    {currentDraft !== loadedBracket.current ? 'Unsaved changes' : currentDraft.status === 'published' ? 'Published copy' : 'Saved draft'}
-                  </span>
                 </div>
-
-                {/* Right toolbar: team count info */}
-                <div className="studio-board-meta">
-                  <span>
-                    {currentDraft.teamsCount} teams · {currentDraft.matchFormat}
-                  </span>
-                </div>
+                <span className="studio-board-meta">{currentDraft.format} · {currentDraft.teamsCount} teams</span>
               </div>
 
-              <ol className="ah-steps studio-board-steps">
-                <li>Pick each round’s series length (Bo1 to Bo7) before play. It locks once a match in that round starts.</li>
-                <li>Rename first-round teams by clicking their names. Use − and + beside a score to record game wins; the winner is ticked and moves on.</li>
-                <li>Select a match’s top strip to set its time, stream and details.</li>
-              </ol>
+              <ul className="bse-hints" aria-label="How to edit">
+                <li><kbd>Name</kbd> Click a team to rename it</li>
+                <li><kbd>−</kbd><kbd>+</kbd> Score games, the winner moves on</li>
+                <li><kbd>Top strip</kbd> Time, stream and details</li>
+                <li><kbd>Bo1–Bo7</kbd> Series per round, locks once it starts</li>
+              </ul>
 
               <StudioBracketBoard
                 matches={currentDraft.matches}
@@ -938,7 +925,7 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
         </div>
       </div>
 
-      </>}
+      </div>}
 
       <ConfirmModal isOpen={draftToDelete !== null} title="Delete saved draft?"
         description={`Delete “${draftToDelete?.title || 'this draft'}” from your account?${deletingOpenDraft ? ' The open draft and its unsaved changes will also close.' : ''} Published brackets stay available.`}

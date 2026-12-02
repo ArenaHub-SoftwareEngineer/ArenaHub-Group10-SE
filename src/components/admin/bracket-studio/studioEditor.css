@@ -1,0 +1,64 @@
+/*
+ * Bracket Studio editor (#/admin/bracket-studio, editor view). Same poster system as the Brackets home
+ * (adminPoster.css + liveBoard.css): giant outlined word, black uppercase title with a thin word,
+ * one status panel that says where the bracket is and the one thing to do next.
+ * Rules kept: full 1px borders with a -soft tint, no left accent bars, no glows, block buttons use --radius-btn.
+ */
+
+.app-shell .bse { gap: clamp(14px, 1.6vw, 20px); }
+.app-shell .bse-head .adp-title p { max-width: 70ch; overflow-wrap: anywhere; }
+
+/* ---------- Status panel ---------- */
+.app-shell .bse-status {
+  display: grid; gap: 14px; padding: 16px 18px; border-radius: 18px;
+  border: 1px solid var(--tone-border, var(--border)); background: color-mix(in srgb, var(--tone-soft, transparent) 35%, var(--surface));
+  animation: adp-rise .6s .05s var(--adp-ease) both;
+}
+.app-shell .bse-status-main { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
+.app-shell .bse-status-main > .adp-pill { flex: none; height: 30px; padding: 0 12px; font-weight: 800; }
+.app-shell .bse-status-text { display: grid; gap: 2px; flex: 1 1 260px; min-width: 0; }
+.app-shell .bse-status-text strong { color: var(--text-primary); font-size: clamp(17px, 1.6vw, 21px); font-weight: 900; letter-spacing: -.02em; line-height: 1.2; }
+.app-shell .bse-status-text small { color: var(--text-secondary); font-size: var(--fs-sm); }
+.app-shell .bse-status-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+
+/* Step track: three small numbered steps, done = green tick, current = brand. */
+.app-shell .bse-track { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; padding: 0 0 14px; list-style: none; border-bottom: 1px solid var(--border); }
+.app-shell .bse-track li { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 700; }
+.app-shell .bse-track li + li::before { content: ""; width: clamp(16px, 4vw, 48px); height: 1px; margin-right: 6px; background: var(--border-strong); }
+.app-shell .bse-track li > span {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  border: 1px solid var(--border-strong); color: var(--text-secondary); font-size: 11px; font-weight: 800;
+}
+.app-shell .bse-track li.is-done { color: var(--text-secondary); }
+.app-shell .bse-track li.is-done > span { border-color: transparent; background: var(--success); color: #05210f; }
+.app-shell .bse-track li.is-current { color: var(--text-primary); }
+.app-shell .bse-track li.is-current > span { border-color: transparent; background: var(--brand); color: var(--on-brand); }
+
+/* ---------- Fold-out sections (Build, Match times) ---------- */
+.app-shell .bse .studio-builder { border-radius: 16px; }
+.app-shell .bse .studio-builder > summary { gap: 14px; }
+.app-shell .bse .studio-builder > summary > span:nth-child(2) { flex: 1; min-width: 0; }
+.app-shell .bse .studio-builder > summary .adp-pill { flex: none; }
+.app-shell .bse-sum-num {
+  display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%;
+  border: 1px solid var(--border-strong); color: var(--text-primary); font-size: var(--fs-md); font-weight: 900;
+}
+.app-shell .bse .studio-builder[open] .bse-sum-num { border-color: transparent; background: var(--brand); color: var(--on-brand); }
+
+/* ---------- Board ---------- */
+.app-shell .bse .studio-board { border-radius: 18px; }
+.app-shell .bse .studio-board-name { font-weight: 900; letter-spacing: -.02em; }
+.app-shell .bse-hints { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 14px; padding: 0; list-style: none; }
+.app-shell .bse-hints li {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 6px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-soft, var(--surface)); color: var(--text-secondary); font-size: var(--fs-xs); font-weight: 600;
+}
+.app-shell .bse-hints kbd { height: 22px; font-family: inherit; font-weight: 800; }
+/* The New state has only the step track, so it needs no divider under it. */
+.app-shell .bse-track:last-child { padding-bottom: 0; border-bottom: 0; }
+
+@media (max-width: 720px) {
+  .app-shell .bse-status-actions { width: 100%; margin-left: 0; }
+  .app-shell .bse-status-actions > * { flex: 1; justify-content: center; }
+  .app-shell .bse-track li + li::before { width: 12px; }
+}
