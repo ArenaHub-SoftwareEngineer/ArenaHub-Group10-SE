@@ -1,7 +1,7 @@
 import { createUserWithEmailAndPassword, sendEmailVerification, updateProfile } from 'firebase/auth';
 import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from './firebase';
-import { CAMPUS_NAME, hasCampusEmail, pendingSpectatorInvite, checkSpectatorInvite } from './campusAccess';
+import { CAMPUS_NAME, hasCampusEmail, pendingSpectatorInvite, checkSpectatorInvite, claimSpectatorInvite } from './campusAccess';
 import { CAMPUS_SHORT_NAME } from './institution';
 import { composeName, nameInitials, tidyName, validateAuthFields, type NameParts } from './authValidation';
 import { sendWithReturn } from './emailLinks';
@@ -26,6 +26,8 @@ export async function registerEmailAccount(email: string, password: string, name
     if (existing.exists()) tx.update(profile, fields);
     else tx.set(profile, { ...fields, uid: user.uid, role: 'user', status: 'active', joinedAt: serverTimestamp() });
   });
+  // Keep the invite with the account, so admission still works when the verification link opens a new tab later.
+  if (!hasCampusEmail(normalizedEmail)) await claimSpectatorInvite(user);
   let verificationSent = false;
   try { await sendWithReturn(settings => sendEmailVerification(user, settings), 'verified'); verificationSent = true; } catch { /* The account exists. The verification screen offers a real resend. */ }
   return { user, verificationSent };

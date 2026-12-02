@@ -253,7 +253,7 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
     </Modal>
     <Modal open={accountPanel === 'support'} title="Support" description="Find answers about matches, accounts, and fair play."
       className="account-dialog" onClose={() => setAccountPanel(null)}>
-      <SupportPage inDialog onNavigate={tab => {
+      <SupportPage inDialog guest={guestViewer} admin={appShell === 'admin'} onNavigate={tab => {
         setAccountPanel(null);
         if (appShell === 'admin') setAdminTab(tab);
         else setSpectatorTab(tab);
@@ -303,7 +303,7 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
             />
           )}
           {adminTab === 'teams' && <TeamsManager events={monitorEvents} />}
-          {adminTab === 'support' && <SupportPage onNavigate={setAdminTab} />}
+          {adminTab === 'support' && <SupportPage admin onNavigate={setAdminTab} />}
           {adminTab === 'settings' && <PreferencesPage user={currentUser} onSignIn={onSignIn} />}
           {adminTab === 'match-monitor' && <MatchMonitorView brackets={monitorEvents} facilitator={isFacilitator} manage={['admin', 'organizer', 'school-admin'].includes(currentUser.role)} />}
           {adminTab === 'users' && <UsersView users={users} />}

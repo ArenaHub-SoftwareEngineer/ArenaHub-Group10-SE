@@ -85,6 +85,49 @@ service cloud.firestore {
       allow delete: if inviteIssuer() && resource.data.issuer == request.auth.uid
         && request.time >= resource.data.createdAt + duration.value(20, 'm');
     }
+    // The invite's issuer may still vouch for guests: active, and an admin has not switched off their invites.
+    function trustedIssuer(issuerId) {
+      let issuer = get(/databases/$(database)/documents/users/$(issuerId)).data;
+      return issuer.status == 'active' && (issuer.get('spectatorInviteApproved', true) != false || issuer.get('role', '') == 'admin')
+        && issuer.emailVerified == true && institutionalEmail(issuer.email);
+    }
+    // A personal-email guest claims the invite when signing up (before their email is verified), so admission can
+    // finish after the verification link, which often opens in a new tab after the 20-minute code has expired.
+    function personalSignIn() {
+      return signedIn() && !campusToken() && request.auth.token.get('email', '') is string
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') in ['google.com', 'password'];
+    }
+    match /spectatorClaims/{uid} {
+      allow get: if ownsProfile(uid) || isAdmin();
+      allow create, update: if ownsProfile(uid) && personalSignIn()
+        && request.resource.data.keys().hasOnly(['email', 'invite', 'issuer', 'claimedAt'])
+        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.claimedAt == request.time
+        && request.resource.data.invite is string
+        && exists(/databases/$(database)/documents/campusInvites/$(request.resource.data.invite))
+        && request.resource.data.issuer == get(/databases/$(database)/documents/campusInvites/$(request.resource.data.invite)).data.issuer
+        && validInvite(request.resource.data.invite,
+          get(/databases/$(database)/documents/campusInvites/$(request.resource.data.invite)).data);
+      allow delete: if false;
+    }
+    function inviteAdmission() {
+      let invite = request.resource.data.invite;
+      return exists(/databases/$(database)/documents/campusInvites/$(invite))
+        // Who vouched for this guest; must be the invite's own issuer.
+        && (!request.resource.data.keys().hasAny(['issuer'])
+          || request.resource.data.issuer == get(/databases/$(database)/documents/campusInvites/$(invite)).data.issuer)
+        && validInvite(invite, get(/databases/$(database)/documents/campusInvites/$(invite)).data);
+    }
+    // Admission from a claim made at sign-up: same email, same invite, within 7 days, and the issuer is still trusted.
+    function claimAdmission(uid) {
+      let claim = get(/databases/$(database)/documents/spectatorClaims/$(uid)).data;
+      return exists(/databases/$(database)/documents/spectatorClaims/$(uid))
+        && claim.email == request.auth.token.email.lower()
+        && claim.invite == request.resource.data.invite
+        && request.time < claim.claimedAt + duration.value(7, 'd')
+        && request.resource.data.get('issuer', claim.issuer) == claim.issuer
+        && trustedIssuer(claim.issuer);
+    }
     match /spectatorAdmissions/{uid} {
       allow get: if ownsProfile(uid) || isAdmin();
       allow list: if isAdmin();
@@ -93,11 +136,7 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.admittedAt == request.time
         && request.resource.data.invite is string
-        // Who vouched for this guest; must be the invite's own issuer.
-        && (!request.resource.data.keys().hasAny(['issuer'])
-          || request.resource.data.issuer == get(/databases/$(database)/documents/campusInvites/$(request.resource.data.invite)).data.issuer)
-        && validInvite(request.resource.data.invite,
-          get(/databases/$(database)/documents/campusInvites/$(request.resource.data.invite)).data);
+        && (inviteAdmission() || claimAdmission(uid));
     }
     // Legacy single-document stores, kept readable so a rollback still works. All writes use the collections below.
     match /arenahub/{legacy} {

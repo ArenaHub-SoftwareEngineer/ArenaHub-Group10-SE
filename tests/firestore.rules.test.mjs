@@ -169,3 +169,54 @@ test('verified campus students issue QR invitations without admin approval for e
   await assertFails(getDocs(collection(fakeAdmin, 'spectatorAdmissions')));
   await assertFails(getDoc(doc(fakeAdmin, 'users', 'other')));
 });
+
+test('a guest who signed up with a valid invite finishes admission after verifying, even once the code expired', async () => {
+  const student = db('other', { email: 'other@wmsu.edu.ph' });
+  const unverified = db('claimer', { email: 'claimer@example.com', email_verified: false, firebase: { sign_in_provider: 'password' } });
+  const verified = db('claimer', { email: 'claimer@example.com', firebase: { sign_in_provider: 'password' } });
+  const stranger = db('stranger', { email: 'stranger@example.com', firebase: { sign_in_provider: 'password' } });
+  const code = 'HJKMN23456';
+  await env.withSecurityRulesDisabled(async context => {
+    const store = context.firestore();
+    const { deleteDoc } = await import('firebase/firestore');
+    await deleteDoc(doc(store, 'studentInviteSlots', 'other'));
+    await updateDoc(doc(store, 'users', 'other'), { spectatorInviteApproved: deleteField(), email: 'other@wmsu.edu.ph', emailVerified: true, status: 'active' });
+    for (const uid of ['claimer', 'stranger']) await setDoc(doc(store, 'users', uid), { uid, email: `${uid}@example.com`, role: 'user', status: 'active', emailVerified: uid !== 'claimer' });
+  });
+  const batch = writeBatch(student);
+  batch.set(doc(student, 'studentInviteSlots', 'other'), { token: code, createdAt: serverTimestamp() });
+  batch.set(doc(student, 'campusInvites', code), { issuer: 'other', createdAt: serverTimestamp() });
+  await assertSucceeds(batch.commit());
+  const claim = (database, extra = {}) => setDoc(doc(database, 'spectatorClaims', 'claimer'), { email: 'claimer@example.com', invite: code, issuer: 'other', claimedAt: serverTimestamp(), ...extra });
+  // Campus accounts and forged issuers cannot claim; an unverified personal account can.
+  await assertFails(setDoc(doc(student, 'spectatorClaims', 'other'), { email: 'other@wmsu.edu.ph', invite: code, issuer: 'other', claimedAt: serverTimestamp() }));
+  await assertFails(claim(unverified, { issuer: 'someone-else' }));
+  await assertFails(claim(unverified, { invite: 'ZZZZZ22222' }));
+  await assertSucceeds(claim(unverified));
+  await assertFails(getDoc(doc(stranger, 'spectatorClaims', 'claimer')));
+  // The code expires and the student's slot rotates away; the claim still admits the verified guest.
+  await env.withSecurityRulesDisabled(async context => {
+    const store = context.firestore();
+    const { deleteDoc } = await import('firebase/firestore');
+    await deleteDoc(doc(store, 'campusInvites', code));
+    await setDoc(doc(store, 'studentInviteSlots', 'other'), { token: 'PQRST56789', createdAt: Timestamp.fromMillis(Date.now() - 60 * 60 * 1000) });
+  });
+  const admit = (database, uid, email, extra = {}) => setDoc(doc(database, 'spectatorAdmissions', uid), { email, invite: code, issuer: 'other', admittedAt: serverTimestamp(), ...extra });
+  await assertFails(admit(unverified, 'claimer', 'claimer@example.com'));
+  await assertFails(admit(stranger, 'stranger', 'stranger@example.com'));
+  await assertFails(admit(verified, 'claimer', 'claimer@example.com', { issuer: 'someone-else' }));
+  // An admin switching off the student's invites also stops their unfinished claims.
+  await env.withSecurityRulesDisabled(async context => updateDoc(doc(context.firestore(), 'users', 'other'), { spectatorInviteApproved: false }));
+  await assertFails(admit(verified, 'claimer', 'claimer@example.com'));
+  await env.withSecurityRulesDisabled(async context => updateDoc(doc(context.firestore(), 'users', 'other'), { spectatorInviteApproved: deleteField() }));
+  await assertSucceeds(admit(verified, 'claimer', 'claimer@example.com'));
+  await assertSucceeds(getDoc(doc(verified, 'tournaments', 'rules-t1')));
+  // A claim older than 7 days no longer admits.
+  await env.withSecurityRulesDisabled(async context => {
+    const store = context.firestore();
+    const { deleteDoc } = await import('firebase/firestore');
+    await deleteDoc(doc(store, 'spectatorAdmissions', 'claimer'));
+    await updateDoc(doc(store, 'spectatorClaims', 'claimer'), { claimedAt: Timestamp.fromMillis(Date.now() - 8 * 24 * 60 * 60 * 1000) });
+  });
+  await assertFails(admit(verified, 'claimer', 'claimer@example.com'));
+});
