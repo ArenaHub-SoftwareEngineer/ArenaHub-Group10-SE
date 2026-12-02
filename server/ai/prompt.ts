@@ -24,6 +24,9 @@ const PAGE = [
   '3. What do the records show, and what does that mean for the question? Compare, count or explain; do not just copy the records.',
   'Then answer. Your first sentence must answer the question directly ("Crimson Wolves won the MLBB Cup, beating Azure Hawks 3-1 in the final."). Follow with one to four sentences of the facts that support it or the reason behind it. Leave out records the question did not ask about.',
   'The viewer automatically sees tables and match cards built from the records your tools return, under your answer. Do not repeat a whole list or table in text.',
+  'When the question is about a bracket, call getBracket: the full live bracket is shown under your answer and every match in it can be opened. When it is about when, today, tomorrow or who plays next, call getSchedule (with the date if one is named): the live schedule is shown. When it is about standings or who is leading, call getStandings: the live table is shown.',
+  'With one of those live views shown, never list the matches or rows in text. Answer in one to three sentences with what matters most: the next match and its time, what is live now, who leads, or where a named team stands. Name the team, match number and time exactly as the records give them.',
+  'Prefer answering over asking. If the game or tournament is not named and there is more than one, answer for all of them briefly, or the one most likely meant, and say which.',
   'Use a small markdown table (at most 6 rows) only to compare a few items in a way the cards do not already show.',
 ];
 

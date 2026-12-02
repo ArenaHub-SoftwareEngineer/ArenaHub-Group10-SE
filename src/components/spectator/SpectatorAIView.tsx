@@ -8,7 +8,7 @@ import { AnswerBlocks } from './AnswerBlocks';
 import { ThinkingPanel } from './ThinkingPanel';
 import { AiModePicker, AllowanceMeter } from './AiModePicker';
 import './arenaAi.css';
-import { browserHistoryStorage, ChatHistory, ChatMessage, ChatThread, ChatReference, deleteThread, parseReferences, emptyHistory, historyKey, legacyKeys, loadHistory, modelHistory, pruneHistory, RetentionDays, saveHistory } from '../../lib/chatHistory';
+import { browserHistoryStorage, ChatHistory, ChatMessage, ChatThread, ChatReference, DEFAULT_RETENTION_DAYS, deleteThread, parseReferences, emptyHistory, historyKey, legacyKeys, loadHistory, modelHistory, pruneHistory, RetentionDays, saveHistory } from '../../lib/chatHistory';
 import { CleanFormattedText } from '../common/CleanFormattedText';
 import { ArenaMind, type MindState } from '../three/ArenaMind';
 import { ChatSync, type SyncStatus } from '../../lib/chatCloud';
@@ -23,6 +23,8 @@ interface SpectatorAIViewProps {
   sidebarOpen?: boolean; onToggleSidebar?: () => void; onOpenBrackets?: () => void;
   /** Opens the bracket or match an answer was checked against. */
   onOpenReference?: (ref: ChatReference) => void;
+  /** Opens the full schedule page (for one tournament, when given). Used by the live schedule inside answers. */
+  onOpenSchedule?: (bracketId?: string) => void;
   /** What the viewer was looking at before opening Arena AI; questions are answered about it. */
   focus?: AskFocus | null;
   onClearFocus?: () => void;
@@ -32,11 +34,14 @@ interface SpectatorAIViewProps {
   suggestions?: string[];
 }
 const VIEWER_SUGGESTIONS = ['Who plays next?', 'When is our next match?', 'Show the standings', 'Sino nanalo sa MLBB?'];
+const RETENTION_CHOICES: Array<{ days: RetentionDays; big: string; unit: string }> = [
+  { days: 30, big: '30', unit: 'days' }, { days: 90, big: '90', unit: 'days' }, { days: 180, big: '180', unit: 'days' }, { days: 0, big: 'Never', unit: 'until I delete' },
+];
 const retentionLabel = (days: RetentionDays) => days ? `Auto-delete after ${days} days` : 'Keep until I delete';
 const uid = () => crypto.randomUUID();
 const SYNC_LABEL: Record<SyncStatus, string> = { off: '', connecting: 'Connecting to your account…', synced: 'Synced to your account', saving: 'Saving to your account…', offline: 'Offline. Saved on this device', 'too-long': 'One chat is too long to sync' };
 
-export const SpectatorAIView: React.FC<SpectatorAIViewProps> = ({ currentUser, sidebarOpen: controlledSidebar, onToggleSidebar, onOpenBrackets, onOpenReference, focus, onClearFocus, headerActions, suggestions = VIEWER_SUGGESTIONS }) => {
+export const SpectatorAIView: React.FC<SpectatorAIViewProps> = ({ currentUser, sidebarOpen: controlledSidebar, onToggleSidebar, onOpenBrackets, onOpenReference, onOpenSchedule, focus, onClearFocus, headerActions, suggestions = VIEWER_SUGGESTIONS }) => {
   const userId = currentUser?.id || 'guest';
   const { showToast } = useToast();
   const [initial] = useState(() => {
@@ -247,7 +252,7 @@ export const SpectatorAIView: React.FC<SpectatorAIViewProps> = ({ currentUser, s
     setStorageError('');
     const removed = pendingPolicy.removed;
     setPolicyFeedback({
-      text: `Policy saved. ${retentionLabel(policyDays)}.${removed ? ` Removed ${removed} inactive conversation${removed === 1 ? '' : 's'}.` : ''}`,
+      text: `Saved. ${retentionLabel(policyDays)}.${removed ? ` Removed ${removed} inactive conversation${removed === 1 ? '' : 's'}.` : ''}`,
     });
   };
   const closeHistory = () => {
@@ -304,7 +309,7 @@ export const SpectatorAIView: React.FC<SpectatorAIViewProps> = ({ currentUser, s
         </section>)}
       </div>
       {data.threads.length > 1 && <button type="button" className="chat-history-clear" disabled={loading} onClick={() => setToDelete('all')}><Trash2 size={15} aria-hidden="true" />Delete all chats</button>}
-      <button type="button" className="chat-history-policy" onClick={openPolicy}><Settings2 size={16} /><span>History settings<small>{SYNC_LABEL[syncStatus] || retentionLabel(data.retentionDays)}</small></span></button>
+      <button type="button" className="chat-history-policy" onClick={openPolicy}><Settings2 size={16} aria-hidden="true" /><span>Chat history<small>{data.retentionDays ? `Deletes after ${data.retentionDays} quiet days` : 'Kept until you delete'}{syncStatus === 'offline' || syncStatus === 'too-long' ? ` · ${SYNC_LABEL[syncStatus]}` : ''}</small></span></button>
     </aside>
     <section className="chat-conversation" aria-label="Arena AI conversation">
       <header className="chat-header">
@@ -327,7 +332,7 @@ export const SpectatorAIView: React.FC<SpectatorAIViewProps> = ({ currentUser, s
               ? <ThinkingPanel steps={message.steps || []} thinking={message.thinking} working={message.status === 'writing' && !message.text} thoughtMs={message.thoughtMs} startedAt={message.timestamp} /> : null}
             {message.text ? <CleanFormattedText text={message.text} isStreaming={message.status === 'writing'} />
               : message.status === 'writing' && (!message.mode || message.mode === 'quick') ? <span className="chat-writing"><LoaderCircle size={15} className="animate-spin" /> Writing a response…</span> : null}
-            {!!message.blocks?.length && <AnswerBlocks blocks={message.blocks} />}
+            {!!message.blocks?.length && <AnswerBlocks blocks={message.blocks} nav={{ onOpenReference: onOpenReference && (ref => onOpenReference({ label: '', ...ref })), onOpenSchedule }} />}
             {message.status !== 'writing' && !!message.references?.length && <details className="chat-references">
               <summary><ChevronDown size={14} aria-hidden="true" className="chat-references-chevron" />Sources ({message.references.length})</summary>
               <p>{message.references.map((ref, i) => <React.Fragment key={`${ref.bracketId}-${ref.matchId}-${i}`}>
@@ -338,21 +343,43 @@ export const SpectatorAIView: React.FC<SpectatorAIViewProps> = ({ currentUser, s
             {message.status !== 'writing' && <div className="chat-response-actions"><button className="quiet-icon-button" aria-label="Copy response" data-tooltip={copied === message.id ? 'Copied' : 'Copy'} onClick={async () => { try { await navigator.clipboard.writeText(message.text); setCopied(message.id); window.setTimeout(() => setCopied(null), 1600); } catch { showToast('Copy is unavailable. Select the response text to copy it.', 'error'); } }}>{copied === message.id ? <Check size={16} /> : <Copy size={16} />}</button>{message.source && message.status === 'complete' && userId !== 'guest' && <>
               <button className={`quiet-icon-button${message.rating === 'up' ? ' is-chosen' : ''}`} disabled={!!message.rating} aria-pressed={message.rating === 'up'} aria-label="Helpful answer" data-tooltip={message.rating ? 'Rated' : 'Helpful'} onClick={() => void rate(message, 'up')}><ThumbsUp size={15} /></button>
               <button className={`quiet-icon-button${message.rating === 'down' ? ' is-chosen' : ''}`} disabled={!!message.rating} aria-pressed={message.rating === 'down'} aria-label="Not helpful answer" data-tooltip={message.rating ? 'Rated' : 'Not helpful: staff see the question and answer'} onClick={() => void rate(message, 'down')}><ThumbsDown size={15} /></button>
-            </>}{index === messages.length - 1 && <button className="quiet-icon-button" disabled={loading} aria-label="Retry response" data-tooltip="Retry" onClick={() => void retry(message)}><RotateCcw size={16} /></button>}<small>{message.status === 'stopped' ? 'Stopped' : message.status === 'error' ? 'Response unavailable' : message.source || 'Saved response'}</small>{message.cached && message.status === 'complete' && <span className="chat-reused" title="Someone asked this recently and the records have not changed, so the same answer was reused. It did not use your allowance.">Reused answer</span>}{onOpenBrackets && /bracket/i.test(message.text) && <button className="chat-text-link" onClick={onOpenBrackets}>Open bracket studio <ArrowUpRight size={14} aria-hidden="true" /></button>}</div>}
+            </>}{index === messages.length - 1 && <button className="quiet-icon-button" disabled={loading} aria-label="Retry response" data-tooltip="Retry" onClick={() => void retry(message)}><RotateCcw size={16} /></button>}<small>{message.status === 'stopped' ? 'Stopped' : message.status === 'error' ? 'Response unavailable' : message.source || 'Saved response'}</small>{message.cached && message.status === 'complete' && <span className="chat-reused" title="Someone asked this recently and the records have not changed, so the same answer was reused. It did not use your allowance.">Reused answer</span>}{onOpenBrackets && /bracket/i.test(message.text) && !message.blocks?.some(b => b.kind === 'bracket') && <button className="chat-text-link" onClick={onOpenBrackets}>Open bracket studio <ArrowUpRight size={14} aria-hidden="true" /></button>}</div>}
           </div>}
         </article>)}<div ref={end} /></div>}
       </div>
       <div className="chat-composer-area">{focus && <p className="chat-focus" role="status"><span>Thinking about:</span> <strong>{focus.label}</strong>{onClearFocus && <button type="button" className="quiet-icon-button" aria-label={`Stop asking about ${focus.label}`} data-tooltip="Ask about everything" onClick={onClearFocus}><X size={13} /></button>}</p>}<form className="chat-composer" onSubmit={event => { event.preventDefault(); void send(); }}><textarea ref={composer} className="chat-input" aria-label="Message Arena AI" value={input} maxLength={4000} rows={2} placeholder="Ask Arena anything…" onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} /><footer><div className="chat-composer-tools"><AiModePicker mode={mode} onChange={setMode} allowance={allowance} disabled={loading} /><AllowanceMeter allowance={allowance} /></div>{loading ? <button type="button" className="chat-send is-stop" aria-label="Stop response" data-tooltip="Stop response" data-tooltip-align="end" onClick={() => request.current?.controller.abort()}><span /></button> : <button className="chat-send" type="submit" disabled={!input.trim()} aria-label="Send message" data-tooltip="Send message" data-tooltip-align="end"><ArrowUp size={18} /></button>}</footer></form><p className="chat-footnote">Answers come from the published records. English or Filipino.</p></div>
     </section>
-    <Modal open={policyOpen} title="Your history, your choice." description="One history for Arena AI, on every device you sign in to." onClose={() => setPolicyOpen(false)}>
-      <form className="module-form" onSubmit={event => { event.preventDefault(); applyPolicy(); }}><label>Automatically delete inactive chats<select aria-label="History retention" value={policyDays} onChange={event => { setPolicyDays(Number(event.target.value) as RetentionDays); setPolicyFeedback(null); }}><option value="30">After 30 days without a new message</option><option value="90">After 90 days without a new message</option><option value="180">After 180 days without a new message</option><option value="0">Keep until I delete</option></select></label>
-        <div className="history-policy-copy"><p>The timer starts from the last message sent or received. Opening or reading a chat does not extend it.</p><p>Cleanup runs when Arena AI opens, when you return to it, and every minute while it is open. If it is closed, expired chats are removed the next time you open it.</p><p>Chats sync to your account, and only you can open them. Staff cannot read them. Your 50 most recent chats appear on a new device. This browser also keeps a copy after you sign out, so delete chats you do not want left on a shared computer.</p><p>Long conversations stay in history even when only recent messages are used to answer. This policy covers ArenaHub’s saved copy; the online AI provider has its own retention policy.</p></div>
-        {pendingPolicy.removed > 0 && <p className="module-error" role="alert">Applying this policy will permanently remove {pendingPolicy.removed} inactive conversation{pendingPolicy.removed === 1 ? '' : 's'} now. Download them first if you want a copy.</p>}
-        <div className="history-data-actions"><button type="button" className="chat-text-link" onClick={exportChats}><Download size={15} /> Download chats</button><button type="button" disabled={loading || (!data.threads.length && canSave.current)} className="chat-text-link danger" onClick={() => { setPolicyOpen(false); setToDelete('all'); }}>Delete all chats</button></div>
+    <Modal open={policyOpen} title="Chat history" description="Saved to your account and synced to every device you sign in to. Only you can read it; staff cannot." onClose={() => setPolicyOpen(false)} className="history-dialog">
+      <form className="history-form" onSubmit={event => { event.preventDefault(); applyPolicy(); }}>
+        <p className="history-stats"><span><b>{data.threads.length}</b> chat{data.threads.length === 1 ? '' : 's'} saved</span>{SYNC_LABEL[syncStatus] && <span className={`history-sync is-${syncStatus}`}>{SYNC_LABEL[syncStatus]}</span>}</p>
+        <fieldset className="history-keep">
+          <legend>Delete a chat when it has had no new message for</legend>
+          <div className="history-keep-options" role="radiogroup" aria-label="History retention">
+            {RETENTION_CHOICES.map(choice => <label key={choice.days} className={policyDays === choice.days ? 'is-chosen' : undefined}>
+              <input type="radio" name="history-retention" value={choice.days} checked={policyDays === choice.days} onChange={() => { setPolicyDays(choice.days); setPolicyFeedback(null); }} />
+              <b>{choice.big}</b><span>{choice.unit}</span>{choice.days === DEFAULT_RETENTION_DAYS && <small>Default</small>}
+            </label>)}
+          </div>
+          <p className="history-hint">Counted from the last message. Opening or reading a chat does not reset it.</p>
+        </fieldset>
+        {pendingPolicy.removed > 0 && <p className="module-error" role="alert">Saving deletes {pendingPolicy.removed} older chat{pendingPolicy.removed === 1 ? '' : 's'} now. Download them first if you want a copy.</p>}
+        <details className="history-more">
+          <summary><ChevronDown size={14} aria-hidden="true" />How your history is kept</summary>
+          <ul>
+            <li>A new device shows your 50 most recent chats.</li>
+            <li>This browser keeps a copy after you sign out. On a shared computer, delete your chats before you leave.</li>
+            <li>Old chats are cleared when Arena AI opens, and every minute while it is open.</li>
+            <li>Long chats stay saved in full, but only the latest messages are used to answer. The online AI provider has its own retention policy.</li>
+          </ul>
+        </details>
+        <div className="history-data">
+          <button type="button" className="history-data-button" onClick={exportChats}><Download size={16} aria-hidden="true" /><span>Download my chats<small>A .json file of every saved chat</small></span></button>
+          <button type="button" className="history-data-button is-danger" disabled={loading || (!data.threads.length && canSave.current)} onClick={() => { setPolicyOpen(false); setToDelete('all'); }}><Trash2 size={16} aria-hidden="true" /><span>Delete all chats<small>From this device and your account</small></span></button>
+        </div>
         {policyFeedback && <p className={policyFeedback.error ? 'module-error' : 'settings-notice'} role={policyFeedback.error ? 'alert' : 'status'}>{policyFeedback.text}</p>}
         <footer className="dialog-actions">
           <button type="button" className="arena-outline" onClick={() => setPolicyOpen(false)}>{policyFeedback && !policyFeedback.error ? 'Done' : 'Cancel'}</button>
-          {(!policyFeedback || policyFeedback.error) && <button className="arena-primary" type="submit" disabled={loading || !canSave.current}>{pendingPolicy.removed ? `Apply and delete ${pendingPolicy.removed} chats` : 'Save policy'}</button>}
+          {(!policyFeedback || policyFeedback.error) && <button className="arena-primary" type="submit" disabled={loading || !canSave.current || (policyDays === data.retentionDays && !pendingPolicy.removed)}>{pendingPolicy.removed ? `Save and delete ${pendingPolicy.removed}` : 'Save'}</button>}
         </footer>
       </form>
     </Modal>

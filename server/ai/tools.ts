@@ -129,14 +129,14 @@ export function buildTools(ctx: ToolContext): Tool[] {
           if (!m) continue;
           const roster = (t?: Team) => t ? { team: t.name, college: t.collegeCode, players: (t.players || []).slice(0, 12).map(p => ({ ign: p.ign, role: p.role || '' })) } : null;
           const mvp = typeof m.mvp === 'object' && m.mvp ? { ign: m.mvp.ign, role: m.mvp.role, team: m.mvp.teamCode } : null;
-          return { data: { tournament: b.title, game: b.gameName, match: matchView(m, today), rosters: [roster(m.team1), roster(m.team2)].filter(Boolean), timeline: sortedTimeline(m.timelineEvents || []).slice(-20).map(e => ({ time: e.time, type: e.type || '', team: e.team || '', text: e.text })), mvp }, references: [ref(b, m)] };
+          return { data: { bracketId: b.id, tournament: b.title, game: b.gameName, match: matchView(m, today), rosters: [roster(m.team1), roster(m.team2)].filter(Boolean), timeline: sortedTimeline(m.timelineEvents || []).slice(-20).map(e => ({ time: e.time, type: e.type || '', team: e.team || '', text: e.text })), mvp }, references: [ref(b, m)] };
         }
         return { data: { error: 'No published match has that id.' }, references: [] };
       }),
     tool({ name: 'getLiveMatches', description: 'Every match that is live right now, with the current (not final) score.', parameters: object({ game: gameParam }) },
       z.object({ game }), ({ game }) => {
         const live = inGame(game).flatMap(b => scheduleMatches(b).filter(m => playable(m) && m.status === 'live').map(m => ({ b, m })));
-        return { data: live.map(({ b, m }) => ({ tournament: b.title, game: b.gameName, ...matchView(m, today) })), references: live.map(({ b, m }) => ref(b, m)) };
+        return { data: live.map(({ b, m }) => ({ bracketId: b.id, tournament: b.title, game: b.gameName, ...matchView(m, today) })), references: live.map(({ b, m }) => ref(b, m)) };
       }),
     tool({ name: 'getSchedule', description: 'Upcoming matches in date and time order (Manila time). Optionally one game or one date (YYYY-MM-DD).', parameters: object({ game: gameParam, date: { type: 'string', description: 'YYYY-MM-DD' } }) },
       z.object({ game, date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }), ({ game, date }) => {
@@ -144,7 +144,7 @@ export function buildTools(ctx: ToolContext): Tool[] {
           .filter(row => !date || row.day === date)
           .sort((a, b) => (a.day || '9999').localeCompare(b.day || '9999') || timeOrder(a.m.scheduledTime || '') - timeOrder(b.m.scheduledTime || ''))
           .slice(0, 20);
-        return { data: { today, matches: rows.map(({ b, m }) => ({ tournament: b.title, game: b.gameName, ...matchView(m, today) })) }, references: rows.map(({ b, m }) => ref(b, m)) };
+        return { data: { today, matches: rows.map(({ b, m }) => ({ bracketId: b.id, tournament: b.title, game: b.gameName, ...matchView(m, today) })) }, references: rows.map(({ b, m }) => ref(b, m)) };
       }),
     tool({ name: 'getStandings', description: 'Standings of one tournament: series records, or placement points for Battle Royale.', parameters: object({ tournament: { type: 'string' } }, ['tournament']) },
       z.object({ tournament: z.string().min(1).max(160) }), ({ tournament }) => {
@@ -152,9 +152,9 @@ export function buildTools(ctx: ToolContext): Tool[] {
         if (!b) return { data: { error: 'No published tournament matches that.' }, references: [] };
         if (b.placement) {
           const event = b.placement, done = event.games.filter(g => g.status === 'completed').length;
-          return { data: { title: b.title, kind: 'placement points', gamesFinished: done, gamesPlanned: event.games.length, final: done === event.games.length && done > 0, rows: computeStandings(event).map(r => ({ rank: r.rank, squad: r.name, college: r.collegeCode, points: r.total, eliminations: r.kills, wins: r.wins })) }, references: [ref(b)] };
+          return { data: { id: b.id, title: b.title, kind: 'placement points', gamesFinished: done, gamesPlanned: event.games.length, final: done === event.games.length && done > 0, rows: computeStandings(event).map(r => ({ rank: r.rank, squad: r.name, college: r.collegeCode, points: r.total, eliminations: r.kills, wins: r.wins })) }, references: [ref(b)] };
         }
-        return { data: { title: b.title, kind: b.format.toLowerCase() === 'swiss' ? 'Swiss standings' : 'series records', rows: getStandings(b.matches).map(r => ({ team: r.team.name, college: r.team.collegeCode, wins: r.wins, losses: r.losses, games: `${r.gameWins}-${r.gameLosses}`, ...(r.buchholz === undefined ? {} : { buchholz: r.buchholz, byes: r.byes }) })) }, references: [ref(b)] };
+        return { data: { id: b.id, title: b.title, kind: b.format.toLowerCase() === 'swiss' ? 'Swiss standings' : 'series records', rows: getStandings(b.matches).map(r => ({ team: r.team.name, college: r.team.collegeCode, wins: r.wins, losses: r.losses, games: `${r.gameWins}-${r.gameLosses}`, ...(r.buchholz === undefined ? {} : { buchholz: r.buchholz, byes: r.byes }) })) }, references: [ref(b)] };
       }),
     tool({ name: 'getTeam', description: 'Find a team by name or college code: its tournaments, roster (in-game names and roles) and series record.', parameters: object({ name: { type: 'string' } }, ['name']) },
       z.object({ name: z.string().min(2).max(80) }), ({ name: query }) => {

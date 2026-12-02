@@ -321,6 +321,15 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
               sidebarOpen={isAiSidebarOpen}
               onToggleSidebar={() => setIsAiSidebarOpen(!isAiSidebarOpen)}
               onOpenBrackets={() => setAdminTab('bracket-studio')}
+              onOpenReference={ref => {
+                // Staff: a live match opens the Broadcast desk on it, anything else opens its bracket in Bracket Studio.
+                const bracket = publishedBrackets.find(b => b.id === ref.bracketId) || publishedBrackets.find(b => b.matches.some(m => m.id === ref.matchId));
+                const match = bracket?.matches.find(m => m.id === ref.matchId);
+                if (bracket && match?.status === 'live') setAdminTab('live-stream', { streamBracket: bracket.id, streamMatch: match.id });
+                else if (bracket) setAdminTab('bracket-studio', { editBracket: bracket.id });
+                else showToast('That record is no longer published.', 'info');
+              }}
+              onOpenSchedule={id => setAdminTab('schedule', id ? { bracket: id } : undefined)}
             />
           )}
           {adminTab === 'live-stream' && (
@@ -441,6 +450,7 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
               focus={aiFocus}
               onClearFocus={() => setAiFocus(null)}
               onOpenReference={openReference}
+              onOpenSchedule={id => setSpectatorTab('schedule', id ? { bracket: id } : undefined)}
             />
           )}
 

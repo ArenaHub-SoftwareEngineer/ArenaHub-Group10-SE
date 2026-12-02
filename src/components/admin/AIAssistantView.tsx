@@ -14,6 +14,8 @@ interface AIAssistantViewProps {
   sidebarOpen?: boolean;
   onToggleSidebar?: () => void;
   onOpenBrackets?: () => void;
+  onOpenReference?: (ref: { label: string; bracketId?: string; matchId?: string }) => void;
+  onOpenSchedule?: (bracketId?: string) => void;
 }
 
 const ORGANIZER_SUGGESTIONS = ['Which matches are live now?', 'What is on the schedule today?', 'Show the standings', 'Who plays next?'];

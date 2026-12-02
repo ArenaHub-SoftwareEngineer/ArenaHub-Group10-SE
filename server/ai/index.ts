@@ -23,6 +23,7 @@ import { scheduleMatches } from '../../src/lib/formats/placement.ts';
 import { myTeamAnswer, personalQuestion, type MyTeamsReader } from './myTeam.ts';
 import { leaderboardAnswer, leaderboardSort } from './leaderboard.ts';
 import { blocksFor, stepLabel } from './blocks.ts';
+import { intentBlocks, mergeBlocks, trimForViews } from './intent.ts';
 import { parseBlocks, MAX_BLOCKS, type AnswerBlock } from '../../src/lib/aiBlocks.ts';
 import { allowanceOf, type Allowance, type UsagePolicy, type UsageStore } from './usage.ts';
 
@@ -169,9 +170,13 @@ export function createAssistant(deps: AssistantDeps) {
     // Think and Deep show how the records engine read the question; Quick stays an instant answer.
     const recordSteps = (why?: string) => modeName === 'quick' ? undefined
       : [...(why ? [why] : []), ...('steps' in records && records.steps ? records.steps : ['Understood the question as: the player leaderboard'])];
+    // The live bracket, schedule or standings the question asks to see, whatever the model does.
+    const previous = history.filter(h => h.role === 'user').at(-1)?.text;
+    const viewsFor = (refs: KnowledgeReference[]) => intentBlocks(input.query, input.data.brackets, { focus, references: refs, previous, now: now() });
     const recordsAnswer = async (extra: Partial<AnswerResult> = {}, why?: string): Promise<AnswerResult> => {
       const steps = recordSteps(why);
-      return { source: 'Live records', text: cleanReply(records.text, MAX_REPLY), references: records.references, mode: modeName, blocks: await recordBlocks(), ...(steps ? { steps } : {}), ...extra };
+      const blocks = mergeBlocks(viewsFor(records.references), extra.blocks ?? await recordBlocks());
+      return { source: 'Live records', text: trimForViews(cleanReply(records.text, MAX_REPLY), blocks), references: records.references, mode: modeName, ...(steps ? { steps } : {}), ...extra, blocks };
     };
     // The allowance belongs to the asker, so it is never part of a cached answer.
     const remember = (result: AnswerResult) => { if (cacheable) { const { allowance: _mine, ...shared } = result; cache.set(key, shared); } return result; };
@@ -244,7 +249,9 @@ export function createAssistant(deps: AssistantDeps) {
         out(gate.push(cleaner.flush()));
         out(gate.flush());
         if (!text.trim()) throw new Error('empty reply');
-        const blocks = chosenBlocks();
+        // With a live view asked for, the general lookups on the way (the tournament list) are not shown.
+        const views = viewsFor([...references, ...records.references]);
+        const blocks = mergeBlocks(views, views.length ? found.filter(f => !GENERAL.has(f.tool) || f.tool === 'getBracket').map(f => f.block) : chosenBlocks());
         for (const block of blocks) events.block?.(block);
         // A provider that reports no usage is charged by length (about four characters per token, plus the prompt).
         const used = tokens || Math.ceil((text.length + thinking.length + 4000) / 4);

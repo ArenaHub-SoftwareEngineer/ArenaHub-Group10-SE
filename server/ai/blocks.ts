@@ -1,7 +1,8 @@
 // Turns a tool result into blocks the chat shows beside the answer (tables, match cards), and into a
 // short label for the "thinking" steps. Built from the same records the model read, so the numbers in a
 // table are the records themselves, not the model's retelling of them.
-import { MAX_ROWS, type AnswerBlock, type MatchCard, type TableBlock } from '../../src/lib/aiBlocks.ts';
+import { GAME_KEYS, MAX_ROWS, type AnswerBlock, type GameKey, type MatchCard, type TableBlock } from '../../src/lib/aiBlocks.ts';
+const gameArg = (args: any) => GAME_KEYS.includes(args?.game) ? { game: args.game as GameKey } : {};
 
 const GAME_NAMES: Record<string, string> = { mlbb: 'MLBB', dota2: 'Dota 2', 'codm-mp': 'CODM Multiplayer', 'codm-br': 'CODM Battle Royale' };
 const gameText = (args: any) => typeof args?.game === 'string' && GAME_NAMES[args.game] ? `${GAME_NAMES[args.game]} ` : '';
@@ -28,13 +29,14 @@ export function stepLabel(tool: string, args: any): string {
   }
 }
 
-function card(m: any, label?: string): MatchCard {
+function card(m: any, label?: string, bracketId?: string): MatchCard {
+  const ids = { ...(bracketId || m?.bracketId ? { bracketId: bracketId || m.bracketId } : {}), ...(m?.id ? { matchId: m.id } : {}) };
   const when = [m?.date, m?.time].filter(Boolean).join(' · ') || null;
-  if (m?.lobby) return { label: label || m.round || '', team1: `${m.lobby.squads} squads`, team2: 'Lobby', score: null, status: m.status || '', when, ...(m.lobby.winner ? { winner: m.lobby.winner } : {}) };
+  if (m?.lobby) return { label: label || m.round || '', team1: `${m.lobby.squads} squads`, team2: 'Lobby', score: null, status: m.status || '', when, ...(m.lobby.winner ? { winner: m.lobby.winner } : {}), ...ids };
   return {
     label: label || [m?.number, m?.round].filter(Boolean).join(' · '), team1: m?.team1?.name || 'To be decided', team2: m?.team2?.name || 'To be decided',
     ...(m?.team1?.college ? { college1: m.team1.college } : {}), ...(m?.team2?.college ? { college2: m.team2.college } : {}),
-    score: typeof m?.score === 'string' ? m.score : null, status: m?.status || '', when, ...(m?.winner ? { winner: m.winner } : {}),
+    score: typeof m?.score === 'string' ? m.score : null, status: m?.status || '', when, ...(m?.winner ? { winner: m.winner } : {}), ...ids,
   };
 }
 /** Rows keep only the columns shown, so nothing else from a tool result reaches the browser. */
@@ -53,14 +55,17 @@ export function blocksFor(tool: string, args: any, data: any): AnswerBlock[] {
         { key: 'live', label: 'Live', align: 'right' }, { key: 'upcoming', label: 'Upcoming', align: 'right' }, { key: 'finished', label: 'Finished', align: 'right' }, { key: 'champion', label: 'Champion' },
       ], rows: data.map((t: any) => ({ title: t.title, game: t.game, format: t.format, live: t.live, upcoming: t.upcoming, finished: t.finished, champion: t.champion || '—' })) })] : [];
     case 'getBracket':
-      return Array.isArray(data.matches) && data.matches.length ? [{ kind: 'matches', title: `${data.title} · ${data.format}`, matches: data.matches.slice(0, 12).map((m: any) => card(m)) }] : [];
+      // The whole live bracket, drawn in the browser from the records (not 12 static cards).
+      return data.id ? [{ kind: 'bracket', title: `${data.title} · ${data.format}`, bracketId: data.id }] : [];
     case 'getMatch':
-      return data.match ? [{ kind: 'matches', title: data.tournament || 'Match', matches: [card(data.match)] }] : [];
+      return data.match ? [{ kind: 'matches', title: data.tournament || 'Match', matches: [card(data.match, undefined, data.bracketId)] }] : [];
     case 'getLiveMatches':
       return Array.isArray(data) && data.length ? [{ kind: 'matches', title: 'Live now (scores are not final)', matches: data.slice(0, 12).map((m: any) => card(m, `${m.tournament} · ${m.round}`)) }] : [];
     case 'getSchedule':
-      return Array.isArray(data.matches) && data.matches.length ? [{ kind: 'matches', title: 'Coming up (Manila time)', matches: data.matches.slice(0, 12).map((m: any) => card(m, `${m.tournament} · ${m.round}`)) }] : [];
+      // The live schedule itself, filtered the way the question was.
+      return [{ kind: 'schedule', title: args?.date ? `Schedule for ${args.date}` : 'Schedule (Manila time)', ...gameArg(args), ...(typeof args?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.date) ? { date: args.date } : {}) }];
     case 'getStandings': {
+      if (data.id) return [{ kind: 'standings', title: data.title, bracketId: data.id }];
       if (!Array.isArray(data.rows) || !data.rows.length) return [];
       if (data.kind === 'placement points') return [table({ title: data.title, subtitle: data.final ? 'Final standings' : `After ${data.gamesFinished} of ${data.gamesPlanned} games (not final)`, columns: [
         { key: 'rank', label: '#', align: 'right' }, { key: 'squad', label: 'Squad' }, { key: 'college', label: 'College' },

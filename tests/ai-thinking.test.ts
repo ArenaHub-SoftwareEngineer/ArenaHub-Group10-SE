@@ -82,10 +82,10 @@ test('Think reasons with the model first, even for a question the records could 
   assert.deepEqual(order, ['thinking', 'step', 'start', 'delta', 'block'], 'reasoning and lookups come before the answer, the table after it');
   assert.deepEqual(result.steps, ['Listing tournaments', 'Reading “mlbb” standings']);
   assert.match(result.thinking!, /read the standings rather than guess/);
-  // The tournament list was only a lookup on the way; the standings table is what is shown.
-  assert.deepEqual(result.blocks!.map(b => b.title), ['Campus Cup MLBB']);
-  const table = seen.find(([kind]) => kind === 'block')![1] as any;
-  assert.deepEqual(table.columns.map((c: any) => c.key), ['team', 'college', 'wins', 'losses', 'games']);
+  // The tournament list was only a lookup on the way; the live standings view of that tournament is what is shown.
+  assert.deepEqual(result.blocks!.map(b => [b.kind, b.title]), [['standings', 'Campus Cup MLBB standings']]);
+  const view = seen.find(([kind]) => kind === 'block')![1] as any;
+  assert.ok(view.bracketId, 'the view names the tournament, and the browser draws it from the live records');
   assert.equal(result.tokens, 4000, 'the tokens the API reported');
   assert.deepEqual([result.allowance!.used, result.allowance!.limit], [4000, 10_000]);
   assert.ok(result.thoughtMs! >= 0);

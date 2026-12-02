@@ -22,6 +22,7 @@ import { offlineTeamNames, parseBracketPromptLocally, readTeamNameRequest, resol
 import { withCollegeRoster } from './collegeRoster';
 import { parseSse } from './sse';
 import { parseBlocks, type AnswerBlock } from './aiBlocks';
+import { intentBlocks, mergeBlocks, trimForViews } from './aiIntent';
 import type { AiMode } from './chatHistory';
 
 export interface StreamChunk {
@@ -84,8 +85,11 @@ class AIService {
     const screen = screenQuestion(query);
     if (screen.kind === 'refuse') return { text: screen.text, references: [] as KnowledgeReference[], steps: [] as string[] };
     const snapshot = knowledgeSnapshot(firestoreService.getPublishedBrackets(), 0, new Date().toISOString(), 'loaded');
-    const answer = answerTournamentQuestion(snapshot, query, history, focus ? { bracketId: focus.bracketId, ...(focus.matchId ? { matchId: focus.matchId } : {}) } : null);
-    return { text: answer.text, references: answer.references, steps: answer.steps || [] };
+    const known = focus ? { bracketId: focus.bracketId, ...(focus.matchId ? { matchId: focus.matchId } : {}) } : undefined;
+    const answer = answerTournamentQuestion(snapshot, query, history, known ?? null);
+    // The same live bracket, schedule or standings views the server would attach.
+    const blocks = mergeBlocks(intentBlocks(query, firestoreService.getPublishedEvents(), { focus: known, references: answer.references, previous: history.filter(h => h.role === 'user').at(-1)?.text }), []);
+    return { text: trimForViews(answer.text, blocks), references: answer.references, steps: answer.steps || [], blocks };
   }
 
   /**
@@ -146,6 +150,7 @@ class AIService {
     const local = this.localAnswer(query, history, focus);
     // Think and Deep say why no model answered and show how the question was read, instead of an unexplained instant reply.
     if (mode !== 'quick') for (const step of ['Arena AI’s server could not be reached, so this answer comes from the records loaded on this device', ...local.steps]) yield { delta: '', done: false, source: OFFLINE_SOURCE, step };
+    for (const block of local.blocks ?? []) yield { delta: '', done: false, source: OFFLINE_SOURCE, block };
     yield { delta: local.text, done: true, source: OFFLINE_SOURCE, references: local.references };
   }
 
