@@ -3,6 +3,7 @@ import { parseStreamSchedule, type MatchScheduleUpdate } from '../../lib/streamS
 import type { Match } from '../../lib/types';
 import { DraftScheduleCalendar } from './DraftScheduleCalendar';
 import { Calendar, Sparkles, Upload } from '../ui/Icons';
+import { useToast } from '../ui/Toast';
 import { errorMessage } from '../../lib/errors';
 
 export function StreamScheduleEditor({ matches, onApply, game, includeStarted = false }: {
@@ -11,6 +12,7 @@ export function StreamScheduleEditor({ matches, onApply, game, includeStarted = 
   onApply: (updates: MatchScheduleUpdate[]) => void | Promise<void>;
   includeStarted?: boolean;
 }) {
+  const { showToast } = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState('');
   const [error, setError] = useState('');
@@ -27,6 +29,7 @@ export function StreamScheduleEditor({ matches, onApply, game, includeStarted = 
       const updates = parseStreamSchedule(source, matches, undefined, includeStarted);
       await onApply(updates);
       setStatus(`${updates.length} ${updates.length === 1 ? 'match' : 'matches'} scheduled.`);
+      showToast(`${updates.length} ${updates.length === 1 ? 'match' : 'matches'} scheduled.`);
       setSource('');
     } catch (err) {
       setError(errorMessage(err, 'Could not apply the schedule.'));

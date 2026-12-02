@@ -6,6 +6,7 @@ import { errorMessage } from '../../lib/errors';
 import { GAME_LABEL } from '../../lib/integrityRisk';
 import type { BracketDraft } from '../../lib/types';
 import { Modal } from '../ui/Modal';
+import { useToast } from '../ui/Toast';
 import { Check, Plus, Send, Swords, Trash2, X } from '../ui/Icons';
 import { CrestBadge, emailInitials, scheduledCards, type ScreenCard } from './ScreenWall';
 import './watchScreens.css';
@@ -50,7 +51,9 @@ function MatchPicker({ person, cards, onClose, onSaved }: { person: Facilitator;
 
 export function FacilitatorsPanel({ brackets, data, onChange }: { brackets: BracketDraft[]; data: FacilitatorList | null; onChange: (list: Facilitator[]) => void }) {
   const [email, setEmail] = useState('');
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNoticeText] = useState('');
+  const { showToast } = useToast();
+  const setNotice = (text: string) => { setNoticeText(text); if (text) showToast(text); };
   const [picking, setPicking] = useState<Facilitator | null>(null);
   const [removing, setRemoving] = useState<Facilitator | null>(null);
   const cards = useMemo(() => scheduledCards(brackets).sort((a, b) => a.order.localeCompare(b.order)), [brackets]);

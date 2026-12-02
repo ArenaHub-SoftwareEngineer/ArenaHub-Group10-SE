@@ -10,6 +10,7 @@ import { validateEmail, validateProfile } from '../../lib/profileValidation';
 import { hasCampusEmail } from '../../lib/campusAccess';
 import { StudentInviteCard } from './StudentInviteCard';
 import { Modal } from '../ui/Modal';
+import { useToast } from '../ui/Toast';
 import { Req } from '../ui/Req';
 import { sendWithReturn } from '../../lib/emailLinks';
 import '../admin/adminPoster.css';
@@ -56,6 +57,7 @@ function SystemAlertsRow() {
 
 export function PreferencesPage({ user, onSignIn, inDialog = false }: { user: User; onSignIn?: () => void; inDialog?: boolean }) {
   const { firebaseUser, ahUser } = useAuth();
+  const { showToast } = useToast();
   const [editor, setEditor] = useState<Editor>(null);
   const [name, setName] = useState(user.name);
   const [campus, setCampus] = useState(user.collegeName || '');
@@ -109,18 +111,18 @@ export function PreferencesPage({ user, onSignIn, inDialog = false }: { user: Us
     try {
       if (editor === 'profile') {
         await updateDoc(doc(db, 'users', firebaseUser.uid), { name: name.trim(), collegeName: campus.trim(), avatarInitials: makeInitials(name.trim()) });
-        setNotice('Profile saved.');
+        setNotice('Profile saved.'); showToast('Profile saved.');
       } else if (editor === 'email') {
         if (passwordAccount) {
           if (!password) { setError('Enter your current password to confirm this change.'); return; }
           await reauthenticateWithCredential(firebaseUser, EmailAuthProvider.credential(firebaseUser.email!, password));
         }
         const address = email.trim().toLowerCase(); await sendWithReturn(settings => verifyBeforeUpdateEmail(firebaseUser, address, settings), 'email-changed');
-        setNotice('Verification sent to your new address. Follow the link, then sign in again.');
+        setNotice('Verification sent to your new address. Follow the link, then sign in again.'); showToast('Verification email sent.');
       } else if (editor === 'password') {
         if (!firebaseUser.email) throw new Error('missing-email');
         const address = firebaseUser.email; await sendWithReturn(settings => sendPasswordResetEmail(auth, address, settings), 'password-reset');
-        setNotice('Reset link sent. Check your inbox.');
+        setNotice('Reset link sent. Check your inbox.'); showToast('Reset link sent. Check your inbox.');
       }
       setEditor(null); setPassword('');
     } catch (err) {

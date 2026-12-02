@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, Download, Maximize2, Minimize2, Minus, Plus, Radio } from '../ui/Icons';
+import { useToast } from '../ui/Toast';
 import { downloadBracketPng } from '../../lib/bracketImage';
 import { bracketScheduleLabel } from '../../lib/calendar';
 import { Match } from '../../lib/types';
@@ -86,11 +87,12 @@ export const TournamentBracketCanvas: React.FC<Props> = ({ rounds, appearance, o
   };
 
   const [saving, setSaving] = useState(false);
+  const { showToast } = useToast();
   const download = async () => {
     if (!rootRef.current || saving) return;
     setSaving(true);
-    try { await downloadBracketPng(layout, rootRef.current, exportTitle || title, exportSubtitle || `${matches.length} matches`, appearance); }
-    catch (error) { window.alert(error instanceof Error ? error.message : 'The bracket image could not be made.'); }
+    try { await downloadBracketPng(layout, rootRef.current, exportTitle || title, exportSubtitle || `${matches.length} matches`, appearance); showToast('Bracket image downloaded.'); }
+    catch (error) { showToast(error instanceof Error ? error.message : 'The bracket image could not be made.', 'error'); }
     finally { setSaving(false); }
   };
   const tool = 'rounded-lg p-2 text-[var(--text-muted)] hover:bg-white/[.08] hover:text-(--text-primary) disabled:opacity-50';

@@ -9,6 +9,7 @@ import { prepareTeamPhoto, TEAM_IMAGE_TYPES } from '../../lib/teamImage';
 import { errorMessage } from '../../lib/errors';
 import { StageBoundary, reducedMotion, saveData, webglAvailable } from '../three/ArenaHero';
 import { Camera, LoaderCircle, RotateCcw, Trash2, Trophy, X } from '../ui/Icons';
+import { useToast } from '../ui/Toast';
 import './champion.css';
 
 const ChampionStage = lazy(() => import('../three/ChampionStage'));
@@ -46,19 +47,20 @@ export function ChampionCelebration({ champion, onClose, onPhoto, sample = false
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; before?.focus?.(); };
   }, [onClose]);
 
+  const { showToast } = useToast();
   const pickPhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const chosen = event.target.files?.[0];
     event.target.value = '';
     if (!chosen || !onPhoto) return;
     setBusy(true); setError('');
-    try { await onPhoto(await prepareTeamPhoto(chosen)); setPlayKey(key => key + 1); }
+    try { await onPhoto(await prepareTeamPhoto(chosen)); setPlayKey(key => key + 1); showToast('Champion photo saved.'); }
     catch (problem) { setError(errorMessage(problem, 'The picture was not saved.')); }
     finally { setBusy(false); }
   };
   const removePhoto = async () => {
     if (!onPhoto) return;
     setBusy(true); setError('');
-    try { await onPhoto(undefined); }
+    try { await onPhoto(undefined); showToast('Champion photo removed.'); }
     catch (problem) { setError(errorMessage(problem, 'The picture was not removed.')); }
     finally { setBusy(false); }
   };

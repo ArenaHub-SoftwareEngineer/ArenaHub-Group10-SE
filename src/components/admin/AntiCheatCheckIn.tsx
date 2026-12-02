@@ -14,6 +14,7 @@ import type { BracketDraft, Match } from '../../lib/types';
 import { GameArtworkTiles } from '../common/GameArtworkTiles';
 import { TournamentBracketCanvas } from '../spectator/TournamentBracketCanvas';
 import { Modal } from '../ui/Modal';
+import { useToast } from '../ui/Toast';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Copy, Flag, Lock, Maximize2, Monitor, QrCode, RotateCcw, Smartphone, Users, Video } from '../ui/Icons';
 import './roomCode.css';
 import './screenWall.css';
@@ -142,6 +143,7 @@ function RotatingCode({ room, now, large = false, onNewCode, busy = false }: { r
 
 function MatchCheckIn({ match, game, room, onReport, onWatch, onChanged }: { match: CheckInMatch; game?: MonitorGame; room: RoomView | undefined; onReport: (id: string) => void; onWatch: (matchId: string) => void; onChanged: (room?: RoomView) => unknown }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [copied, setCopied] = useState(false), [projector, setProjector] = useState(false);
+  const { showToast } = useToast();
   const [filter, setFilter] = useState<'all' | 'passed' | 'attention'>('all');
   const [noSignIn, setNoSignIn] = useState(false);
   const now = useNow();
@@ -158,14 +160,14 @@ function MatchCheckIn({ match, game, room, onReport, onWatch, onChanged }: { mat
   const open = async () => {
     if (noSignIn && !window.confirm('Open a TEST check-in without sign-in? Anyone in the room with the code can check in as a roster player who has no school email on file. Their scans show as "Test: not signed in" and never count as a pass. Use this only for practice.')) return;
     setBusy(true); setError('');
-    try { onChanged(await call<RoomView>('/rooms', { body: { matchId: match.id, verifiedCheckIn: true, hours: 12, ...(noSignIn ? { noSignIn: true } : {}) } })); setNoSignIn(false); }
+    try { onChanged(await call<RoomView>('/rooms', { body: { matchId: match.id, verifiedCheckIn: true, hours: 12, ...(noSignIn ? { noSignIn: true } : {}) } })); setNoSignIn(false); showToast(`Check-in is open for ${match.title}. Show players the code.`); }
     catch (err) { setError(errorMessage(err, 'Check-in could not be opened for this match.')); }
     finally { setBusy(false); }
   };
-  const act = async (path: string, body: Record<string, unknown>, confirmText = '') => {
+  const act = async (path: string, body: Record<string, unknown>, confirmText = '', done = '') => {
     if (confirmText && !window.confirm(confirmText)) return;
     setBusy(true); setError('');
-    try { onChanged(await call<RoomView>(path, { body })); } catch (err) { setError(errorMessage(err, 'That did not work.')); } finally { setBusy(false); }
+    try { onChanged(await call<RoomView>(path, { body })); if (done) showToast(done); } catch (err) { setError(errorMessage(err, 'That did not work.')); } finally { setBusy(false); }
   };
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }
@@ -194,7 +196,7 @@ function MatchCheckIn({ match, game, room, onReport, onWatch, onChanged }: { mat
       </button>
     </div> : <>{room.noSignIn && <p className="module-error ac-test-warning" role="status"><AlertTriangle size={15} aria-hidden="true" /> <strong>Test check-in: sign-in is off.</strong> Anyone with the code can check in as a roster player who has no school email. These scans never count as a pass. Close check-in when you finish testing.</p>}<div className="ac-live">
       <div className="ac-device-qrs">{DEVICE_QRS.map(device => <DeviceQr key={device.id} room={room} device={device} game={game} size={132} />)}</div>
-      <RotatingCode room={room} now={now} busy={busy} onNewCode={() => void act(`/rooms/${room.id}/new-code`, {})} />
+      <RotatingCode room={room} now={now} busy={busy} onNewCode={() => void act(`/rooms/${room.id}/new-code`, {}, '', 'New check-in code is ready.')} />
       <div className="ac-live-side">
         <button type="button" className="arena-primary ac-watch" onClick={() => onWatch(match.id)}><Video size={16} aria-hidden="true" />Watch player screens</button>
         <a className="room-address" href={link} target="_blank" rel="noreferrer">Open check-in link</a>
@@ -204,7 +206,7 @@ function MatchCheckIn({ match, game, room, onReport, onWatch, onChanged }: { mat
         <div className="room-code-actions">
           <button type="button" className="arena-outline" onClick={() => setProjector(true)}><Maximize2 size={15} aria-hidden="true" />Show on screen</button>
           <button type="button" className="arena-outline" onClick={() => void copy()}><Copy size={14} aria-hidden="true" />{copied ? 'Copied' : 'Copy link'}</button>
-          <button type="button" className="arena-outline" disabled={busy} onClick={() => void act(`/rooms/${room.id}/close`, {}, 'Close check-in for this match? Players already checked in keep their scans.')}><Lock size={15} aria-hidden="true" />Close check-in</button>
+          <button type="button" className="arena-outline" disabled={busy} onClick={() => void act(`/rooms/${room.id}/close`, {}, 'Close check-in for this match? Players already checked in keep their scans.', 'Check-in closed. Scans already done are kept.')}><Lock size={15} aria-hidden="true" />Close check-in</button>
         </div>
       </div>
     </div></>}

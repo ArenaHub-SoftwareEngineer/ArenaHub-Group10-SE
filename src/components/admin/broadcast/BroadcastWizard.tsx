@@ -33,7 +33,7 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saved, setSaved] = useState(false);
-  const noticeRef = useRef<HTMLDivElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
   const { showToast } = useToast();
   const [discardOpen, setDiscardOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState('');
@@ -85,9 +85,9 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
       await onConnect({ url: source.url, title: title.trim() || matchTitle(selected), thumbnailUrl: thumbnail || undefined, delaySeconds: delay });
       discard(true);
       const name = title.trim() || matchTitle(selected);
-      setNotice(wasOnAir ? 'Saved. Viewers see the new link, title and thumbnail now.' : `${name} is now on the Live page for every viewer.`);
+      setNotice(wasOnAir ? `Saved. ${name} is still live with your changes.` : `You're live. Viewers can watch ${name} now.`);
       setSaved(true);
-      showToast(wasOnAir ? `Broadcast saved. ${name} is still live.` : `You're live. ${name} is on air in ArenaHub.`);
+      showToast(wasOnAir ? 'Broadcast saved. Still live.' : `You're live. ${name} is on air.`);
     } catch (problem) {
       setError(errorMessage(problem, 'The broadcast could not be published.'));
     } finally {
@@ -193,18 +193,14 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
         </div>
 
         {children}
-        {notice && <div ref={noticeRef} className="bw-live-confirm" role="status">
-          <span className="bw-live-confirm-mark" aria-hidden="true"><Check size={18} /></span>
-          <span className="bw-live-confirm-text"><strong><i className="bw-live-confirm-dot" aria-hidden="true" />{onAir ? "You're live" : 'Saved'}</strong><small>{notice}</small></span>
-          {onAir && <a className="bw-live-confirm-link" href={workspaceHref('arena', 'live', { match: selected.id })}>See it <ArrowRight size={14} aria-hidden="true" /></a>}
-        </div>}
+        {notice && <p ref={noticeRef} className="bw-live-confirm" role="status"><Check size={16} aria-hidden="true" />{notice}</p>}
         {error && <p className="module-error" role="alert">{error}</p>}
         <div className="bw-publish-actions">
           {hasDraft && <button type="button" className="arena-text-button bw-discard" disabled={disabled} onClick={() => setDiscardOpen(true)}>Discard draft</button>}
           {onAir && <a className="arena-outline" href={workspaceHref('arena', 'live', { match: selected.id })}>Viewer page <ArrowRight size={15} aria-hidden="true" /></a>}
-          <button type="submit" className={`arena-primary${saved ? ' bw-saved' : ''}`} disabled={disabled || !source || (thumbChoice === 'custom' && !uploaded)}>
+          <button type="submit" className="arena-primary" disabled={disabled || !source || (thumbChoice === 'custom' && !uploaded)}>
             {busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : saved ? <Check size={16} aria-hidden="true" /> : <Radio size={16} aria-hidden="true" />}
-            {busy ? (onAir ? 'Saving…' : 'Going live…') : saved ? 'Saved · Live' : onAir ? 'Save broadcast' : 'Go live'}
+            {busy ? (onAir ? 'Saving…' : 'Going live…') : saved ? 'Saved' : onAir ? 'Save broadcast' : 'Go live'}
           </button>
         </div>
       </form>

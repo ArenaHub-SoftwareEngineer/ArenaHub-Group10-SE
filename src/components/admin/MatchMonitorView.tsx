@@ -3,6 +3,7 @@ import { auth } from '../../lib/firebase';
 import { CATEGORY_LABEL, SIGNAL_CATEGORIES, type MonitorPlatform, type RiskResult, type Severity, type SignalCategory } from '../../lib/integrityRisk';
 import { CHEAT_CATALOG, LAYER_LABEL } from '../../lib/cheatCatalog';
 import { Modal } from '../ui/Modal';
+import { useToast } from '../ui/Toast';
 import { Copy, Monitor, QrCode, ShieldAlert, Users } from '../ui/Icons';
 import { Req } from '../ui/Req';
 import { errorMessage } from '../../lib/errors';
@@ -150,13 +151,14 @@ function MediaItem({ sessionId, item }: { sessionId: string; item: SessionDetail
 
 function SessionDialog({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
   const [detail, setDetail] = useState<SessionDetail | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const { showToast } = useToast();
   const [note, setNote] = useState(''), [hold, setHold] = useState(false), [busy, setBusy] = useState(false), [dotaMatch, setDotaMatch] = useState('');
   const [cheatId, setCheatId] = useState(''), [seenNote, setSeenNote] = useState(''), [seenLevel, setSeenLevel] = useState<Severity>('medium');
   const [blocking, setBlocking] = useState<{ sha256: string; label: string } | null>(null);
   const load = useCallback(() => call<SessionDetail>(`/sessions/${id}`).then(d => { setDetail(d); setError(''); }).catch(e => setError(e.message)), [id]);
   useEffect(() => { void load(); const timer = setInterval(() => void load(), 5000); return () => clearInterval(timer); }, [load]);
   useEffect(() => { if (detail) { setNote(n => n || detail.reviewNote); setHold(h => h || detail.hold); } }, [detail?.id]);
-  const act = async (work: () => Promise<unknown>, done: string) => { setBusy(true); setError(''); setNotice(''); try { await work(); setNotice(done); await load(); onChanged(); } catch (e) { setError(errorMessage(e, 'That action failed.')); } finally { setBusy(false); } };
+  const act = async (work: () => Promise<unknown>, done: string) => { setBusy(true); setError(''); setNotice(''); try { await work(); setNotice(done); showToast(done); await load(); onChanged(); } catch (e) { setError(errorMessage(e, 'That action failed.')); } finally { setBusy(false); } };
   const unverified = detail?.signals.filter(s => s.id === 'game-signature-unverified') || [];
   return <Modal icon={<Monitor size={22} />} open title={detail ? `${detail.playerName} · ${detail.gameLabel}` : 'Monitor session'} description={detail ? `${detail.matchLabel} · ${CONNECTION_LABEL[detail.connection]}` : 'Loading'} busy={busy} onClose={onClose} className="feature-dialog feature-dialog-wide">
     <div className="feature-dialog-body monitor-detail">

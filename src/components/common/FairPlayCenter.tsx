@@ -7,6 +7,7 @@ import { useAuth } from '../../lib/authContext';
 import { VideoReviewWorkbench } from './VideoReviewWorkbench';
 import { ShieldCheck, ExternalLink, FileCheck2 } from '../ui/Icons';
 import { Modal } from '../ui/Modal';
+import { useToast } from '../ui/Toast';
 import { readEvidence, type EvidenceFile } from '../../lib/evidenceStorage';
 import type { ReviewGame } from '../../lib/videoReview';
 import { Req } from '../ui/Req';
@@ -61,16 +62,18 @@ function CaseSummary({ record, events, label }: { record: IntegrityCase; events:
 }
 function CaseHistory({ record, staff, onBusyChange, label = '' }: { record: IntegrityCase; staff: boolean; onBusyChange: (busy: boolean) => void; label?: string }) {
   const [events, setEvents] = useState<any[]>([]), [appeal, setAppeal] = useState<any>(null), [note, setNote] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const { showToast } = useToast();
   useEffect(() => { onBusyChange(busy); }, [busy, onBusyChange]);
   useEffect(() => () => onBusyChange(false), [onBusyChange]);
   useEffect(() => { setEvents([]); setAppeal(null); setError(''); const a = subscribeCaseActivity(record.id, setEvents, setError), b = subscribeCaseAppeal(record.id, setAppeal, setError); return () => { a(); b(); }; }, [record.id]);
-  const act = async (action: () => Promise<unknown>) => { setBusy(true); setError(''); try { await action(); setNote(''); } catch (e) { setError(errorMessage(e, 'This action could not be saved.')); } finally { setBusy(false); } };
+  const act = async (action: () => Promise<unknown>, done: string) => { setBusy(true); setError(''); try { await action(); setNote(''); showToast(done); } catch (e) { setError(errorMessage(e, 'This action could not be saved.')); } finally { setBusy(false); } };
   return <div className="case-history">{staff && <CaseSummary record={record} events={events} label={label} />}<h3>Case history</h3><ol><li><strong>Evidence submitted</strong><span>{record.id}</span></li>{events.map(event => <li key={event.id}><strong>{event.action.replaceAll('-', ' ')}</strong><span>{event.note}</span>{event.frames?.length > 0 && <small>{event.frames.length} model observations saved · human review required</small>}</li>)}</ol>
-    {['resolved', 'dismissed'].includes(record.status) && <details className="case-appeal"><summary>{appeal ? `Review request · ${appeal.status}` : 'Request a review of this decision'}</summary>{appeal ? <><p>{appeal.note}</p>{appeal.resolution && <p className="module-notice">{appeal.resolution}</p>}</> : <p className="field-hint">The reporter can request one review of a closed case. Original evidence and decisions remain in the history.</p>}{(!staff && !appeal || staff && appeal?.status === 'open') && <div className="module-form"><label><Req>{staff ? 'Appeal decision note' : 'What should the organizer reconsider?'}</Req><textarea aria-required="true" value={note} maxLength={2000} onChange={e => setNote(e.target.value)} /></label><div className="operations-actions">{staff ? <><button disabled={busy} className="arena-primary" onClick={() => void act(() => resolveCaseAppeal(record.id, 'accepted', note))}>Accept review request</button><button disabled={busy} className="arena-outline" onClick={() => void act(() => resolveCaseAppeal(record.id, 'rejected', note))}>Keep decision</button></> : <button disabled={busy} className="arena-outline" onClick={() => void act(() => submitCaseAppeal(record.id, note))}>Send review request</button>}</div></div>}</details>}{error && <p className="field-error" role="alert">{error}</p>}
+    {['resolved', 'dismissed'].includes(record.status) && <details className="case-appeal"><summary>{appeal ? `Review request · ${appeal.status}` : 'Request a review of this decision'}</summary>{appeal ? <><p>{appeal.note}</p>{appeal.resolution && <p className="module-notice">{appeal.resolution}</p>}</> : <p className="field-hint">The reporter can request one review of a closed case. Original evidence and decisions remain in the history.</p>}{(!staff && !appeal || staff && appeal?.status === 'open') && <div className="module-form"><label><Req>{staff ? 'Appeal decision note' : 'What should the organizer reconsider?'}</Req><textarea aria-required="true" value={note} maxLength={2000} onChange={e => setNote(e.target.value)} /></label><div className="operations-actions">{staff ? <><button disabled={busy} className="arena-primary" onClick={() => void act(() => resolveCaseAppeal(record.id, 'accepted', note), 'Review request accepted.')}>Accept review request</button><button disabled={busy} className="arena-outline" onClick={() => void act(() => resolveCaseAppeal(record.id, 'rejected', note), 'Decision kept. The reporter can see why.')}>Keep decision</button></> : <button disabled={busy} className="arena-outline" onClick={() => void act(() => submitCaseAppeal(record.id, note), 'Review request sent to the organizer.')}>Send review request</button>}</div></div>}</details>}{error && <p className="field-error" role="alert">{error}</p>}
   </div>;
 }
 export function FairPlayCenter({ matches, staff = false, initialCaseId }: { matches: Match[]; teams?: Team[]; staff?: boolean; onSignIn?: () => void; initialCaseId?: string | null }) {
   const { firebaseUser } = useAuth();
+  const { showToast } = useToast();
   const [cases, setCases] = useState<IntegrityCase[]>([]), [gameId, setGameId] = useState<ReviewGame>('mlbb');
   const [dialog, setDialog] = useState<'upload' | 'case' | null>(null), [selectedCaseId, setSelectedCaseId] = useState('');
   const [error, setError] = useState(''), [dialogError, setDialogError] = useState(''), [success, setSuccess] = useState(''), [note, setNote] = useState('');
@@ -92,7 +95,7 @@ export function FairPlayCenter({ matches, staff = false, initialCaseId }: { matc
   }, [cases, initialCaseId]);
   const openUpload = (id: ReviewGame) => { setGameId(id); setLinkMatch(''); setLink(''); setLinkNotes(''); setDialogError(''); setDialog('upload'); };
   const close = () => { if (!locked) { setDialog(null); setDialogError(''); } };
-  const received = (id: string) => { setSuccess('Evidence received. You can follow its status in your private reports.'); openCase(id); };
+  const received = (id: string) => { showToast('Evidence received.'); setSuccess('Evidence received. You can follow its status in your private reports.'); openCase(id); };
   const sendClip = async (matchId: string, file: File, notes: string) => {
     setDialogError(''); setUploadProgress(0);
     try {
@@ -102,7 +105,7 @@ export function FairPlayCenter({ matches, staff = false, initialCaseId }: { matc
   };
   const review = async (status: 'reviewing' | 'resolved' | 'dismissed') => {
     if (!selected) return; setBusy(true); setDialogError('');
-    try { await reviewIntegrityCase(selected.id, status, note); setNote(''); setSuccess('Decision recorded. The reporter was notified.'); }
+    try { await reviewIntegrityCase(selected.id, status, note); setNote(''); setSuccess('Decision recorded. The reporter was notified.'); showToast('Decision recorded. The reporter was notified.'); }
     catch (e) { setDialogError(errorMessage(e, 'The decision could not be saved.')); } finally { setBusy(false); }
   };
   const counts = { open: cases.filter(c => ['open', 'reviewing'].includes(c.status)).length, closed: cases.filter(c => ['resolved', 'dismissed'].includes(c.status)).length };

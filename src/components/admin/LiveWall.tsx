@@ -12,6 +12,7 @@ import { RelayVideo, type RelayFeed } from './RelayVideo';
 import type { Match } from '../../lib/types';
 import type { MonitorGame } from '../../lib/integrityRisk';
 import { Modal } from '../ui/Modal';
+import { useToast } from '../ui/Toast';
 import { Flag, Grid, Maximize2, Minimize2, MonitorOff, MonitorUp, Pause, Play, Users, Video, X } from '../ui/Icons';
 import { snapshotOf } from './ReportDialog';
 
@@ -328,6 +329,7 @@ function PauseDialog({ match, state, onClose }: { match: WallMatch; state: RoomS
   const resume = state.paused;
   const broadcastChoice = !!match.matchId && !!match.hasBroadcast && (resume ? match.status === 'pre-match' : match.status === 'live');
   const [note, setNote] = useState(''), [broadcast, setBroadcast] = useState(broadcastChoice);
+  const { showToast } = useToast();
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const confirm = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -336,6 +338,7 @@ function PauseDialog({ match, state, onClose }: { match: WallMatch; state: RoomS
       await antiCheatCall(`/screenwall/${match.key}/pause`, { body: { paused: !resume, note } });
       if (broadcastChoice && broadcast) await firestoreService.setMatchStatus(match.matchId!, resume ? 'live' : 'pre-match');
       onClose();
+      showToast(resume ? `${match.title} resumed. The pause notice is gone.` : `${match.title} paused. Every player sees the pause notice.`);
     } catch (err) { setError(errorMessage(err, resume ? 'The match could not be resumed.' : 'The match could not be paused.')); setBusy(false); }
   };
   return <Modal icon={resume ? <Play size={22} /> : <Pause size={22} />} open title={resume ? 'Resume this match?' : 'Pause this match?'} description={match.title} busy={busy} onClose={onClose} className="feature-dialog">

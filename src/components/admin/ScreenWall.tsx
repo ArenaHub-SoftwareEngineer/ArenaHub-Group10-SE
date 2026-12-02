@@ -14,6 +14,7 @@ import { clockLabel, parseClock } from '../../lib/matchTiming';
 import type { BracketDraft, Match } from '../../lib/types';
 import { ScreenDeck, type DeckScreen } from '../three/ScreenDeck';
 import { Modal } from '../ui/Modal';
+import { useToast } from '../ui/Toast';
 import { Check, Pause, Plus, UserPlus, Video } from '../ui/Icons';
 import type { WallMatch, WallSeat } from './LiveWall';
 import './screenWall.css';
@@ -94,6 +95,7 @@ export function CrestBadge({ crest, size = 'md' }: { crest: Crest; size?: 'sm' |
 /** Choose who facilitates one match: tap invited people on or off, or invite a new email straight onto it. */
 function AssignDialog({ match, assigned, known, onClose, onSaved }: { match: ScreenCard | WallMatch; assigned: string[]; known: string[]; onClose: () => void; onSaved: () => void }) {
   const [picked, setPicked] = useState<string[]>(assigned);
+  const { showToast } = useToast();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const people = [...new Set([...known, ...assigned])].sort();
@@ -109,6 +111,7 @@ function AssignDialog({ match, assigned, known, onClose, onSaved }: { match: Scr
       if (typed && !picked.includes(typed)) await antiCheatCall('/facilitators', { body: { email: typed, matches: [match.key] } });
       await antiCheatCall(`/screenwall/${match.key}/staff`, { body: { emails: typed && !picked.includes(typed) ? [...picked, typed] : picked } });
       onSaved(); onClose();
+      showToast(total ? `${total} ${total === 1 ? 'facilitator watches' : 'facilitators watch'} ${match.title}.` : `No facilitators on ${match.title} now.`);
     } catch (err) { setError(errorMessage(err, 'Facilitators could not be saved.')); }
     finally { setBusy(false); }
   };

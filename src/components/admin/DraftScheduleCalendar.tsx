@@ -5,6 +5,7 @@ import type { BracketDraft, Match } from '../../lib/types';
 import { ScheduleDayView } from '../common/ScheduleDay';
 import { calendarMonth, MatchCalendar, ScheduleDayAgenda, scheduleDayTitle, scheduledMatchesByDay, scheduleMatchTitle } from '../common/MatchCalendar';
 import { Modal } from '../ui/Modal';
+import { useToast } from '../ui/Toast';
 import { Req } from '../ui/Req';
 import { TimeField } from '../ui/TimeField';
 import { AlertTriangle, CalendarDays, Clock, Edit2, Trash2 } from '../ui/Icons';
@@ -26,6 +27,7 @@ export function DraftScheduleCalendar({ matches, onApply, game, published = fals
   /** The bracket's game. Draft matches carry a placeholder gameId, so the estimate needs this. */
   game?: { id?: string; name?: string };
 }) {
+  const { showToast } = useToast();
   const today = manilaToday();
   const events = scheduledMatchesByDay(matches, today);
   const [chosenMonth, setMonth] = useState<Date>();
@@ -84,6 +86,7 @@ export function DraftScheduleCalendar({ matches, onApply, game, published = fals
     try {
       await onApply([{ id: match.id, scheduledDate: '', scheduledTime: '', scheduledEndTime: '' }]);
       setFeedback(`${matchName(match)} removed from the schedule.`);
+      showToast(`${matchName(match)} removed from the schedule.`);
     } catch (err) {
       setError(errorMessage(err, 'Could not remove this match from the schedule.'));
     } finally {
@@ -113,6 +116,7 @@ export function DraftScheduleCalendar({ matches, onApply, game, published = fals
       const start = parseClock(editor.time) ?? 0, end = parseClock(editor.end);
       const date = scheduleDayTitle(editor.date);
       setFeedback(`Match scheduled for ${date}, ${end === null ? clockLabel(start) : rangeLabel(start, end)} Manila time.`);
+      showToast(`Match scheduled for ${date}, ${end === null ? clockLabel(start) : rangeLabel(start, end)}.`);
     } catch (err) {
       setError(errorMessage(err, 'Could not add this match to the schedule.').replace(/^Row 1: /, ''));
     } finally {

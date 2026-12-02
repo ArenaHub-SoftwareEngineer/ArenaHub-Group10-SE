@@ -193,9 +193,14 @@ html[data-motion=reduced] .dialog-panel { transform:none !important; opacity:1 !
 .quiet-icon-button:hover { background:color-mix(in srgb, var(--surface) 3%, transparent); color:var(--text-primary); }
 .quiet-icon-button:disabled { opacity:.35; }
 .feedback-stack { position:fixed; z-index:80; bottom:24px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:8px; width:min(480px,calc(100vw - 32px)); pointer-events:none; }
+.feedback-stack[popover] { inset:auto auto 24px 50%; margin:0; padding:0; border:0; background:transparent; color:inherit; overflow:visible; height:auto; }
+.feedback-stack[popover]:not(:popover-open) { display:none; }
 .feedback-note { display:flex; align-items:center; gap:11px; width:100%; padding:12px 12px 12px 16px; background:var(--surface-soft); border:1px solid var(--border-strong); border-radius:7px; box-shadow:0 6px 24px #0003; pointer-events:auto; }
 .feedback-note p { flex:1; font-size:var(--fs-sm); line-height:1.6; color:var(--text-primary); }
 .feedback-note-icon { color:var(--text-secondary); display:flex; }
+.feedback-note { background:var(--surface); }
+.feedback-note p { font-weight:500; }
+.feedback-note[data-kind=success] .feedback-note-icon { color:var(--success); }
 .feedback-note[data-kind=error] .feedback-note-icon { color:var(--danger); }
 .feedback-note .quiet-icon-button { width:25px; height:25px; }
 .arena-dialog.success-dialog { max-width: 380px; }
@@ -415,7 +420,7 @@ html[data-motion=reduced] .dialog-panel { transform:none !important; opacity:1 !
   .arena-chat button[data-tooltip]:enabled:hover::after { visibility: visible; }
 }
 .arena-chat button:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 1px; }
-@media (max-width: 1023px) { .arena-chat { padding-bottom: 56px; } .feedback-stack { bottom: 74px; } }
+@media (max-width: 1023px) { .arena-chat { padding-bottom: 56px; } .feedback-stack, .feedback-stack[popover] { bottom: 74px; } }
 @media (max-width: 767px) {
   .arena-chat { --chat-bar-height: 52px; }
   .chat-history { position: absolute; inset: 0 auto 56px 0; width: min(290px, 85vw); z-index: 3; box-shadow: 12px 0 28px #211e1b24; }

@@ -111,15 +111,6 @@
   }
 }
 
-/* Save / Go live confirmation: always visible feedback that the match is on air. */
-.bw-live-confirm { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--success) 45%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--success) 10%, var(--surface)); animation: bw-confirm-in .28s ease-out; }
-.bw-live-confirm-mark { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--success); color: #fff; }
-.bw-live-confirm-text { display: grid; gap: 2px; min-width: 0; }
-.bw-live-confirm-text strong { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text-primary); }
-.bw-live-confirm-text small { font-size: var(--fs-xs, 12px); color: var(--text-secondary); line-height: 1.45; }
-.bw-live-confirm-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 0 color-mix(in srgb, var(--live) 60%, transparent); animation: bw-live-pulse 1.6s ease-out infinite; }
-.bw-live-confirm-link { display: inline-flex; flex: none; align-items: center; gap: 4px; margin-inline-start: auto; min-height: 44px; padding: 0 10px; font-size: var(--fs-sm); font-weight: 600; color: var(--success); }
-.bw-publish-actions .arena-primary.bw-saved { background: var(--success); border-color: var(--success); }
-@keyframes bw-confirm-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes bw-live-pulse { 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-@media (prefers-reduced-motion: reduce) { .bw-live-confirm, .bw-live-confirm-dot { animation: none; } }
+/* Save / Go live confirmation: one plain, readable line. */
+.bw-live-confirm { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--success-border, var(--border-strong)); border-radius: var(--radius); background: var(--success-soft, var(--surface)); color: var(--text-primary); font-size: var(--fs-sm); line-height: 1.5; }
+.bw-live-confirm svg { flex: none; color: var(--success); }
