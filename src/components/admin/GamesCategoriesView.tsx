@@ -4,7 +4,6 @@ import { firestoreService } from '../../lib/firestore';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
 import { ConfirmModal } from '../ui/ConfirmModal';
-import { DEFAULT_GAMES } from '../../lib/catalogDefaults';
 import { RANK_GAMES } from '../../lib/gameRanks';
 import { Req } from '../ui/Req';
 import { errorMessage } from '../../lib/errors';
@@ -13,8 +12,31 @@ import './adminPoster.css';
 import './schedulePoster.css';
 import './gamesPoster.css';
 
-const DEFAULT_BANNER = DEFAULT_GAMES[0].bannerImage;
-const PRESET_BANNERS = RANK_GAMES.map(game => ({ name: game.name, url: game.image }));
+/** One pick per picture (CODM MP and BR share art). */
+const PRESET_BANNERS = RANK_GAMES.map(game => ({ name: game.name, url: game.image })).filter((p, i, all) => all.findIndex(q => q.url === p.url) === i);
+/** Covers may be a site picture (/fairplay-mlbb.webp), an https link, or an uploaded picture shrunk to a small data URL. */
+const isValidBanner = (url: string) => /^https:\/\/[^\s]+$/i.test(url) || /^\/(?!\/)[\w./-]+\.(png|jpe?g|webp|gif|svg|avif)$/i.test(url) || /^data:image\/(png|jpeg|webp|gif);base64,/.test(url);
+
+/** The catalog is one shared record, so an uploaded cover is shrunk to at most 960x540 (about 100 KB) before saving. */
+function shrinkImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 960 / img.naturalWidth, 540 / img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(objectUrl);
+      let data = canvas.toDataURL('image/webp', 0.8);
+      if (!data.startsWith('data:image/webp')) data = canvas.toDataURL('image/jpeg', 0.8);
+      resolve(data);
+    };
+    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('That picture could not be opened. Try a PNG or JPEG.')); };
+    img.src = objectUrl;
+  });
+}
 
 type Visibility = GameTitle['visibility'];
 /** One colour and one short line per visibility, used on the cards and in the pop-up. */
@@ -48,7 +70,7 @@ export const GamesCategoriesView: React.FC<GamesCategoriesViewProps> = ({ games 
   const limited = games.length - everywhere;
 
   const openAddModal = () => {
-    setFormError(''); setEditingGameId(null); setGameName(''); setBannerUrl(DEFAULT_BANNER); setVisibility('Show everywhere'); setIsModalOpen(true);
+    setFormError(''); setEditingGameId(null); setGameName(''); setBannerUrl(''); setVisibility('Show everywhere'); setIsModalOpen(true);
   };
   const openEditModal = (game: GameTitle) => {
     setFormError(''); setEditingGameId(game.id); setGameName(game.name); setBannerUrl(game.bannerImage);
@@ -60,10 +82,8 @@ export const GamesCategoriesView: React.FC<GamesCategoriesViewProps> = ({ games 
     e.target.value = '';
     if (!file) return;
     if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) { setFormError('Choose a PNG, JPEG, WebP, or GIF image.'); return; }
-    if (file.size > 2 * 1024 * 1024) { setFormError('Choose an image smaller than 2 MB.'); return; }
-    const reader = new FileReader();
-    reader.onload = event => { const result = event.target?.result as string; if (result) { setBannerUrl(result); setFormError(''); } };
-    reader.readAsDataURL(file);
+    if (file.size > 10 * 1024 * 1024) { setFormError('Choose an image smaller than 10 MB.'); return; }
+    shrinkImage(file).then(data => { setBannerUrl(data); setFormError(''); }).catch(error => setFormError(errorMessage(error, 'That picture could not be opened.')));
   };
 
   const handleSaveGame = async (e: React.FormEvent) => {
@@ -72,8 +92,8 @@ export const GamesCategoriesView: React.FC<GamesCategoriesViewProps> = ({ games 
     const name = gameName.trim();
     if (name.length < 2 || name.length > 80) { setFormError('Use a game name between 2 and 80 characters.'); return; }
     if (games.some(g => g.id !== editingGameId && g.name.toLowerCase() === name.toLowerCase())) { setFormError('A game with this name already exists.'); return; }
-    const finalBanner = bannerUrl.trim() || DEFAULT_BANNER;
-    if (!/^https:\/\/[^\s]+$/i.test(finalBanner) && !/^\/(src\/assets\/images|assets)\//.test(finalBanner) && !/^data:image\/(png|jpeg|webp|gif);base64,/.test(finalBanner)) {
+    const finalBanner = bannerUrl.trim();
+    if (finalBanner && !isValidBanner(finalBanner)) {
       setFormError('Choose a cover, upload an image, or enter an HTTPS image link.'); return;
     }
     setSaving(true);
@@ -95,9 +115,12 @@ export const GamesCategoriesView: React.FC<GamesCategoriesViewProps> = ({ games 
 
   const confirmDeleteGame = async () => {
     if (!gameToDelete) return;
-    await firestoreService.removeGame(gameToDelete.id);
-    showToast(`Removed ${gameToDelete.name}.`, 'info');
+    const game = gameToDelete;
     setGameToDelete(null);
+    try {
+      await firestoreService.removeGame(game.id);
+      showToast(`Removed ${game.name}.`, 'info');
+    } catch (error) { showToast(errorMessage(error, `${game.name} could not be removed.`), 'error'); }
   };
 
   const preview = VISIBILITY[visibility];
@@ -128,11 +151,13 @@ export const GamesCategoriesView: React.FC<GamesCategoriesViewProps> = ({ games 
         const noArt = broken.has(game.id) || !game.bannerImage;
         return <li key={game.id} className={`gm-card ${v.tone}${game.visibility === 'Hidden' ? ' is-hidden' : ''}`} style={{ '--i': index } as React.CSSProperties}>
           <button type="button" className="gm-cover" onClick={() => openEditModal(game)} aria-label={`Edit ${game.name}`}>
-            {noArt ? <span className="gm-art-blank" aria-hidden="true"><Gamepad2 size={40} /></span>
-              : <img src={game.bannerImage} alt="" referrerPolicy="no-referrer" onError={() => setBroken(prev => new Set(prev).add(game.id))} />}
-            <span className="gm-shade" aria-hidden="true" />
-            <span className="gm-body">
+            {/* Art on top, name on a solid band below: cover pictures carry their own logos, so text never sits on them. */}
+            <span className="gm-art">
+              {noArt ? <span className="gm-art-blank" aria-hidden="true"><Gamepad2 size={40} /></span>
+                : <img src={game.bannerImage} alt="" referrerPolicy="no-referrer" onError={() => setBroken(prev => new Set(prev).add(game.id))} />}
               <span className="adp-pill gm-vis"><VIcon size={13} aria-hidden="true" />{v.short}</span>
+            </span>
+            <span className="gm-body">
               <strong className="gm-name">{game.name}</strong>
               <span className="gm-teams"><b>{game.registeredTeams || 0}</b><small>{game.registeredTeams === 1 ? 'team' : 'teams'} registered</small></span>
             </span>
@@ -157,10 +182,12 @@ export const GamesCategoriesView: React.FC<GamesCategoriesViewProps> = ({ games 
       <form onSubmit={handleSaveGame} className="gm-form" noValidate>
         {/* Live preview: the card exactly as it will look on the page. */}
         <div className={`gm-preview ${preview.tone}`} aria-hidden="true">
-          {bannerUrl ? <img src={bannerUrl} alt="" referrerPolicy="no-referrer" /> : <span className="gm-art-blank"><Gamepad2 size={36} /></span>}
-          <span className="gm-shade" />
-          <span className="gm-body">
+          <span className="gm-art">
+            {bannerUrl ? <img key={bannerUrl} src={bannerUrl} alt="" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = 'none'; }} />
+              : <span className="gm-art-blank"><Gamepad2 size={36} /><small>No cover yet</small></span>}
             <span className="adp-pill gm-vis"><PreviewIcon size={13} />{preview.short}</span>
+          </span>
+          <span className="gm-body">
             <strong className="gm-name">{gameName.trim() || 'Game name'}</strong>
           </span>
         </div>
@@ -184,8 +211,8 @@ export const GamesCategoriesView: React.FC<GamesCategoriesViewProps> = ({ games 
           </div>
           <span className="gm-url">
             <LinkIcon size={16} aria-hidden="true" />
-            <input type="text" aria-label="Cover image link" value={bannerUrl.startsWith('data:') ? '' : bannerUrl} onChange={e => setBannerUrl(e.target.value)}
-              placeholder={bannerUrl.startsWith('data:') ? 'Uploaded picture in use' : 'Or paste an https:// image link'} />
+            <input type="text" aria-label="Cover image link" value={/^https?:/i.test(bannerUrl) ? bannerUrl : ''} onChange={e => setBannerUrl(e.target.value)}
+              placeholder={bannerUrl.startsWith('data:') ? 'Uploaded picture in use' : 'Or paste an image link (https://)'} />
           </span>
         </fieldset>
 
