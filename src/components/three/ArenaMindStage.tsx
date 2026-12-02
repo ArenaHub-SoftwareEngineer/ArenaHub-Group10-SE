@@ -16,7 +16,7 @@ function Shield({ color, spin, still, state }: { color: string; spin: React.RefO
   const group = useRef<THREE.Group>(null);
   const { geometry, material } = useMemo(() => {
     const shapes = new SVGLoader().parse(LOGO).paths.flatMap(path => SVGLoader.createShapes(path));
-    const g = new THREE.ExtrudeGeometry(shapes, { depth: 60, bevelEnabled: true, bevelThickness: 9, bevelSize: 4, bevelSegments: 3, curveSegments: 10 });
+    const g = new THREE.ExtrudeGeometry(shapes, { depth: 105, bevelEnabled: true, bevelThickness: 14, bevelSize: 6, bevelSegments: 3, curveSegments: 10 });
     g.center();
     // SVG's y axis points down; turning the shape over keeps its faces pointing outward.
     g.rotateX(Math.PI);
@@ -41,7 +41,7 @@ function Shield({ color, spin, still, state }: { color: string; spin: React.RefO
 
 function Teams({ state, still, color, rest }: { state: MindState; still: boolean; color: string; rest: string }) {
   const group = useRef<THREE.Group>(null);
-  const geometry = useMemo(() => new RoundedBoxGeometry(0.34, 0.2, 0.12, 3, 0.04), []);
+  const geometry = useMemo(() => new RoundedBoxGeometry(0.4, 0.26, 0.2, 4, 0.06), []);
   const materials = useMemo(() => Array.from({ length: TEAMS }, () => new THREE.MeshStandardMaterial({ color: rest, roughness: 0.45, emissive: new THREE.Color(color), emissiveIntensity: 0 })), [color, rest]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => materials.forEach(m => m.dispose()), [materials]);

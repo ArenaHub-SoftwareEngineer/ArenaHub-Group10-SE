@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowUp, ArrowUpRight, Check, Copy, Download, LoaderCircle, PanelLeft, PanelLeftClose, Pencil, Plus, RotateCcw, Search, Settings2, ThumbsDown, ThumbsUp, Trash2, X } from '../ui/Icons';
+import { ArrowUp, ArrowUpRight, Check, ChevronDown, Copy, Download, LoaderCircle, PanelLeft, PanelLeftClose, Pencil, Plus, RotateCcw, Search, Settings2, ThumbsDown, ThumbsUp, Trash2, X } from '../ui/Icons';
 import { rateAnswer, type AiRating } from '../../lib/aiFeedback';
 import { aiService, AI_MODES, type AskFocus, type Allowance } from '../../lib/ai';
 import type { AnswerBlock } from '../../lib/aiBlocks';
@@ -328,10 +328,13 @@ export const SpectatorAIView: React.FC<SpectatorAIViewProps> = ({ currentUser, s
             {message.text ? <CleanFormattedText text={message.text} isStreaming={message.status === 'writing'} />
               : message.status === 'writing' && (!message.mode || message.mode === 'quick') ? <span className="chat-writing"><LoaderCircle size={15} className="animate-spin" /> Writing a response…</span> : null}
             {!!message.blocks?.length && <AnswerBlocks blocks={message.blocks} />}
-            {message.status !== 'writing' && !!message.references?.length && <p className="chat-references"><span>Checked:</span> {message.references.map((ref, i) => <React.Fragment key={`${ref.bracketId}-${ref.matchId}-${i}`}>
-              {i > 0 && <span aria-hidden="true"> · </span>}
-              {onOpenReference && (ref.bracketId || ref.matchId) ? <button type="button" className="chat-reference" onClick={() => onOpenReference(ref)}>{ref.label}</button> : <span>{ref.label}</span>}
-            </React.Fragment>)}</p>}
+            {message.status !== 'writing' && !!message.references?.length && <details className="chat-references">
+              <summary><ChevronDown size={14} aria-hidden="true" className="chat-references-chevron" />Sources ({message.references.length})</summary>
+              <p>{message.references.map((ref, i) => <React.Fragment key={`${ref.bracketId}-${ref.matchId}-${i}`}>
+                {i > 0 && <span aria-hidden="true"> · </span>}
+                {onOpenReference && (ref.bracketId || ref.matchId) ? <button type="button" className="chat-reference" onClick={() => onOpenReference(ref)}>{ref.label}</button> : <span>{ref.label}</span>}
+              </React.Fragment>)}</p>
+            </details>}
             {message.status !== 'writing' && <div className="chat-response-actions"><button className="quiet-icon-button" aria-label="Copy response" data-tooltip={copied === message.id ? 'Copied' : 'Copy'} onClick={async () => { try { await navigator.clipboard.writeText(message.text); setCopied(message.id); window.setTimeout(() => setCopied(null), 1600); } catch { showToast('Copy is unavailable. Select the response text to copy it.', 'error'); } }}>{copied === message.id ? <Check size={16} /> : <Copy size={16} />}</button>{message.source && message.status === 'complete' && userId !== 'guest' && <>
               <button className={`quiet-icon-button${message.rating === 'up' ? ' is-chosen' : ''}`} disabled={!!message.rating} aria-pressed={message.rating === 'up'} aria-label="Helpful answer" data-tooltip={message.rating ? 'Rated' : 'Helpful'} onClick={() => void rate(message, 'up')}><ThumbsUp size={15} /></button>
               <button className={`quiet-icon-button${message.rating === 'down' ? ' is-chosen' : ''}`} disabled={!!message.rating} aria-pressed={message.rating === 'down'} aria-label="Not helpful answer" data-tooltip={message.rating ? 'Rated' : 'Not helpful: staff see the question and answer'} onClick={() => void rate(message, 'down')}><ThumbsDown size={15} /></button>

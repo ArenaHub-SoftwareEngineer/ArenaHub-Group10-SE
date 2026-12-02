@@ -172,3 +172,16 @@
 @media (max-width: 1023px) { .app-shell .arena-chat { padding-bottom: 0; } .arena-chat .chat-history, .arena-chat .chat-history-scrim { bottom: 0; } }
 .app-shell .arena-chat .chat-composer textarea.chat-input:focus, .app-shell .arena-chat .chat-composer textarea.chat-input:focus-visible { border: 0 !important; outline: none !important; box-shadow: none !important; }
 @media (max-width: 767px) { .app-shell .arena-chat .chat-header button.ai-feedback-open { font-size: 0; gap: 0; width: 40px; min-width: 40px; min-height: 40px; padding: 0; justify-content: center; } }
+
+/* ---- Text weight: Google Sans Flex at 400 reads thin on the dark surface, so the whole chat sits a step heavier. ---- */
+.arena-chat, .ai-feedback-dialog { font-weight: 460; }
+.arena-chat :is(.chat-assistant-text, .chat-user-text) { font-weight: 470; }
+.arena-chat :is(.chat-assistant-text, .chat-user-text) :is(strong, b) { font-weight: 680; }
+.arena-chat :is(.chat-history-title, .chat-new, .chat-history-policy, .chat-history-clear) { font-weight: 520; }
+.arena-chat .is-active .chat-history-title { font-weight: 680; }
+.arena-chat .chat-header h1 { font-weight: 680; }
+.arena-chat .chat-answer-label { font-weight: 680; color: var(--text-secondary); }
+.arena-chat .thinking-toggle { font-weight: 550; }
+.arena-chat :is(.thinking-steps, .chat-response-actions small, .chat-footnote, .chat-input) { font-weight: 480; }
+.arena-chat .chat-suggestions button { font-weight: 520; }
+.app-shell .arena-chat .chat-empty h2 { font-weight: 720; }
