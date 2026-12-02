@@ -179,7 +179,13 @@
   .app-shell .hp-hero-visual { order: -1; height: auto; aspect-ratio: 4 / 3; }
   .app-shell .hp-poster { height: 100%; }
   .app-shell .hp-poster-inset { display: none; }
-  .app-shell .hp-scorebug { padding: 8px 14px; gap: 10px; font-size: var(--fs-sm); }
+  /* Phones: no 3D lift on the badges and score strip (iOS Safari drops the centring translate inside preserve-3d,
+     which pushed "COE vs CLA" off the right edge). Pin both inside the card instead. */
+  .app-shell .hp-poster { transform-style: flat; }
+  .app-shell .hp-poster-clip { border-radius: 20px; }
+  .app-shell .hp-poster-badges { top: 12px; left: 12px; right: 12px; flex-wrap: wrap; transform: none; }
+  .app-shell :is(.hp-badge-live, .hp-badge-viewers, .hp-badge-time) { min-height: 28px; padding: 0 10px; font-size: var(--fs-xs); }
+  .app-shell .hp-scorebug { left: 12px; right: 12px; bottom: 12px; width: fit-content; max-width: calc(100% - 24px); margin-inline: auto; translate: none; transform: none; justify-content: center; padding: 8px 12px; gap: 10px; font-size: var(--fs-sm); }
   .app-shell .hp-hero-stage { inset: 0; }
   .app-shell .hp-title { font-size: clamp(48px, 15vw, 96px); }
   .app-shell .hp-title.is-mid { font-size: clamp(40px, 11.5vw, 80px); }

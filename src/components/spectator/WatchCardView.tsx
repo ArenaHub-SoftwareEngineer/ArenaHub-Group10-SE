@@ -4,6 +4,7 @@ import { bracketScheduleLabel } from '../../lib/calendar';
 import { matchThumbnails } from '../../lib/streamUtils';
 import { formatViewers } from '../../lib/presence';
 import { CollegeLogo } from '../common/CollegeLogo';
+import { whenLabel } from '../common/MatchPoster';
 
 const teamName = (team?: { name?: string }) => team?.name || 'Awaiting team';
 /** "Team A vs Team B", or "Game 2: 12-squad lobby" for a Battle Royale game. */
@@ -47,7 +48,7 @@ export function WatchCardView({ card, layout = 'grid', viewers, onOpen }: {
       <Thumb card={card} />
       {live ? <span className="watch-badge watch-badge-live">Live</span>
         : card.state === 'waiting' ? <span className="watch-badge watch-badge-soon">Starting soon</span>
-        : card.state === 'upcoming' ? <span className="watch-badge watch-badge-time">{bracketScheduleLabel(match)}</span> : null}
+        : card.state === 'upcoming' ? <span className="watch-badge watch-badge-time">{whenLabel(match)}</span> : null}
       {live && typeof viewers === 'number' && viewers > 0 && <span className="watch-viewers">{formatViewers(viewers)}</span>}
       {score && <span className="watch-thumb-score">{score}</span>}
     </span>
