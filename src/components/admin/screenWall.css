@@ -102,6 +102,7 @@
 @container (max-width: 260px) { .lw-name small { display: none; } .lw-placeholder-note { display: none; } }
 @container (max-width: 160px) { .lw-name { left: 4px; bottom: 4px; padding: 2px 6px; gap: 4px; } .lw-name strong { font-size: 11px; } .lw-name svg { width: 12px; height: 12px; } }
 .lw-weak { position: absolute; left: 8px; top: 8px; z-index: 2; padding: 2px 8px; border-radius: 6px; background: rgba(240, 178, 50, .92); color: #1b1404; font-size: 11px; font-weight: 700; pointer-events: none; }
+.lw-frozen { z-index: 1; filter: grayscale(.35) brightness(.7); pointer-events: none; }
 /* Hidden controls must not catch clicks meant for the tile, so they ignore the pointer until shown. */
 .lw-actions { position: absolute; right: 8px; top: 8px; z-index: 2; display: flex; gap: 6px; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .lw-tile:hover .lw-actions, .lw-tile:focus-within .lw-actions { opacity: 1; pointer-events: auto; }

@@ -169,11 +169,22 @@ function Shield({ palette, still }: { palette: StagePalette; still: boolean }) {
     return g;
   }, []);
   const check = useMemo(() => {
-    const s = new THREE.Shape();
-    s.moveTo(-0.44, 0.04); s.lineTo(-0.3, -0.1); s.lineTo(-0.1, 0.1 - 0.2); s.lineTo(0.34, 0.38); s.lineTo(0.48, 0.24);
-    s.lineTo(-0.1, -0.34); s.lineTo(-0.44, 0.04);
-    const g = new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 3 });
-    g.translate(0, 0.02, 0.15);
+    // One even stroke along A -> B -> C (short arm down, long arm up), with a mitred corner at B, so both arms have
+    // the same width. The old outline had a flat inner edge on the short arm, which looked pinched.
+    const V = THREE.Vector2;
+    const A = new V(-0.42, 0.04), B = new V(-0.12, -0.27), C = new V(0.44, 0.33), half = 0.085;
+    const d1 = B.clone().sub(A).normalize(), d2 = C.clone().sub(B).normalize();
+    const n1 = new V(-d1.y, d1.x), n2 = new V(-d2.y, d2.x);
+    const meet = (p: THREE.Vector2, d: THREE.Vector2, q: THREE.Vector2, e: THREE.Vector2) => {
+      const t = ((q.x - p.x) * e.y - (q.y - p.y) * e.x) / (d.x * e.y - d.y * e.x);
+      return p.clone().add(d.clone().multiplyScalar(t));
+    };
+    const side = (p: THREE.Vector2, n: THREE.Vector2, sign: 1 | -1) => p.clone().add(n.clone().multiplyScalar(half * sign));
+    const outer = meet(side(A, n1, -1), d1, side(C, n2, -1), d2);
+    const inner = meet(side(A, n1, 1), d1, side(C, n2, 1), d2);
+    const s = new THREE.Shape([side(A, n1, 1), side(A, n1, -1), outer, side(C, n2, -1), side(C, n2, 1), inner]);
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 4 });
+    g.translate(0, -0.03, 0.15);
     return g;
   }, []);
   useEffect(() => () => { geometry.dispose(); check.dispose(); }, [geometry, check]);

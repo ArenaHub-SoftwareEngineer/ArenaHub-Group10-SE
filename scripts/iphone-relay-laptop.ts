@@ -163,7 +163,11 @@ async function cloudflared() {
 function mediamtxConfig() {
   const origins = ORIGINS.map(origin => JSON.stringify(origin)).join(', ');
   return `# Written by scripts/iphone-relay-laptop.ts on every start. Edit that script, not this file.
-logLevel: warn
+logLevel: info
+# Phones on mobile data (and the tunnel) stall for several seconds at a time. MediaMTX's default 10 s closed the
+# stream on the first stall, and PRISM does not reconnect by itself, so give a stalled stream 30 s to recover.
+readTimeout: 30s
+writeTimeout: 30s
 logDestinations: [stdout]
 authMethod: http
 authHTTPAddress: http://127.0.0.1:${PORTS.auth}/auth
@@ -193,10 +197,13 @@ hlsAddress: 127.0.0.1:${PORTS.hls}
 hlsTrustedProxies: [127.0.0.1]
 hlsAllowOrigins: [${origins}]
 hlsAlwaysRemux: true
-hlsVariant: lowLatency
-hlsSegmentCount: 7
-hlsSegmentDuration: 1s
-hlsPartDuration: 200ms
+# Standard fMP4 HLS, 2 s segments: PRISM sends a key frame every 2 s, so 1 s low-latency segments came out uneven
+# ("segment duration changed") and stuttered. The wall keeps ~2 segments buffered, which plays smoothly through the
+# tunnel and over mobile data at the cost of a few seconds of delay.
+hlsVariant: fmp4
+hlsSegmentCount: 10
+hlsSegmentDuration: 2s
+hlsPartDuration: 500ms
 pathDefaults:
   overridePublisher: true
 paths:
@@ -223,6 +230,11 @@ function authServer(relaySecret: string) {
           const answer = await fetch(API + '/relay/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(8000) });
           allowed = answer.ok;
           say(`${new Date().toLocaleTimeString()}  iPhone ${allowed ? 'started sharing' : 'refused (no open check-in for this player)'}: player ${(path.split('/')[1] || '').slice(0, 8)}`);
+        } else if (ask.action === 'publish') {
+          // A key that is not ours (wrong field in PRISM, an old key, a typo). PRISM shows "Invalid RTMP address or
+          // stream key"; say so here too, with only the shape of what arrived (never the whole key).
+          const shape = path.replace(/[\w-]{9,}/g, part => `${part.slice(0, 6)}…(${part.length} chars)`);
+          say(`${new Date().toLocaleTimeString()}  iPhone refused (stream key not recognised; arrived as "${shape}", expected "p/<20 chars>-<22 chars>")`);
         }
       } catch (error) {
         say(`${new Date().toLocaleTimeString()}  check failed: ${(error as Error).message}`);
@@ -291,7 +303,13 @@ writeFileSync(configFile, mediamtxConfig());
 const mtx = spawn(mtxExe, [configFile], { stdio: ['ignore', 'pipe', 'pipe'] });
 children.push(mtx);
 let mtxLog = '';
-const keepLog = (chunk: Buffer) => { mtxLog = (mtxLog + chunk).slice(-4000); };
+// MediaMTX's warnings (why a stream was closed, bad codecs, timeouts) also go to a file, so a failed share can be
+// explained afterwards. Stream keys in paths are shortened before writing.
+const mtxLogFile = join(process.cwd(), 'data', 'relay-mediamtx.log');
+const keepLog = (chunk: Buffer) => {
+  mtxLog = (mtxLog + chunk).slice(-4000);
+  try { appendFileSync(mtxLogFile, String(chunk).replace(/([\w-]{6})[\w-]{14,}/g, '$1…')); } catch { /* logging must never stop the relay */ }
+};
 mtx.stdout!.on('data', keepLog); mtx.stderr!.on('data', keepLog);
 mtx.on('exit', code => fail(`The relay program (MediaMTX) stopped (exit ${code}).\n${mtxLog}`));
 
