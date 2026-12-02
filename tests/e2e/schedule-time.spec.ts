@@ -205,7 +205,7 @@ test('published schedule lets staff make changes and spectators open read-only d
     await expect(games.getByRole('button', { name: /Dota 2/ }).locator('img')).toBeVisible();
     await games.getByRole('button', { name: new RegExp(fixture.game) }).click();
     const calendar = page.getByRole('region', { name: 'Manage match schedule' });
-    await expect(calendar.getByText('2 unscheduled', { exact: true })).toBeVisible();
+    await expect(calendar.getByRole('list', { name: 'Schedule summary' }).getByRole('listitem').filter({ hasText: 'Need a time' }).locator('b')).toHaveText('2');
     const layout = await calendar.evaluate(panel => ({
       panel: panel.getBoundingClientRect().width,
       page: panel.closest('.schedule-page')!.getBoundingClientRect().width,

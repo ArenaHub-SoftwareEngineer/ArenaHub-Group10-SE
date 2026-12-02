@@ -1,0 +1,60 @@
+/*
+ * Staff Schedule (#/admin/schedule, PublishedSchedulePage). Poster header from adminPoster.css, game tabs from
+ * watch.css (.bracket-game-tabs, same as the viewer Schedule), a three-number strip, then the unchanged
+ * Up next face-off and month calendar (schedule.css, DraftScheduleCalendar).
+ * Rules kept: full 1px borders with a -soft tint, no left accent bars, no glows outside 3D.
+ */
+
+.app-shell .sch { gap: clamp(16px, 1.8vw, 22px); }
+
+/* ---------- Game tabs ---------- */
+.app-shell .sch-tabs { padding: 2px 2px 6px; }
+.app-shell .sch-tabs .bracket-game-tab { gap: 10px; min-height: 56px; padding: 8px 14px 8px 8px; border-radius: 14px; }
+.app-shell .sch-tabs .bracket-game-tab img,
+.app-shell .sch-tabs .bracket-game-tab-blank { width: 56px; height: 40px; border-radius: 9px; }
+.app-shell .sch-tab-text { display: grid; gap: 1px; min-width: 0; text-align: left; }
+.app-shell .sch-tab-text strong { font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; }
+.app-shell .sch-tab-text small { color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.app-shell .sch-tabs .bracket-game-tab.is-active .sch-tab-text small { color: var(--brand-ink); }
+.app-shell .sch-tabs .bracket-game-tab.is-empty:not(.is-active) { opacity: .6; }
+
+/* ---------- Board: name, counts, face-off, calendar ---------- */
+.app-shell .sch-board {
+  display: grid; gap: clamp(14px, 1.6vw, 20px); padding: clamp(14px, 1.6vw, 24px);
+  border: 1px solid var(--border); border-radius: 20px; background: var(--surface);
+  animation: adp-rise .6s .05s var(--adp-ease) both;
+}
+.app-shell .sch-board > .sch-board-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap;
+  padding: 0; border: 0; margin: 0;
+}
+.app-shell .sch-board-name { display: grid; gap: 4px; min-width: 0; }
+.app-shell .sch-board-name small { color: var(--brand-ink); font-size: var(--fs-xs); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.app-shell .sch-board-name strong {
+  color: var(--text-primary); font-size: clamp(24px, 2.6vw, 36px); font-weight: 1000; line-height: 1; letter-spacing: -.04em;
+  text-transform: uppercase; overflow-wrap: anywhere;
+}
+
+.app-shell .sch-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.app-shell .sch-stats li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "num label" "num hint"; align-items: center; gap: 0 14px;
+  padding: 14px 16px; border-radius: 16px; border: 1px solid var(--tone-border, var(--border)); background: color-mix(in srgb, var(--tone-soft, transparent) 45%, var(--surface));
+}
+.app-shell .sch-stats b {
+  grid-area: num; min-width: 1.2ch; color: var(--tone, var(--text-primary)); font-size: clamp(34px, 3.4vw, 48px); font-weight: 1000; line-height: 1;
+  letter-spacing: -.05em; font-variant-numeric: tabular-nums;
+}
+.app-shell .sch-stats span { grid-area: label; align-self: end; color: var(--text-primary); font-size: var(--fs-md); font-weight: 800; }
+.app-shell .sch-stats small { grid-area: hint; align-self: start; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; }
+
+.app-shell .sch-stats b svg { display: block; }
+
+/* Phones: three small tiles in one row, number over label, no hint line. */
+@media (max-width: 720px) {
+  .app-shell .sch-stats { gap: 8px; }
+  .app-shell .sch-stats li { grid-template-columns: 1fr; grid-template-areas: "num" "label"; gap: 4px; padding: 10px; }
+  .app-shell .sch-stats b { font-size: 28px; }
+  .app-shell .sch-stats b svg { width: 26px; height: 26px; }
+  .app-shell .sch-stats span { font-size: var(--fs-xs); line-height: 1.2; }
+  .app-shell .sch-stats small { display: none; }
+}
