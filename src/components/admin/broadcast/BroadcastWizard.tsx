@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Match, User } from '../../../lib/types';
 import { BROADCAST_DELAYS, DEFAULT_BROADCAST_DELAY, broadcastDelayLabel, broadcastPlatformLabel, broadcastThumbnails, canBroadcastMatch, safeBroadcastDelay, channelEmbedUrl, parseBroadcastLink, isWatchableLiveMatch, preferredMatchBroadcast, safeThumbnailUrl } from '../../../lib/streamUtils';
 import { uploadBroadcastThumbnail } from '../../../lib/thumbnailUpload';
@@ -10,7 +10,8 @@ import { BroadcastPlayer } from '../../common/BroadcastPlayer';
 import { matchTitle } from '../../common/MatchPicker';
 import { ConfirmModal } from '../../ui/ConfirmModal';
 import { Req } from '../../ui/Req';
-import { ArrowRight, Eye, Link2, LoaderCircle, Radio, Upload } from '../../ui/Icons';
+import { ArrowRight, Check, Eye, Link2, LoaderCircle, Radio, Upload } from '../../ui/Icons';
+import { useToast } from '../../ui/Toast';
 import { Modal } from '../../ui/Modal';
 import { LiveChatPanel } from '../../spectator/LiveChatPanel';
 import { useBroadcastDraft } from './broadcastDraft';
@@ -31,6 +32,9 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [saved, setSaved] = useState(false);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const { showToast } = useToast();
   const [discardOpen, setDiscardOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState('');
   const { draft, hasDraft, edit, discard } = useBroadcastDraft(userId, selected.id);
@@ -61,16 +65,29 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
     return () => window.clearTimeout(timer);
   }, [open, sourceUrl]);
 
+  useEffect(() => {
+    if (!saved) return;
+    // Bring the confirmation into view, then let the button go back to normal.
+    noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const timer = window.setTimeout(() => setSaved(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, [saved]);
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!source || (thumbChoice === 'custom' && !uploaded) || disabled) return;
     setBusy(true);
     setError('');
     setNotice('');
+    setSaved(false);
+    const wasOnAir = onAir;
     try {
       await onConnect({ url: source.url, title: title.trim() || matchTitle(selected), thumbnailUrl: thumbnail || undefined, delaySeconds: delay });
       discard(true);
-      setNotice(onAir ? 'Broadcast changes saved.' : 'Match is on air in ArenaHub.');
+      const name = title.trim() || matchTitle(selected);
+      setNotice(wasOnAir ? 'Saved. Viewers see the new link, title and thumbnail now.' : `${name} is now on the Live page for every viewer.`);
+      setSaved(true);
+      showToast(wasOnAir ? `Broadcast saved. ${name} is still live.` : `You're live. ${name} is on air in ArenaHub.`);
     } catch (problem) {
       setError(errorMessage(problem, 'The broadcast could not be published.'));
     } finally {
@@ -160,14 +177,18 @@ export function BroadcastWizard({ userId, currentUser, selected, artwork, bracke
         </div>
 
         {children}
-        {notice && <p className="settings-notice" role="status">{notice}</p>}
+        {notice && <div ref={noticeRef} className="bw-live-confirm" role="status">
+          <span className="bw-live-confirm-mark" aria-hidden="true"><Check size={18} /></span>
+          <span className="bw-live-confirm-text"><strong><i className="bw-live-confirm-dot" aria-hidden="true" />{onAir ? "You're live" : 'Saved'}</strong><small>{notice}</small></span>
+          {onAir && <a className="bw-live-confirm-link" href={workspaceHref('arena', 'live', { match: selected.id })}>See it <ArrowRight size={14} aria-hidden="true" /></a>}
+        </div>}
         {error && <p className="module-error" role="alert">{error}</p>}
         <div className="bw-publish-actions">
           {hasDraft && <button type="button" className="arena-text-button bw-discard" disabled={disabled} onClick={() => setDiscardOpen(true)}>Discard draft</button>}
           {onAir && <a className="arena-outline" href={workspaceHref('arena', 'live', { match: selected.id })}>Viewer page <ArrowRight size={15} aria-hidden="true" /></a>}
-          <button type="submit" className="arena-primary" disabled={disabled || !source || (thumbChoice === 'custom' && !uploaded)}>
-            {busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Radio size={16} aria-hidden="true" />}
-            {busy ? (onAir ? 'Saving…' : 'Going live…') : onAir ? 'Save broadcast' : 'Go live'}
+          <button type="submit" className={`arena-primary${saved ? ' bw-saved' : ''}`} disabled={disabled || !source || (thumbChoice === 'custom' && !uploaded)}>
+            {busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : saved ? <Check size={16} aria-hidden="true" /> : <Radio size={16} aria-hidden="true" />}
+            {busy ? (onAir ? 'Saving…' : 'Going live…') : saved ? 'Saved · Live' : onAir ? 'Save broadcast' : 'Go live'}
           </button>
         </div>
       </form>
