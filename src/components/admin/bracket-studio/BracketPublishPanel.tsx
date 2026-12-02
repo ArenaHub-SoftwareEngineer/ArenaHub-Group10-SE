@@ -177,7 +177,7 @@ export const PublishBracketModal: React.FC<PublishBracketModalProps> = ({
               <dd>{scheduledMatches.length} · Manila time</dd>
             </dl>
           </section>
-          {replacingBracket && <p className="module-notice">Publishing will replace “{replacingBracket.title}” as the current bracket for this game. You can restore it from Versions.</p>}
+          {replacingBracket && <p className="module-notice">Publishing will replace “{replacingBracket.title}” as the current bracket for this game. It moves to Drafts as “Was live” with its teams, results and schedule, so you can publish it again in one step.</p>}
           {scheduledMatches.length > 0 && <details className="studio-publish-summary">
             <summary>Review match times</summary>
             <ul className="stream-schedule-preview">

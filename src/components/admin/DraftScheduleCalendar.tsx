@@ -149,16 +149,17 @@ export function DraftScheduleCalendar({ matches, onApply, game, published = fals
   }
 
   const showTimes = Boolean(editor?.matchId);
+  const crestSource = bracket ? [{ ...bracket, matches }] : [];
   return <div className="draft-calendar">
     {published ? <MatchCalendar variant="manage" month={month} events={events} selectedDay={selectedDay} onMonthChange={setMonth}
-      onSelectDay={openDay} /> : <>
+      onSelectDay={openDay} brackets={crestSource} /> : <>
       <div className="schedule-toolbar">
         <p className="studio-muted">{matches.length - matches.filter(match => !hasMatchSchedule(match, today)).length} of {matches.length} matches scheduled · Manila time</p>
         <p className="studio-muted">Select a date to manage its matches.</p>
       </div>
       <details className="schedule-calendar-toggle" open>
         <summary><CalendarDays size={16} /> Calendar</summary>
-        <MatchCalendar month={month} events={events} selectedDay={selectedDay} onMonthChange={setMonth} onSelectDay={openDay} />
+        <MatchCalendar month={month} events={events} selectedDay={selectedDay} onMonthChange={setMonth} onSelectDay={openDay} brackets={crestSource} />
       </details>
     </>}
     <Modal open={editor !== null} onClose={() => setEditor(null)} busy={saving} title={selectedDay ? scheduleDayTitle(selectedDay) : 'Match schedule'}

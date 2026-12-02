@@ -1,41 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { BracketDraft, Match, Team } from '../../lib/types';
-import { INSTITUTION_COLLEGES } from '../../lib/colleges';
+import type { BracketDraft, Match } from '../../lib/types';
 import { publicationGameKey } from '../../lib/bracketPublication';
 import { FAIR_PLAY_GAMES } from '../../lib/fairPlayGames';
 import { matchName } from '../../lib/matchName';
 import { scheduleTimeLabel } from '../../lib/matchTiming';
 import { scheduleMatchTitle } from './MatchCalendar';
 import { TeamCrest } from '../three/TeamCrest';
+import { Crest, sideOf } from './ScheduleCrest';
 import { ChevronLeft, ChevronRight, Edit2, Radio, Trash2, Users } from '../ui/Icons';
 
 const STATUS_LABEL: Record<Match['status'], string> = {
   live: 'Live', upcoming: 'Upcoming', completed: 'Final', alert: 'On hold', 'pre-match': 'Pre-match',
 };
-const TBD_COLOR = '#5b5b66';
 const weekday = new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' });
 const monthDay = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const utc = (date: string) => new Date(`${date}T00:00:00Z`);
-
-interface Side { name: string; monogram: string; color: string; logo?: string; known: boolean }
-
-/** A team's crest: the logo the organizer uploaded, else the college code on its college colour. */
-function sideOf(team: Team | undefined, bracket: BracketDraft | undefined): Side {
-  if (!team || team.isBye) return { name: 'To be determined', monogram: '?', color: TBD_COLOR, known: false };
-  const code = (team.collegeCode || '').trim().toUpperCase();
-  const college = INSTITUTION_COLLEGES.find(c => c.code.toUpperCase() === code);
-  return {
-    name: team.name, known: true,
-    monogram: code || team.name.split(/\s+/).map(word => word[0]).join('').slice(0, 3).toUpperCase(),
-    color: college?.color || '#ff6600', logo: bracket?.appearance?.teams?.[team.id]?.image,
-  };
-}
-
-function Crest({ side, size = 'sm' }: { side: Side; size?: 'sm' | 'md' }) {
-  return <span className={`sched-crest is-${size}${side.known ? '' : ' is-tbd'}`} style={{ '--crest': side.color } as CSSProperties} aria-hidden="true">
-    {side.logo ? <img src={side.logo} alt="" loading="lazy" /> : <b>{side.monogram}</b>}
-  </span>;
-}
 
 export interface ScheduleDayActions {
   canEdit: (match: Match) => boolean;
@@ -133,7 +112,7 @@ export function ScheduleDayView({ date, dates, onDateChange, matches, brackets, 
 }
 
 /** The chosen match, big: two 3D crests facing each other with the time or the score between them. */
-function FaceOff({ match, bracket, spin, past, onWatch }: { match: Match; bracket?: BracketDraft; spin: number; past: boolean; onWatch?: (match: Match) => void }) {
+export function FaceOff({ match, bracket, spin, past, onWatch }: { match: Match; bracket?: BracketDraft; spin: number; past: boolean; onWatch?: (match: Match) => void }) {
   const art = FAIR_PLAY_GAMES.find(game => bracket && `game-${game.id}` === publicationGameKey(bracket))?.image;
   const a = sideOf(match.team1, bracket), b = sideOf(match.team2, bracket);
   const scored = match.status === 'live' || match.status === 'completed';

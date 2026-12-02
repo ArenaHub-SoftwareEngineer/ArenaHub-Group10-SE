@@ -25,7 +25,7 @@ import { assertDocSize, bracketTeams, contentFingerprint, toTournamentDoc } from
 import { renameRosterTeam } from './data/teamRosterStore';
 import { addSquad, removeSquad, renameTeamInBracket, validTeamName } from './teamEdits';
 import { assertUniqueTeamNames } from './teamNames';
-import { sortByGameOrder } from './bracketPublication';
+import { publicationGameKey, sortByGameOrder } from './bracketPublication';
 import {
   publishTournament, restoreTournament, saveTournament, setTournamentFeatured, unpublishTournament,
   watchPreviousVersions, watchPublishedTournaments, type LiveTournament,
@@ -451,8 +451,9 @@ class FirestoreService {
     if (!draft.placement && !this.getPublishedBracketById(draft.id) && missingMatchSchedules(draft.matches).length) {
       throw new Error('Schedule every playable match before publishing this bracket.');
     }
+    const { replacedAt: _replaced, savedAt: _saved, ...content } = draft;
     const published: BracketDraft = {
-      ...draft, gameName, ...(gameId ? { gameId } : {}),
+      ...content, gameName, ...(gameId ? { gameId } : {}),
       matches: gameId && gameId !== 'game-custom'
         ? draft.matches.map(({ gameMode: _mode, ...match }) => ({
           ...match, gameId,
@@ -462,9 +463,30 @@ class FirestoreService {
         : draft.matches,
       status: 'published', createdAt: new Date().toLocaleDateString(),
     };
+    const key = publicationGameKey(published);
+    const outgoing = this.published.find(bracket => bracket.id !== published.id && publicationGameKey(bracket) === key);
     await this.guarded(() => publishTournament(published));
     this.addAuditLog(`Published bracket "${published.title}" (${gameName})`);
+    if (outgoing) await this.keepReplacedAsDraft(outgoing);
     return published;
+  }
+
+  /**
+   * The bracket a new publish replaced goes to Drafts, marked "Was live", with its teams, results and schedule.
+   * Publishing that draft later swaps everything back. A failure here never undoes the publish.
+   */
+  private async keepReplacedAsDraft(bracket: BracketDraft) {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    const kept: BracketDraft = { ...bracket, status: 'saved', replacedAt: Date.now() };
+    try {
+      await saveDraft(uid, kept);
+      this.drafts = [{ ...kept, savedAt: Date.now() }, ...this.drafts.filter(entry => entry.id !== kept.id)];
+      this.addAuditLog(`Kept the replaced bracket "${kept.title}" in Drafts`);
+      this.emit();
+    } catch {
+      this.fail(`Published. The replaced bracket "${bracket.title}" could not be copied to Drafts; it is still under Versions.`);
+    }
   }
 
   /**

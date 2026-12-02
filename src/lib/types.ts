@@ -286,6 +286,8 @@ export interface BracketDraft {
   createdAt: string;
   /** Drafts only: when the organizer last saved it (ms, from the server). Not stored inside the draft. */
   savedAt?: number;
+  /** Drafts only: when this was the live bracket for its game and a newer one replaced it (ms). Publishing it again brings back its teams, results and schedule. */
+  replacedAt?: number;
   status: 'draft' | 'published' | 'saved';
   /** Seeded for local testing and excluded from player leaderboards. */
   demo?: boolean;

@@ -1,9 +1,12 @@
 import React from 'react';
 import { manilaToday, scheduleDate, timeOrder } from '../../lib/calendar';
-import type { Match } from '../../lib/types';
+import type { BracketDraft, Match } from '../../lib/types';
 import { ChevronLeft, ChevronRight } from '../ui/Icons';
 import { matchName } from '../../lib/matchName';
 import { clock24, clockLabel, scheduleTimeLabel } from '../../lib/matchTiming';
+import { publicationGameKey } from '../../lib/bracketPublication';
+import { FAIR_PLAY_GAMES } from '../../lib/fairPlayGames';
+import { Crest, sideOf } from './ScheduleCrest';
 
 const monthLabel = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 export const dayLabel = new Intl.DateTimeFormat('en', { dateStyle: 'full', timeZone: 'UTC' });
@@ -45,17 +48,26 @@ export function scheduledMatchesByDay(matches: Match[], today = manilaToday()) {
   return events;
 }
 
-export function MatchCalendar({ month, events, selectedDay, onMonthChange, onSelectDay, variant = 'draft' }: {
+/**
+ * A month of matches. Each entry is the two teams' crests and the start time, so a busy month reads as teams,
+ * not as "Match 9". With brackets from more than one game, each entry also carries its game's picture.
+ */
+export function MatchCalendar({ month, events, selectedDay, onMonthChange, onSelectDay, variant = 'draft', brackets = [] }: {
   month: Date;
   events: Map<string, Match[]>;
   selectedDay?: string;
   onMonthChange: (month: Date) => void;
   onSelectDay: (date: string) => void;
   variant?: 'draft' | 'browse' | 'manage';
+  /** The brackets the matches come from, for team logos and the game picture. */
+  brackets?: BracketDraft[];
 }) {
   const manage = variant === 'manage';
   const slotColors = new Map([...events.keys()].sort().flatMap(date => events.get(date) ?? [])
     .map((match, index) => [match.id, index % SLOT_COLORS]));
+  const bracketOf = new Map(brackets.flatMap(bracket => bracket.matches.map(match => [match.id, bracket] as const)));
+  const mixed = new Set(brackets.map(publicationGameKey)).size > 1;
+  const gameArt = (bracket?: BracketDraft) => bracket && FAIR_PLAY_GAMES.find(game => `game-${game.id}` === publicationGameKey(bracket))?.image;
   const today = manilaToday();
   const year = month.getUTCFullYear();
   const monthIndex = month.getUTCMonth();
@@ -81,19 +93,37 @@ export function MatchCalendar({ month, events, selectedDay, onMonthChange, onSel
         const date = new Date(Date.UTC(year, monthIndex, day));
         const key = date.toISOString().slice(0, 10);
         const entries = events.get(key) ?? [];
-        const previews = entries.slice(0, PREVIEW_LIMIT);
+        // The cell previews teams: live first, then matches whose teams are known, then "to be determined" (time order within each).
+        const rank = (match: Match) => match.status === 'live' ? 0 : !match.lobby && (match.team1 && !match.team1.isBye || match.team2 && !match.team2.isBye) ? 1 : 2;
+        const previews = [...entries].sort((a, b) => rank(a) - rank(b)).slice(0, PREVIEW_LIMIT);
         return <button type="button" key={key} className="draft-calendar-day" onClick={() => onSelectDay(key)} aria-haspopup="dialog"
           aria-pressed={selectedDay ? key === selectedDay : undefined} aria-current={key === today ? 'date' : undefined} aria-label={`${dayLabel.format(date)}${entries.length ? `, ${entries.length} scheduled` : ''}`}>
           {manage ? <span className="schedule-date-line">
               <span className="draft-calendar-date">{day}</span>
               {entries.length > 0 && <span className="schedule-calendar-count" aria-hidden="true">{entries.length} <span>{entries.length === 1 ? 'match' : 'matches'}</span></span>}
             </span> : <span className="draft-calendar-date">{day}</span>}
-          {previews.map(match => {
+          {previews.map((match, slot) => {
             const start = timeOrder(match.scheduledTime || '');
             const time = manage ? scheduleTimeLabel(match) : clockLabel(start);
             const name = matchName(match);
+            const bracket = bracketOf.get(match.id);
+            const art = mixed ? gameArt(bracket) : undefined;
+            const a = sideOf(match.team1, bracket), b = sideOf(match.team2, bracket);
+            const teams = !match.lobby && (a.known || b.known);
+            const title = `${scheduleTimeLabel(match)} · ${[mixed && bracket?.gameName, scheduleMatchTitle(match)].filter(Boolean).join(' · ')}`;
+            if (teams) return <span className={`schedule-slot is-faceoff${manage ? ' schedule-match-preview' : ''}`} data-status={match.status}
+              key={match.id} title={title} style={{ '--slot-i': day + slot } as React.CSSProperties}>
+              {art && <img className="schedule-slot-game" src={art} alt="" />}
+              <span className="schedule-slot-crests"><Crest side={a} size="xs" /><Crest side={b} size="xs" /></span>
+              <span className="schedule-slot-label">
+                <time>{time}</time>
+                {manage && <strong>{a.monogram} vs {b.monogram}</strong>}
+              </span>
+              <time className="schedule-slot-compact">{clock24(start)}</time>
+            </span>;
             return <span className={`schedule-slot${manage ? ' schedule-match-preview' : ''}`} data-schedule-color={slotColors.get(match.id)}
-              key={match.id} title={`${scheduleTimeLabel(match)} · ${scheduleMatchTitle(match)}`}>
+              key={match.id} title={title} style={{ '--slot-i': day + slot } as React.CSSProperties}>
+              {art && <img className="schedule-slot-game" src={art} alt="" />}
               <span className="schedule-slot-label">
                 <time>{time}</time>
                 {manage ? <strong>{match.lobby || match.team1 || match.team2 ? scheduleMatchTitle(match) : name}</strong> : <> · {name}</>}

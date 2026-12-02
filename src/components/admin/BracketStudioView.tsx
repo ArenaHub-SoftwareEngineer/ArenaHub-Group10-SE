@@ -424,6 +424,8 @@ export const BracketStudioView: React.FC<{ initialBracketId?: string | null; sta
     if (!currentDraft) throw new Error('Load a bracket before publishing.');
     const saved = await firestoreService.saveBracketDraft({ ...currentDraft, season });
     const published = await firestoreService.publishBracket(saved, gameName, gameId);
+    // A "Was live" draft is live again, so it leaves Drafts (the bracket it replaced takes its place there).
+    if (currentDraft.replacedAt) void firestoreService.deleteSavedBracketDraft(published.id).catch(() => undefined);
     loadedBracket.current = published;
     setCurrentDraft(published);
     setShowPublishGameModal(false);

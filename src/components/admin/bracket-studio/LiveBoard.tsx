@@ -1,7 +1,9 @@
 // Bracket Studio home, in the order the work happens:
 //   1 New        -> pick the game: MLBB, Dota 2, CODM Multiplayer (brackets) or CODM Battle Royale (a lobby).
 //                   A 3D preview of what you are about to make fills the space beside the cards.
-//   2 Drafts     -> saved work that spectators cannot see yet, newest first, with when it was saved
+//   2 Drafts     -> saved work that spectators cannot see yet, newest first, with when it was saved.
+//                   A bracket replaced by a newer publish lands here as "Was live"; publishing it swaps back
+//                   its teams, results and schedule in one step.
 //   3 Published  -> what spectators see. Pick one to update results; a finished one plays the champion moment.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BracketDraft, Match } from '../../../lib/types';
@@ -19,7 +21,7 @@ import { PlacementStandingsView } from '../../spectator/PlacementStandingsView';
 import { BracketTeamBadge } from '../../common/BracketTeamBadge';
 import { ChampionCelebration } from '../../common/ChampionCelebration';
 import { BrCreateForm, BrResults } from './BrEvent';
-import { canEditMatchSchedule } from '../../../lib/streamSchedule';
+import { canEditMatchSchedule, missingMatchSchedules } from '../../../lib/streamSchedule';
 import { clockLabel } from '../../../lib/matchTiming';
 import { TimeField } from '../../ui/TimeField';
 import { Req } from '../../ui/Req';
@@ -226,6 +228,7 @@ export function LiveBoard({ live, drafts, working, initialTab, onNew, onContinue
                 {image ? <img src={image} alt="" /> : <span className="lbd-card-blank"><GitBranch size={20} /></span>}
                 <span className="lbd-draft-text">
                   <strong>{draft.title}</strong>
+                  <DraftChips draft={draft} />
                   <small>{draft.placement ? 'CODM Battle Royale' : draft.gameName && draft.gameName !== 'Esports Tournament' ? gameLabel(draft) : 'Game not picked yet'} · {draft.placement ? `${draft.placement.teams.length} squads` : `${draft.teamsCount} teams`}</small>
                 </span>
                 <span className="lbd-draft-time" title={when.exact || undefined}>
@@ -440,6 +443,18 @@ function SchedulePanel({ bracket, match, onSaved, onError }: {
       {saving ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />} Save time
     </button>
   </section>;
+}
+
+/** "Was live" and whether the schedule is ready, so a draft shows at a glance if it can be published as is. */
+function DraftChips({ draft }: { draft: BracketDraft }) {
+  const missing = draft.placement ? 0 : missingMatchSchedules(draft.matches).length;
+  return <span className="lbd-draft-chips">
+    {draft.replacedAt && <span className="lbd-chip is-was-live" title={`Replaced ${new Date(draft.replacedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}`}>
+      <RotateCcw size={11} aria-hidden="true" /> Was live</span>}
+    {!draft.placement && (missing
+      ? <span className="lbd-chip is-todo"><Calendar size={11} aria-hidden="true" /> {missing} to schedule</span>
+      : <span className="lbd-chip is-ready"><Check size={11} aria-hidden="true" /> Schedule ready</span>)}
+  </span>;
 }
 
 /** The 3D preview beside New and Drafts: a bracket or a lobby in the game's colours, with one short caption. */

@@ -7,6 +7,7 @@ import { GAME_ARTWORK, GameArtworkTiles } from '../common/GameArtworkTiles';
 import { bracketArt } from '../common/TournamentPicker';
 import { Gamepad2 } from '../ui/Icons';
 import { DraftScheduleCalendar } from './DraftScheduleCalendar';
+import { ScheduleUpNext } from '../common/SchedulePage';
 import '../common/schedule.css';
 
 const gameFor = (bracket: BracketDraft) => {
@@ -78,6 +79,7 @@ export function PublishedSchedulePage({ brackets, games, bracketId, onChoose }: 
           </select>
         </label>}
       </header>
+      <ScheduleUpNext brackets={[selected]} />
       <DraftScheduleCalendar key={selected.id} published bracket={selected} game={{ id: selected.gameId, name: selected.gameName }}
         matches={matches} onApply={updates => firestoreService.savePublishedMatchSchedules(selected.id, updates)} />
     </section> : <p className="schedule-empty-panel schedule-empty" role="status">

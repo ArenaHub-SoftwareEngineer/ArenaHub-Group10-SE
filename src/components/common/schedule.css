@@ -339,3 +339,55 @@
   .sched-card-actions { flex-direction: row; padding: 0 14px 12px; }
   .sched-faceoff-crest { width: 84px; }
 }
+
+/* ── Calendar entries as teams (crest pair + time), Dec 2026 ── */
+/* A full 1px border and a soft tint, never a coloured left edge. */
+.schedule-slot { border: 1px solid color-mix(in srgb, var(--slot-color) 45%, transparent); border-inline-start-width: 1px; }
+.schedule-slot.is-faceoff, .schedule-slot:has(.schedule-slot-game) { display: flex; align-items: center; gap: 6px; }
+.schedule-slot.is-faceoff {
+  --slot-color: var(--border-strong);
+  padding: 3px 6px; background: var(--surface-soft); border-color: var(--border); border-radius: 999px;
+}
+.schedule-slot.is-faceoff[data-status="live"] { border-color: var(--live, #e5484d); }
+.schedule-slot.is-faceoff[data-status="completed"] { opacity: .72; }
+.schedule-slot.is-faceoff .schedule-slot-label { flex: 1 1 auto; min-width: 0; }
+.schedule-slot.is-faceoff .schedule-slot-label strong { display: block; color: var(--text-secondary); font-size: var(--fs-xs); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.schedule-slot-crests { display: inline-flex; flex: 0 0 auto; }
+.schedule-slot-crests .sched-crest + .sched-crest { margin-inline-start: -6px; }
+.schedule-slot-game { flex: 0 0 auto; width: 20px; height: 14px; border-radius: 3px; object-fit: cover; }
+.sched-crest.is-xs { width: 20px; height: 20px; border-width: 1.5px; }
+.sched-crest.is-xs b { font-size: 7px; }
+.schedule-all-tab .bracket-game-tab-blank { display: grid; place-items: center; color: var(--text-secondary); }
+
+/* 3D: entries flip up into their day, and a day with matches tilts toward the pointer a little. Transform only, so
+   text is never faded out for contrast checks. */
+.draft-calendar-grid { perspective: 1100px; }
+.draft-calendar-day .schedule-slot {
+  transform-origin: 50% 100%;
+  animation: schedule-slot-in .5s var(--ease-out, cubic-bezier(.2, .8, .2, 1)) both;
+  animation-delay: calc(min(var(--slot-i, 0), 40) * 14ms);
+}
+@keyframes schedule-slot-in { from { transform: rotateX(-75deg) translateY(4px); } to { transform: none; } }
+.draft-calendar-day:has(.schedule-slot) { transform-style: preserve-3d; transition: transform .25s var(--ease-out, ease), box-shadow .25s var(--ease-out, ease); }
+@media (hover: hover) {
+  .draft-calendar-day:has(.schedule-slot):hover { position: relative; z-index: 1; transform: translateZ(18px) rotateX(5deg); box-shadow: 0 14px 28px rgb(0 0 0 / .35); }
+}
+
+/* Up next: the live or next match as a 3D crest face-off above the month. */
+.schedule-upnext { display: grid; gap: var(--sp-3, 12px); margin-bottom: var(--sp-4, 16px); }
+.schedule-upnext > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.schedule-upnext h2 { margin: 0; font-size: var(--fs-lg); font-weight: 800; }
+.schedule-upnext .sched-faceoff { transform-origin: 50% 0; animation: schedule-upnext-in .6s var(--ease-out, ease) both; }
+@keyframes schedule-upnext-in { from { transform: perspective(900px) rotateX(-14deg) translateY(-6px); } to { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .draft-calendar-day .schedule-slot, .schedule-upnext .sched-faceoff { animation: none; }
+  .draft-calendar-day:has(.schedule-slot) { transition: none; }
+  .draft-calendar-day:has(.schedule-slot):hover { transform: none; }
+}
+@media (max-width: 700px) {
+  .schedule-slot.is-faceoff { justify-content: center; padding: 2px; background: transparent; border-color: transparent; }
+  .schedule-slot.is-faceoff .schedule-slot-compact, .schedule-slot-game { display: none; }
+  .sched-crest.is-xs { width: 16px; height: 16px; }
+  .sched-crest.is-xs b { font-size: 6px; }
+}
