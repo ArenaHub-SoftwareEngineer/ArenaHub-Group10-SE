@@ -26,12 +26,13 @@ import {
 } from 'firebase/auth';
 import {
   doc,
+  getDoc,
   setDoc,
   serverTimestamp,
   onSnapshot,
   runTransaction,
 } from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured } from './firebase';
+import { auth, clearDeviceData, db, isFirebaseConfigured } from './firebase';
 import { UserRole } from './types';
 import { CAMPUS_NAME, hasCampusEmail } from './campusAccess';
 import { validateEmail, validateProfile } from './profileValidation';
@@ -202,6 +203,21 @@ export async function getOrCreateProfile(fbUser: FirebaseUser, overrideSchool?: 
     else if (tokenRole && allowedRoles.includes(tokenRole as UserRole)) claimedRole = tokenRole as UserRole;
   } catch {
     // Without a verified staff claim, use regular user permissions.
+  }
+
+  // Fast path for a returning member: one read, no transaction. The transaction below is only needed to create the
+  // profile or mirror a changed sign-in email, and costs extra round trips on every app open otherwise.
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists()) {
+      const data = existing.data() as AHUser;
+      if (!email || (data.email === email && data.emailVerified === fbUser.emailVerified)) {
+        data.role = claimedRole ?? 'user';
+        return data;
+      }
+    }
+  } catch {
+    // Fall through to the transaction, which reports a clear error if the profile really cannot load.
   }
 
   try {
@@ -433,6 +449,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch {
       // ignore
     }
+    await clearDeviceData();
   }, []);
 
   return (

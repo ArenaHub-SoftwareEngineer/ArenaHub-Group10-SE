@@ -26,3 +26,13 @@ try { document.documentElement.dataset.motion = localStorage.getItem('arenahub_r
 
 captureSpectatorInvite();
 createRoot(document.getElementById('root')!).render(<App />);
+
+// The code font (invite codes, monitor commands) is only for small details, so it loads after the first paint
+// instead of holding it up; until then those spots use the system monospace font.
+const loadCodeFont = () => {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap';
+  document.head.appendChild(link);
+};
+if (document.readyState === 'complete') loadCodeFont(); else window.addEventListener('load', loadCodeFont, { once: true });

@@ -7,7 +7,7 @@ const mlbb = (name: string, divisions: number, stars: number, color: string): Ra
 export const MLBB_RANKS: RankTier[] = [
   mlbb('Warrior',3,3,'#ba9870'), mlbb('Elite',3,4,'#b9c7d3'), mlbb('Master',4,4,'#dfbd71'),
   mlbb('Grandmaster',5,5,'#8fc8df'), mlbb('Epic',5,5,'#66ceba'), mlbb('Legend',5,5,'#f3c876'),
-  ...['Mythic','Mythical Honor','Mythical Glory','Mythical Immortal'].map((name,i) => ({ name,divisions:[],min:[0,25,50,100][i],max:[24,49,99,undefined][i],color:['#bc9af3','#6ad4e9','#f6c365','#eed79d'][i],image:name==='Mythical Immortal'?'/ranks/mlbb-immortal-reference.png':`/ranks/game-mlbb-${name.toLowerCase().replaceAll(' ','-')}.webp` })),
+  ...['Mythic','Mythical Honor','Mythical Glory','Mythical Immortal'].map((name,i) => ({ name,divisions:[],min:[0,25,50,100][i],max:[24,49,99,undefined][i],color:['#bc9af3','#6ad4e9','#f6c365','#eed79d'][i],image:name==='Mythical Immortal'?'/ranks/mlbb-immortal-reference.webp':`/ranks/game-mlbb-${name.toLowerCase().replaceAll(' ','-')}.webp` })),
 ];
 export const DOTA_RANKS: RankTier[] = ['Herald','Guardian','Crusader','Archon','Legend','Ancient','Divine','Immortal'].map((name,i)=>({name,divisions:i===7?[]:roman, color:['#97be66','#c8b294','#77d1d1','#a5dcc4','#e4bc76','#b9abf1','#a6c1f8','#f2b56f'][i],image:`/ranks/dota2-${name.toLowerCase()}.png`}));
 /** Approximate reference points from the supplied medal chart; never infer a verified medal from MMR. */

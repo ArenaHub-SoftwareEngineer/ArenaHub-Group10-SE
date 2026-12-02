@@ -12,7 +12,7 @@ function PlayerPhoto({ profile, className = '' }: { profile: PublicPlayerProfile
   const [failed, setFailed] = useState(false);
   const sprite = profile.isSample && profile.samplePortrait !== undefined && profile.samplePortrait >= 0 && profile.samplePortrait < 6 ? profile.samplePortrait : undefined;
   return <span className={`player-photo ${className}`} aria-hidden="true"><span className="player-photo-image">
-    {!failed && (profile.avatarUrl || sprite !== undefined) ? <img src={profile.avatarUrl || '/sample-player-portraits.png'} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)}
+    {!failed && (profile.avatarUrl || sprite !== undefined) ? <img src={profile.avatarUrl || '/sample-player-portraits.webp'} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)}
       style={!profile.avatarUrl && sprite !== undefined ? {maxWidth:'none',width:'300%',height:'200%',left:`-${(sprite%3)*100}%`,top:`-${Math.floor(sprite/3)*100}%`} : undefined} /> : <span className="player-photo-fallback">{profile.ign.slice(0,2).toUpperCase()}</span>}
     </span>{profile.verified && <span className="player-verified" title="Roster verified"><Check size={10} /></span>}
   </span>;

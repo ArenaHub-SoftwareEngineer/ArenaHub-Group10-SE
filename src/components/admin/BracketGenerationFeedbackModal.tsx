@@ -2,7 +2,7 @@ import React from 'react';
 import { GitBranch, Layers, Trophy, Users, Zap } from '../ui/Icons';
 import valorantArt from '../../assets/images/valorant_official.jpg';
 import leagueArt from '../../assets/images/lol_real_banner.jpg';
-import venueArt from '../../assets/images/wmsu_gym_bg_1791620796788.jpg';
+import venueArt from '../../assets/images/wmsu_gym_bg_1791620796788.webp';
 import { Modal } from '../ui/Modal';
 import { BracketDraft, ExtractedTeam } from '../../lib/types';
 import { Sparkles } from '../ui/Icons';
