@@ -109,7 +109,8 @@ export function MatchCalendar({ month, events, selectedDay, onMonthChange, onSel
             const bracket = bracketOf.get(match.id);
             const art = mixed ? gameArt(bracket) : undefined;
             const a = sideOf(match.team1, bracket), b = sideOf(match.team2, bracket);
-            const teams = !match.lobby && (a.known || b.known);
+            // The draft calendar in Bracket Studio is narrow and keeps one colour per match; the schedule pages show crests.
+            const teams = variant !== 'draft' && !match.lobby && (a.known || b.known);
             const title = `${scheduleTimeLabel(match)} · ${[mixed && bracket?.gameName, scheduleMatchTitle(match)].filter(Boolean).join(' · ')}`;
             if (teams) return <span className={`schedule-slot is-faceoff${manage ? ' schedule-match-preview' : ''}`} data-status={match.status}
               key={match.id} title={title} style={{ '--slot-i': day + slot } as React.CSSProperties}>

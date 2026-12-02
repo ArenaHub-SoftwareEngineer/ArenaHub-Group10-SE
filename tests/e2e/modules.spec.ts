@@ -33,8 +33,9 @@ test('Bracket Studio redraws the same named teams into different slots', async (
   await page.getByLabel(/Tournament prompt/).fill('Please shuffle a bracket for Iron Owls and Storm Bears.');
   await page.getByRole('button', { name: 'Generate bracket' }).click();
   const settings = page.getByRole('region', { name: 'Check the bracket settings' });
-  await expect(settings).toContainText('Iron Owls, Storm Bears');
-  await expect(settings).toContainText('Choose when publishing');
+  await expect(settings.getByRole('list', { name: 'Teams' })).toContainText('Iron Owls');
+  await expect(settings.getByRole('list', { name: 'Teams' })).toContainText('Storm Bears');
+  await expect(settings).toContainText('Game at publish');
   await settings.getByRole('button', { name: 'Build bracket' }).click();
   const slots = page.getByRole('region', { name: 'Bracket editor' }).locator('input.sb-name');
   await expect(slots).toHaveCount(2);
