@@ -1,6 +1,6 @@
 import test from 'node:test';
 import { applyMatchSchedules, missingMatchSchedules, parseStreamSchedule, splitBracketSchedule } from '../src/lib/streamSchedule';
-import { replacePublishedBracket } from '../src/lib/bracketPublication';
+import { onePerGame, replacePublishedBracket } from '../src/lib/bracketPublication';
 import type { BracketDraft, Match } from '../src/lib/types';
 import assert from 'node:assert/strict';
 import { buildEmbedUrl, canBroadcastMatch, detectPlatform, streamWatchUrl } from '../src/lib/streamUtils';
@@ -85,4 +85,19 @@ test('schedule prompts fill playable slots and removal returns only that match t
   assert.equal(canBroadcastMatch(removed[0]), true);
   assert.equal(canBroadcastMatch(matches[3]), false);
   assert.equal(canBroadcastMatch(matches[4]), false);
+});
+
+test('viewers never see the same game twice while a publish swap is half-way through', () => {
+  const items = [
+    { id: 'old-mlbb', game: 'game-mlbb', updated: 100, revision: 4 },
+    { id: 'dota', game: 'game-dota2', updated: 50, revision: 1 },
+    { id: 'new-mlbb', game: 'game-mlbb', updated: 200, revision: 1 },
+  ];
+  const shown = onePerGame(items, item => item.game, item => item.updated, item => item.revision);
+  assert.deepEqual(shown.map(item => item.id), ['dota', 'new-mlbb']);
+  // Same time: the higher revision wins; order of the list is kept.
+  const tie = onePerGame([{ id: 'a', game: 'x', updated: 5, revision: 1 }, { id: 'b', game: 'x', updated: 5, revision: 2 }], i => i.game, i => i.updated, i => i.revision);
+  assert.deepEqual(tie.map(item => item.id), ['b']);
+  // One event per game: nothing is dropped.
+  assert.equal(onePerGame(items.slice(0, 2), i => i.game, i => i.updated).length, 2);
 });

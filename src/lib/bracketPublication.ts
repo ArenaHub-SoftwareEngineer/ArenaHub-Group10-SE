@@ -37,3 +37,17 @@ export function replacePublishedBracket(
       : previous.filter(bracket => publicationGameKey(bracket) !== key),
   };
 }
+
+/**
+ * One published event per game: the most recently updated one (then the higher revision).
+ * Publishing swaps the current event for a game in one transaction, but a listener can briefly hold both the new
+ * event and the one it replaced; without this, spectators would see the same game twice for a moment.
+ */
+export function onePerGame<T>(items: readonly T[], key: (item: T) => string, updated: (item: T) => number, revision: (item: T) => number = () => 0): T[] {
+  const best = new Map<string, T>();
+  for (const item of items) {
+    const k = key(item), seen = best.get(k);
+    if (!seen || updated(item) > updated(seen) || (updated(item) === updated(seen) && revision(item) > revision(seen))) best.set(k, item);
+  }
+  return items.filter(item => best.get(key(item)) === item);
+}

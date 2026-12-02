@@ -6,7 +6,7 @@
 import { collection, doc, getDoc, onSnapshot, query, runTransaction, serverTimestamp, where, type Transaction } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { BracketDraft } from '../types';
-import { publicationGameKey } from '../bracketPublication';
+import { onePerGame, publicationGameKey } from '../bracketPublication';
 import { notificationRecord } from '../notificationService';
 import {
   announcementChanges, placementAnnouncementChanges, assertDocSize, contentFingerprint, fromDocs, normalizeSeededTournament, toRosterDoc, toTournamentDoc,
@@ -43,17 +43,28 @@ function watchTournamentsWithStatus(status: 'published' | 'archived', receive: (
   const tournaments = new Map<string, TournamentDoc>();
   const rosters = new Map<string, RosterDoc | null>();
   const rosterStops = new Map<string, () => void>();
+  const updatedMillis = new Map<string, number>();
   let ready = false;
   const emit = () => {
     if (!ready) return;
-    receive([...tournaments.values()].map(t => ({
+    const all = [...tournaments.values()];
+    // Published: at most one per game, even while a publish swap is half-way through this listener.
+    const shown = status === 'published'
+      ? onePerGame(all, t => t.gameKey || publicationGameKey(t), t => updatedMillis.get(t.id) ?? 0, t => Number(t.revision || 0))
+      : all;
+    receive(shown.map(t => ({
       bracket: fromDocs(t, rosters.get(t.id)), revision: t.revision, featured: t.featured === true,
       fingerprint: contentFingerprint(t),
     })));
   };
   const stopTournaments = onSnapshot(query(collection(db, 'tournaments'), where('status', '==', status)), snapshot => {
     tournaments.clear();
-    snapshot.docs.forEach(item => tournaments.set(item.id, { ...(item.data() as TournamentDoc), id: item.id }));
+    updatedMillis.clear();
+    snapshot.docs.forEach(item => {
+      const data = item.data({ serverTimestamps: 'estimate' });
+      tournaments.set(item.id, { ...(data as TournamentDoc), id: item.id });
+      updatedMillis.set(item.id, typeof data.updatedAt?.toMillis === 'function' ? data.updatedAt.toMillis() : 0);
+    });
     for (const [id, stop] of rosterStops) if (!tournaments.has(id)) { stop(); rosterStops.delete(id); rosters.delete(id); }
     for (const id of tournaments.keys()) if (!rosterStops.has(id)) {
       rosterStops.set(id, onSnapshot(rosterRef(id), roster => { rosters.set(id, roster.exists() ? roster.data() as RosterDoc : null); emit(); }, fail));
