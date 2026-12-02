@@ -25,6 +25,9 @@ test('player fair play check walks one step at a time: game, device, practice, c
   await signIn(page, STUDENT); await page.goto('/#/arena/integrity');
   await expect(page.getByRole('heading', { name: 'Fair play check', exact: true })).toBeVisible();
   await expect(page.locator('details').filter({ hasText: 'Disputes and appeals' })).not.toHaveAttribute('open', '');
+  // The page itself is the 3D film of the check; the real steps open from "Start my check".
+  await expect(page.getByRole('list', { name: 'Steps of the check' }).getByRole('button')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Start my check' }).click();
   const flow = page.locator('.anticheat-flow');
   // Step 1: only the game tiles.
   await expect(flow.getByRole('heading', { name: 'Which game are you playing?' })).toBeVisible();

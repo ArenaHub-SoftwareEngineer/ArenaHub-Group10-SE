@@ -1,0 +1,76 @@
+/*
+ * Player Fair play check (PlayerAntiCheat.tsx) in the poster language. Header from adminPoster.css (.adp).
+ * The page is a film: a 3D scene (three/FairPlayFilm) beside four numbered chapters that light up with it.
+ * Green means cleared, brand orange means "you are here". The real steps open in a dialog (.fpf-dialog).
+ */
+.app-shell .fpf { --fpf-ease: cubic-bezier(.16, 1, .3, 1); }
+.app-shell .fpf .adp-title p { font-size: var(--fs-md); max-width: 56ch; }
+
+.app-shell .fpf-hero {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, .6fr); overflow: hidden; border: 1px solid var(--border); border-radius: 22px;
+  background: radial-gradient(ellipse 70% 90% at 30% 55%, color-mix(in srgb, var(--success) 8%, var(--surface)) 0%, var(--surface) 72%);
+}
+.app-shell .fpf-film { position: relative; min-height: clamp(340px, 34vw, 500px); }
+.app-shell .fpf-stage { position: absolute; inset: 0; }
+.app-shell .fpf-caption {
+  position: absolute; left: clamp(16px, 2.2vw, 28px); bottom: clamp(16px, 2.2vw, 26px); display: flex; align-items: flex-end; gap: 14px; max-width: calc(100% - 90px);
+  animation: fpf-in .6s var(--fpf-ease) both;
+}
+.app-shell .fpf-caption > .fpf-caption-n { color: var(--brand); font-size: clamp(56px, 6vw, 92px); font-weight: 1000; line-height: .78; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
+.app-shell .fpf-caption > div { display: grid; gap: 4px; padding-bottom: 2px; }
+.app-shell .fpf-caption strong { color: var(--text-primary); font-size: clamp(26px, 2.8vw, 44px); font-weight: 1000; line-height: .92; letter-spacing: -.045em; text-transform: uppercase; text-shadow: 0 2px 16px rgb(0 0 0 / .5); }
+.app-shell .fpf-caption span { color: var(--text-secondary); font-size: var(--fs-md); font-weight: 700; }
+.app-shell .fpf-play { position: absolute; right: 16px; bottom: 16px; }
+@keyframes fpf-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+.app-shell .fpf-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: clamp(18px, 2.2vw, 28px); border-left: 1px solid var(--border); background: color-mix(in srgb, var(--bg-base) 50%, transparent); }
+.app-shell .fpf-chapters { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.app-shell .fpf-chapter {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 10px 16px 10px 14px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-secondary); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .25s, background-color .25s, transform .3s var(--fpf-ease);
+}
+.app-shell .fpf-chapter:hover { transform: translateX(3px); border-color: var(--border-strong); }
+.app-shell .fpf-chapter.is-on { border-color: var(--brand-border); background: var(--brand-soft); color: var(--text-primary); }
+.app-shell .fpf-chapter.is-done > svg { color: var(--success); }
+.app-shell .fpf-chapter-n { color: var(--text-muted); font-size: 26px; font-weight: 1000; letter-spacing: -.05em; font-variant-numeric: tabular-nums; transition: color .25s; }
+.app-shell .fpf-chapter.is-on .fpf-chapter-n { color: var(--brand); }
+.app-shell .fpf-chapter-copy { display: grid; gap: 2px; min-width: 0; }
+.app-shell .fpf-chapter-copy strong { color: var(--text-primary); font-size: var(--fs-md); font-weight: 900; letter-spacing: -.02em; text-transform: uppercase; }
+.app-shell .fpf-chapter-copy small { color: var(--text-muted); font-size: var(--fs-xs); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .fpf-chapter-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--brand); transform-origin: left; animation: fpf-fill linear both; }
+@keyframes fpf-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.app-shell .fpf-start { display: grid; gap: 12px; margin-top: auto; padding: 16px; border: 1px solid var(--success-border); border-radius: 16px; background: var(--success-soft); }
+.app-shell .fpf-start > div { display: grid; gap: 2px; }
+.app-shell .fpf-start strong { color: var(--text-primary); font-size: var(--fs-lg); font-weight: 1000; letter-spacing: -.02em; text-transform: uppercase; }
+.app-shell .fpf-start span { color: var(--text-secondary); font-size: var(--fs-sm); font-weight: 600; }
+.app-shell .fpf-start-btn { justify-content: center; min-height: 50px; font-size: var(--fs-md); }
+
+/* Flat film (no WebGL): one big icon per chapter. */
+.app-shell .fpf-stage.is-flat { display: grid; place-items: center; }
+.app-shell .fpf-flat { display: grid; place-items: center; width: 100%; height: 100%; padding-bottom: 80px; animation: fpf-in .5s var(--fpf-ease) both; }
+.app-shell .fpf-flat span { display: grid; place-items: center; width: 160px; height: 160px; border-radius: 40px; border: 1px solid var(--brand-border); background: var(--brand-soft); color: var(--brand-ink); }
+.app-shell .fpf-flat.is-c3 span { border-color: var(--success-border); background: var(--success-soft); color: var(--success); }
+
+.app-shell .fpf .anticheat-cases { border-radius: 18px; }
+
+/* The real steps, inside the dialog (a portal, so not under .app-shell). */
+.fpf-dialog .anticheat-flow { display: flex; flex-direction: column; gap: var(--sp-4, 16px); }
+.fpf-dialog .anticheat-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: none; color: var(--text-secondary); font: inherit; font-weight: 700; cursor: pointer; }
+.fpf-dialog .anticheat-back:hover { color: var(--text-primary); }
+.fpf-dialog .anticheat-step h3 { margin: 0 0 4px; color: var(--text-primary); font-size: var(--fs-xl); font-weight: 1000; letter-spacing: -.03em; }
+
+@media (max-width: 960px) {
+  .app-shell .fpf-hero { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .fpf-side { border-left: 0; border-top: 1px solid var(--border); }
+  .app-shell .fpf-film { min-height: 320px; }
+}
+@media (max-width: 560px) {
+  .app-shell .fpf-film { min-height: 400px; }
+  .app-shell .fpf-caption > .fpf-caption-n { font-size: 46px; }
+  .app-shell .fpf-caption strong { font-size: 24px; }
+  .app-shell .fpf-caption span { font-size: var(--fs-sm); }
+  .app-shell .fpf-chapter { min-height: 58px; }
+}
+@media (prefers-reduced-motion: reduce) { .app-shell :is(.fpf-caption, .fpf-flat) { animation: none; } .app-shell .fpf-chapter-bar { display: none; } }

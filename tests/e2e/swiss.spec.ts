@@ -53,7 +53,7 @@ test('Swiss setup, scoring, publication and viewer standings work at both widths
     const viewerErrors = watchErrors(viewer);
     await signIn(viewer, STUDENT);
     await viewer.goto('/#/arena/standings');
-    await viewer.getByLabel('Published bracket').selectOption({ label: `QA Swiss ${info.project.name} · ${title}` });
+    await viewer.getByRole('group', { name: 'Published bracket' }).getByRole('button', { name: new RegExp(title) }).click();
     await expect(viewer.getByRole('columnheader', { name: 'Buchholz' })).toBeVisible();
     await expect(viewer.locator('.published-standings tbody tr')).toHaveCount(5);
     await viewer.getByLabel('Find a team in standings').fill('Team 5');

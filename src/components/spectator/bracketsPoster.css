@@ -1,0 +1,75 @@
+/*
+ * Viewer Brackets home (ChooseTournamentView.tsx) in the poster language. Header from adminPoster.css (.adp).
+ * The hero is the same 3D bracket preview Bracket Studio uses, tinted with the focused game's colours (--a, --b).
+ */
+.app-shell .brk { --brk-ease: cubic-bezier(.16, 1, .3, 1); }
+.app-shell .brk .adp-title p { font-size: var(--fs-md); }
+.app-shell .brk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Hero ---------- */
+.app-shell .brk-hero {
+  position: relative; isolation: isolate; overflow: hidden; min-height: clamp(280px, 26vw, 380px); border: 1px solid var(--border); border-radius: 22px;
+  background: radial-gradient(ellipse 70% 100% at 35% 55%, color-mix(in srgb, var(--a) 16%, var(--surface)) 0%, var(--surface) 72%);
+}
+.app-shell .brk-hero-art { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: .14; filter: saturate(.7) blur(2px); animation: brk-fade .6s ease both; }
+.app-shell .brk-hero-3d { position: absolute; inset: 0 0 0 0; }
+.app-shell .brk-hero-copy {
+  position: absolute; left: clamp(16px, 2.4vw, 32px); bottom: clamp(16px, 2.4vw, 28px); display: grid; justify-items: start; gap: 8px; max-width: min(520px, 70%);
+  animation: brk-rise .55s var(--brk-ease) both;
+}
+.app-shell .brk-hero-copy small { color: color-mix(in srgb, var(--a) 70%, #fff); font-size: var(--fs-sm); font-weight: 800; }
+.app-shell .brk-hero-copy strong {
+  color: var(--text-primary); font-size: clamp(28px, 3.4vw, 52px); font-weight: 1000; line-height: .92; letter-spacing: -.045em; text-transform: uppercase;
+  text-shadow: 0 2px 18px rgb(0 0 0 / .55); overflow-wrap: anywhere;
+}
+.app-shell .brk-hero-copy .arena-primary { margin-top: 6px; }
+@keyframes brk-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes brk-fade { from { opacity: 0; } }
+
+/* ---------- Cards ---------- */
+.app-shell .brk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.app-shell .brk-card {
+  display: grid; grid-template-rows: auto 1fr; padding: 0; overflow: hidden; min-width: 0; border: 1px solid var(--border); border-radius: 20px;
+  background: var(--surface); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer;
+  transition: transform .3s var(--brk-ease), border-color .2s, box-shadow .3s;
+}
+.app-shell .brk-card:hover, .app-shell .brk-card.is-focus { border-color: var(--border-strong); }
+.app-shell .brk-card:hover { transform: translateY(-4px); box-shadow: 0 18px 40px -22px rgb(0 0 0 / .7); }
+.app-shell .brk-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.app-shell .brk-card-art { position: relative; display: block; aspect-ratio: 16 / 8; overflow: hidden; background: radial-gradient(ellipse 80% 90% at 30% 30%, color-mix(in srgb, var(--brand) 22%, var(--surface-elevated)), var(--surface-elevated) 70%); }
+.app-shell .brk-card-art img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--brk-ease); }
+.app-shell .brk-card:hover .brk-card-art img { transform: scale(1.05); }
+.app-shell .brk-live {
+  position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 6px;
+  background: var(--live); color: #fff; font-size: var(--fs-xs); font-weight: 900; text-transform: uppercase;
+}
+.app-shell .brk-card-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 18px 18px; }
+.app-shell .brk-card-game { color: var(--text-muted); font-size: var(--fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
+.app-shell .brk-card-title { margin-top: -6px; font-size: clamp(20px, 1.7vw, 26px); font-weight: 1000; line-height: 1; letter-spacing: -.035em; text-transform: uppercase; }
+.app-shell .brk-card-champ { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 6px 12px; border-radius: 999px; border: 1px solid rgb(245 196 81 / .45); background: rgb(245 196 81 / .12); color: #f5c451; font-size: var(--fs-sm); font-weight: 900; }
+.app-shell .brk-crests { display: flex; align-items: center; }
+.app-shell .brk-crest {
+  display: grid; place-items: center; width: 34px; height: 34px; overflow: hidden; border-radius: 50%; border: 2px solid var(--crest, var(--border-strong));
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--crest, #555) 45%, #1a1a20), #0e0e12); box-shadow: 0 0 0 2px var(--surface);
+}
+.app-shell .brk-crest + .brk-crest { margin-left: -8px; }
+.app-shell .brk-crest img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
+.app-shell .brk-crest b { color: #f6f6f8; font-size: 9px; font-weight: 900; }
+.app-shell .brk-crest.is-more { background: var(--surface-elevated); border-color: var(--border-strong); }
+.app-shell .brk-crest.is-more b { color: var(--text-secondary); font-size: 10px; }
+.app-shell .brk-meter { display: grid; gap: 6px; margin-top: auto; }
+.app-shell .brk-meter-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 700; }
+.app-shell .brk-meter-top > span { display: inline-flex; align-items: center; gap: 6px; }
+.app-shell .brk-meter-top b { color: var(--text-primary); font-weight: 900; font-variant-numeric: tabular-nums; }
+.app-shell .brk-bar { display: block; height: 6px; border-radius: 999px; background: var(--surface-elevated); overflow: hidden; }
+.app-shell .brk-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--brand); transition: width .9s var(--brk-ease); }
+.app-shell .brk-go { display: inline-flex; align-items: center; gap: 6px; color: var(--brand-ink); font-size: var(--fs-sm); font-weight: 900; }
+.app-shell .brk-card:hover .brk-go svg { transform: translateX(3px); }
+.app-shell .brk-go svg { transition: transform .2s; }
+
+@media (max-width: 640px) {
+  .app-shell .brk-hero { min-height: 240px; }
+  .app-shell .brk-hero-copy { max-width: calc(100% - 32px); }
+  .app-shell .brk-hero-copy strong { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { .app-shell :is(.brk-hero-art, .brk-hero-copy) { animation: none; } .app-shell .brk-card:hover { transform: none; } }
