@@ -6,6 +6,8 @@ import { CalendarDays, Edit2 } from '../ui/Icons';
 import { Modal } from '../ui/Modal';
 import { calendarMonth, MatchCalendar, scheduleDayTitle, scheduledMatchesByDay } from './MatchCalendar';
 import { ScheduleDayView } from './ScheduleDay';
+import { publicationGameKey } from '../../lib/bracketPublication';
+import { FAIR_PLAY_GAMES } from '../../lib/fairPlayGames';
 import './schedule.css';
 
 export function PublishedScheduleDialog({ open, onClose, bracket, onSelect, onManage }: {
@@ -64,30 +66,46 @@ function PublishedCalendar({ brackets, onSelect, dialog }: {
   </>;
 }
 
-export function SchedulePage({ brackets, onSelect, onManage }: {
+const SHORT_GAME_NAME: Record<string, string> = {
+  'game-mlbb': 'MLBB', 'game-dota2': 'Dota 2', 'game-codm-mp': 'CODM Multiplayer', 'game-codm-br': 'CODM Battle Royale',
+};
+
+/** One game at a time, so the calendar never mixes MLBB, Dota 2 and CODM together. */
+export function SchedulePage({ brackets, onSelect, onManage, selectedId, onSelectGame }: {
   brackets: BracketDraft[];
   onSelect: (match: Match) => void;
   onManage?: (id?: string) => void;
+  selectedId?: string | null;
+  onSelectGame?: (id: string) => void;
 }) {
-  const [filter, setFilter] = useState('');
-  const selected = brackets.find(bracket => bracket.id === filter);
-  const visible = selected ? [selected] : brackets;
+  const [picked, setPicked] = useState(selectedId || '');
+  const chosen = selectedId ?? picked;
+  const selected = brackets.find(bracket => bracket.id === chosen) ?? brackets[0];
+  const choose = (id: string) => { setPicked(id); onSelectGame?.(id); };
   return <div className="module-page schedule-page">
     <header className="dashboard-page-heading with-actions">
       <div>
         <h1>Match schedule</h1>
-        <p>Published match dates and times in Manila time.</p>
+        <p>{selected ? `${selected.gameName} · Manila time` : 'Published match dates and times in Manila time.'}</p>
       </div>
       {onManage && <div className="page-actions">
         <button type="button" className="arena-primary" onClick={() => onManage(selected?.id)}><Edit2 size={16} /> Manage schedule</button>
       </div>}
     </header>
-    {brackets.length > 0 && <label className="module-form schedule-bracket-choice">Tournament
-      <select value={selected?.id || ''} onChange={event => setFilter(event.target.value)}>
-        <option value="">All tournaments</option>
-        {brackets.map(bracket => <option key={bracket.id} value={bracket.id}>{bracket.title} · {bracket.gameName}</option>)}
-      </select>
-    </label>}
-    <PublishedCalendar key={selected?.id ?? 'all'} brackets={visible} onSelect={onSelect} />
+    {brackets.length > 1 && <nav className="bracket-game-tabs" aria-label="Choose game">
+      {brackets.map(bracket => {
+        const key = publicationGameKey(bracket);
+        const art = FAIR_PLAY_GAMES.find(game => `game-${game.id}` === key)?.image;
+        const active = bracket.id === selected?.id;
+        return <button key={bracket.id} type="button" className={`bracket-game-tab${active ? ' is-active' : ''}`}
+          aria-current={active ? 'page' : undefined} title={bracket.title} onClick={() => choose(bracket.id)}>
+          {art ? <img src={art} alt="" /> : <span className="bracket-game-tab-blank" />}
+          <span>{SHORT_GAME_NAME[key] || bracket.gameName}</span>
+        </button>;
+      })}
+    </nav>}
+    {selected
+      ? <PublishedCalendar key={selected.id} brackets={[selected]} onSelect={onSelect} />
+      : <p className="schedule-empty">No published schedule yet.</p>}
   </div>;
 }

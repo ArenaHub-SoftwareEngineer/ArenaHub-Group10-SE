@@ -350,7 +350,7 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
           <Suspense fallback={<TabLoading />}>
           {spectatorTab === 'integrity' && <PlayerAntiCheat key={routeParams.get('case') || 'new'} matches={eventMatches} teams={teams} onSignIn={onSignIn} initialCaseId={routeParams.get('case')} />}
           {spectatorTab === 'standings' && <StandingsPage brackets={publishedBrackets} selectedId={selectedPublishedBracketId} onSelect={id => setSpectatorTab('standings', { bracket: id })} />}
-          {spectatorTab === 'schedule' && <SchedulePage brackets={publishedBrackets} onManage={onManageSchedule} onSelect={m => setSpectatorTab('live', { match: m.id })} />}
+          {spectatorTab === 'schedule' && <SchedulePage brackets={publishedBrackets} selectedId={routeParams.get('bracket')} onSelectGame={id => setSpectatorTab('schedule', { bracket: id })} onManage={onManageSchedule} onSelect={m => setSpectatorTab('live', { match: m.id })} />}
           {spectatorTab === 'home' && (
             <HomeScreen
               matches={officialMatches}
