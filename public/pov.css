@@ -228,3 +228,49 @@ details{margin:1.4rem 0}summary{cursor:pointer}code{overflow-wrap:anywhere}[hidd
 .screen-lost .golive,.screen-lost .mini-steps{display:none}
 .safe-count{margin:0;font-weight:650}
 .wiz.is-ready .mini-steps,.wiz.is-ready h2+.ready-only,.wiz.is-ready .rtmp-help{display:none}
+
+/* Windows PC: two steps like the phone pages. A desktop mock of the browser's share picker shows what to click. */
+.pc-bar{grid-template-columns:repeat(2,1fr)}
+.pcwiz .wiz-actions .btn.primary,.pcwiz #start{flex:1 1 auto;min-height:54px;font-size:1.05rem}
+.desk{margin:1rem auto .2rem;width:min(360px,100%);padding:8px 8px 14px;border-radius:14px;background:#2a2a2f;border:1px solid var(--border-strong);box-shadow:0 30px 50px -28px rgba(0,0,0,.9);transform:perspective(900px) rotateX(8deg);transform-origin:50% 100%;position:relative}
+.desk::after{content:"";position:absolute;left:50%;bottom:-12px;width:30%;height:12px;transform:translateX(-50%);border-radius:0 0 8px 8px;background:#232327}
+.desk-screen{position:relative;border-radius:8px;background:#f4f4f6;color:#1d1d1f;padding:10px 12px 12px;font-size:11px;overflow:hidden}
+.desk-top{display:flex;align-items:center;gap:4px;margin:-10px -12px 8px;padding:7px 10px;background:#e4e4e8;font-weight:700;font-size:10.5px}
+.desk-top i{width:7px;height:7px;border-radius:50%;background:#c4c4ca}.desk-top i:first-child{background:var(--brand)}
+.desk-top span{margin-left:8px}
+.desk-tabs{display:flex;gap:4px;border-bottom:1px solid #d8d8dd;margin-bottom:8px}
+.desk-tabs>*{padding:5px 8px;font-weight:500;color:#555;border-bottom:2px solid transparent}
+.desk-tabs b{font-weight:700}
+.desk-thumb{display:grid;justify-items:center;gap:3px;width:56%;margin:0 auto;padding:5px;border-radius:6px;border:2px solid transparent}
+.desk-thumb small{font-size:9.5px;color:#555}
+.desk-game{width:100%;aspect-ratio:16/9;border-radius:4px;background:linear-gradient(135deg,#1e2a4a,#3b1d3f);position:relative;overflow:hidden}
+.desk-game em{position:absolute;width:10px;height:10px;border-radius:50%;background:#ff8a3d;opacity:.85;animation:dot-run 1.6s ease-in-out infinite}
+.desk-game em:nth-child(1){left:20%;top:55%}.desk-game em:nth-child(2){left:48%;top:30%;background:#4ade80;animation-delay:.3s}.desk-game em:nth-child(3){left:72%;top:60%;background:#60a5fa;animation-delay:.6s}
+.desk-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
+.desk-actions>*{padding:5px 12px;border-radius:14px;border:1px solid #cfcfd4;font-weight:600;font-size:10.5px}
+.desk-actions b{border-color:#cfcfd4;color:#888;background:#e9e9ec}
+.cursor{position:absolute;width:14px;height:20px;pointer-events:none;opacity:0;background:#111;clip-path:polygon(0 0,0 100%,28% 74%,48% 100%,62% 94%,43% 68%,80% 68%);filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff);animation:pc-cursor 6s var(--ease-out) infinite}
+.tab-screen{animation:pc-tab 6s steps(1) infinite}
+.desk-thumb{animation:pc-thumb 6s steps(1) infinite}
+.desk-share{animation:pc-share 6s steps(1) infinite}
+@keyframes pc-cursor{
+  0%{left:20%;top:80%;opacity:0}
+  8%{opacity:1}
+  20%{left:60%;top:22%;transform:scale(1)}24%{transform:scale(.8)}28%{left:60%;top:22%;transform:scale(1)}
+  46%{left:52%;top:52%;transform:scale(1)}50%{transform:scale(.8)}54%{left:52%;top:52%;transform:scale(1)}
+  72%{left:88%;top:86%;transform:scale(1)}76%{transform:scale(.8)}80%{left:88%;top:86%;transform:scale(1);opacity:1}
+  92%,100%{left:88%;top:86%;opacity:0}}
+@keyframes pc-tab{0%,23%{color:#555;border-color:transparent}24%,100%{color:#c2410c;border-color:var(--brand)}}
+@keyframes pc-thumb{0%,49%{border-color:transparent;background:transparent}50%,100%{border-color:var(--brand);background:rgba(255,102,0,.08)}}
+@keyframes pc-share{0%,49%{background:#e9e9ec;color:#888;border-color:#cfcfd4;box-shadow:none}50%,100%{background:var(--brand);color:#1b110a;border-color:var(--brand);box-shadow:0 0 14px rgba(255,102,0,.5)}}
+.pc-icon{width:clamp(60px,18vw,76px);height:clamp(60px,18vw,76px);padding:14px!important;border-radius:18px;background:var(--raised)!important;border:1px solid var(--border-strong);fill:none;stroke:var(--text);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;box-shadow:0 18px 30px -14px rgba(0,0,0,.8)}
+.link3d.is-live .pc-icon{border-color:var(--ok-border);stroke:var(--ok)}
+.pcwiz #preview{display:block;margin-top:1.1rem;border:1px solid var(--border-strong)}
+.pcwiz #preview+.hint{margin-top:.35rem;text-align:center}
+.blocked-badge{display:inline-flex;align-items:center;gap:.45rem;margin:.4rem 0 .2rem;padding:.4rem .8rem;border-radius:999px;background:rgba(255,93,93,.12);border:1px solid rgba(255,93,93,.45);color:#fca5a5;font-weight:700;font-size:.9rem}
+.blocked-badge svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){.cursor{display:none}.tab-screen{color:#c2410c;border-color:var(--brand)}.desk-thumb{border-color:var(--brand)}.desk-share{background:var(--brand);color:#1b110a}}
+#pc .btn.primary{background:var(--brand);border-color:var(--brand);color:#1b110a}
+#pc .btn.primary:hover{background:var(--brand-hover)}
+#pc .btn.primary:disabled{opacity:.7}
+#pcLive .link3d{margin-top:.6rem}

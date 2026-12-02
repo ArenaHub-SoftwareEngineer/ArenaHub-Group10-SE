@@ -21,20 +21,44 @@
     el('paused').hidden = state.paused !== true;
     el('pausedNote').textContent = (state.note ? 'Reason: ' + state.note + '. ' : '') + 'Pause your game now. Keep sharing.';
   }
+  // PC steps: 1 pick the entire screen, then live (or the "allow the connection" card when Chrome blocks it).
+  function pcStep(id) {
+    ['pcPick', 'pcBlocked', 'pcLive'].forEach(name => { el(name).hidden = name !== id; });
+    const live = id === 'pcLive';
+    el('pcCount').textContent = live ? 'Step 2 of 2' : 'Step 1 of 2';
+    const bars = document.querySelectorAll('.pc-bar i');
+    bars[0].className = live ? 'done' : 'now'; bars[1].className = live ? 'now' : '';
+    const heading = el(id).querySelector('h2');
+    if (heading && document.activeElement !== el('start')) heading.focus({ preventScroll: true });
+  }
+  function pcLive(text, ok) {
+    el('pcState').textContent = text;
+    el('pcState').className = 'live-state' + (ok ? ' ok' : '');
+    el('pcLink').classList.toggle('is-live', !!ok);
+  }
   function reset(msg) {
     const current = room;
     room = undefined;
     if (current) void current.disconnect();
     el('preview').srcObject = null;
-    el('preview').hidden = true; el('stop').hidden = true; el('start').hidden = false; el('start').disabled = false;
+    el('start').disabled = false; el('start').textContent = 'Share my screen';
     el('paused').hidden = true;
+    pcStep('pcPick');
     status(msg);
+  }
+  // Chrome's "Local network access": a public page may not reach a private address (a relay reached over a VPN or
+  // on the same network) unless the player allows it. Not granted yet (refused or the pop-up was closed) = show how to allow it.
+  async function networkBlocked() {
+    for (const name of ['local-network-access', 'local-network']) {
+      try { const state = await navigator.permissions.query({ name }); return state.state !== 'granted'; } catch { /* unknown name */ }
+    }
+    return false;
   }
 
   el('start').onclick = async () => {
     const { Room, RoomEvent, Track } = window.LivekitClient;
-    el('start').disabled = true;
-    status('Connecting…');
+    el('start').disabled = true; el('start').textContent = 'Connecting…';
+    status('');
     const next = new Room({
       // Dynacast: when no facilitator needs the sharp layer, the PC stops encoding it.
       dynacast: true,
@@ -54,13 +78,19 @@
     next.on(RoomEvent.LocalTrackUnpublished, publication => {
       if (room === next && publication.source === Track.Source.ScreenShare) reset('Sharing stopped.');
     });
-    next.on(RoomEvent.Disconnected, () => { if (room === next) reset('Sharing stopped. The connection closed. Share again to continue.'); });
-    next.on(RoomEvent.Reconnecting, () => { if (room === next) status('Connection dropped. Reconnecting…'); });
-    next.on(RoomEvent.Reconnected, () => { if (room === next) status('Sharing your screen with match staff.'); });
+    // Before the first connect finishes, a failure is handled below (it may be the browser blocking the connection).
+    let joined = false;
+    next.on(RoomEvent.Disconnected, () => { if (room === next && joined) reset('Sharing stopped. The connection closed. Share again to continue.'); });
+    next.on(RoomEvent.Reconnecting, () => { if (room === next) pcLive('Connection dropped. Reconnecting…', false); });
+    next.on(RoomEvent.Reconnected, () => { if (room === next) pcLive('You are live. Staff can see your screen', true); });
+    let reached = false;
     try {
       const access = await api('token');
       if (room !== next) return;
-      await next.connect(access.url, access.token);
+      reached = true;
+      // The relay sometimes answers slowly: try the connection up to three times before giving up.
+      await next.connect(access.url, access.token, { maxRetries: 3 });
+      reached = false; joined = true;
       showPause(next.metadata);
       const publication = await next.localParticipant.setScreenShareEnabled(true, {
         audio: false,
@@ -73,14 +103,24 @@
       if (room !== next) return;
       if (!publication || !publication.track) { reset('Screen sharing was cancelled.'); return; }
       el('preview').srcObject = new MediaStream([publication.track.mediaStreamTrack]);
-      el('preview').hidden = false; el('stop').hidden = false; el('start').hidden = true;
+      pcStep('pcLive');
       await el('preview').play().catch(() => {});
       const surface = publication.track.mediaStreamTrack.getSettings().displaySurface;
-      status(surface === 'monitor' ? 'Sharing your screen with match staff.' : 'Sharing one ' + (surface === 'browser' ? 'tab' : 'window') + '. If it turns black in game, stop and share the entire screen.');
+      pcLive(surface === 'monitor' || !surface ? 'You are live. Staff can see your screen' : 'Sharing one ' + (surface === 'browser' ? 'tab' : 'window') + ' only. If it turns black in game, stop and share the entire screen', surface === 'monitor' || !surface);
     } catch (e) {
-      if (room === next) reset(e && e.name === 'NotAllowedError' ? 'Screen sharing was cancelled.' : (e && e.message) || 'Sharing could not start.');
+      if (room !== next) return;
+      // The token came from ArenaHub, but the video server could not be reached: usually the browser blocked it.
+      if (reached && await networkBlocked()) {
+        const current = room; room = undefined; if (current) void current.disconnect();
+        el('start').disabled = false; el('start').textContent = 'Share my screen';
+        status(''); pcStep('pcBlocked'); return;
+      }
+      reset(e && e.name === 'NotAllowedError' ? 'Screen sharing was cancelled. Press Share my screen and pick Entire screen.'
+        : reached ? 'Could not reach the staff video server. Check your internet, then share again. If it keeps failing, tell the match staff.'
+        : (e && e.message) || 'Sharing could not start.');
     }
   };
+  el('retry').onclick = () => { pcStep('pcPick'); el('start').click(); };
   el('stop').onclick = () => reset('Sharing stopped.');
   addEventListener('pagehide', () => { if (room) reset('Sharing stopped.'); });
   // The key is removed from the address bar on load, so copying the address bar never works: use these buttons.
@@ -310,6 +350,7 @@
     // No app installed: Chrome falls back to the APK download instead of an empty Play Store page.
     if (android) el('androidApp').href = 'intent://pov?s=' + encodeURIComponent(location.origin) + '&key=' + encodeURIComponent(key) + '#Intent;scheme=arenahub;package=ph.edu.wmsu.arenahub.companion;S.browser_fallback_url=' + encodeURIComponent(location.origin + '/api/integrity/downloads/arenahub-companion.apk') + ';end';
     el('copy').hidden = android;
-    status(android ? 'Three steps to go live.' : el('pc').hidden ? 'Open this link in Chrome or Edge on your playing PC.' : 'Ready to share.');
+    status(android ? 'Three steps to go live.' : el('pc').hidden ? 'Open this link in Chrome or Edge on your playing PC.' : '');
+    if (!el('pc').hidden) { el('mirror').hidden = true; el('copy').hidden = true; }
   }).catch(e => status(e.message));
 })();

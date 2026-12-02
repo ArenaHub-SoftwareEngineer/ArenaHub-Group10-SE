@@ -92,11 +92,32 @@ function checkInLink(room: RoomView, device?: MonitorPlatform) {
 const DEVICE_QRS: { id: MonitorPlatform; label: string; setup: string; Icon: typeof Smartphone }[] = [
   { id: 'android', label: 'Android', setup: 'Fair Play Check app, then share screen', Icon: Smartphone },
   { id: 'ios', label: 'iPhone', setup: 'Share screen with the PRISM app', Icon: Smartphone },
-  { id: 'pc', label: 'Windows PC', setup: 'Share screen, then the PC scan', Icon: Monitor },
+  { id: 'pc', label: 'Windows PC', setup: 'Type it in Chrome or Edge, then the code', Icon: Monitor },
 ];
+/** A PC has no camera to scan a QR, so its tile is an address to type (and a link to copy into chat). */
+function PcLink({ room, size }: { room: RoomView; size: number }) {
+  const [copied, setCopied] = useState(false);
+  const link = checkInLink(room, 'pc');
+  const typed = room.shortUrl || link.replace(/^https?:\/\//, '');
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { setCopied(false); }
+  };
+  return <div className="ac-pc-link" style={{ width: size, minHeight: size }}>
+    <span className="ac-pc-bar" aria-hidden="true"><i /><i /><i /></span>
+    <span className="ac-pc-address" title={link}>{typed.split(/(?<=[./-])/).map((part, i) => <React.Fragment key={i}>{i > 0 && <wbr />}{part}</React.Fragment>)}</span>
+    <span className="ac-pc-plus" aria-hidden="true">+ check-in code</span>
+    <button type="button" className="ac-pc-copy" onClick={() => void copy()} aria-label="Copy the PC check-in link">
+      {copied ? <><CheckCircle2 size={13} aria-hidden="true" />Copied</> : <><Copy size={13} aria-hidden="true" />Copy PC link</>}</button>
+  </div>;
+}
 function DeviceQr({ room, device, game, size }: { room: RoomView; device: typeof DEVICE_QRS[number]; game?: MonitorGame; size: number }) {
   const used = !game || GAME_PLATFORMS[game].includes(device.id);
-  const qr = useQr(used ? checkInLink(room, device.id) : '', size * 2);
+  const qr = useQr(used && device.id !== 'pc' ? checkInLink(room, device.id) : '', size * 2);
+  if (used && device.id === 'pc') return <figure className="ac-device-qr is-link">
+    <figcaption><device.Icon size={16} aria-hidden="true" /><strong>{device.label}</strong></figcaption>
+    <PcLink room={room} size={size} />
+    <small>{device.setup}</small>
+  </figure>;
   return <figure className={`ac-device-qr${used ? '' : ' is-unused'}`}>
     <figcaption><device.Icon size={16} aria-hidden="true" /><strong>{device.label}</strong></figcaption>
     {used ? (qr ? <img src={qr} alt={`${device.label} check-in QR`} width={size} height={size} /> : <span className="ac-qr-placeholder" style={{ width: size, height: size }} />)
@@ -183,7 +204,7 @@ function MatchCheckIn({ match, game, room, onReport, onWatch, onChanged }: { mat
       <div>
         <h3>Open check-in for this match</h3>
         <ol className="ac-how">
-          <li>Players scan the QR for their device (Android, iPhone or PC) or open the link, then sign in with their ArenaHub account.</li>
+          <li>Phone players scan the QR for their device (Android or iPhone). PC players type the short address shown on the PC tile. Then they sign in with their ArenaHub account.</li>
           <li>They type the 8-digit code you show. It changes every 3 minutes, so only people in the room can use it.</li>
           <li>Their school email picks their name from the roster. Then they set up their device (iPhone players use PRISM).</li>
         </ol>
@@ -242,7 +263,7 @@ function MatchCheckIn({ match, game, room, onReport, onWatch, onChanged }: { mat
       </ul> : <p className="field-hint">{filter === 'passed' ? 'Nobody has passed yet.' : filter === 'attention' ? 'Nothing needs a look.' : 'No players yet.'}</p>}
     </div>}
 
-    {projector && room?.open && <Modal open title={match.title} description={room.noSignIn ? 'Test check-in: scan the QR for your device, then type the code.' : 'Scan the QR for your device, sign in, then type the code.'} icon={<QrCode size={20} />} onClose={() => setProjector(false)} className="room-projector ac-projector">
+    {projector && room?.open && <Modal open title={match.title} description={room.noSignIn ? 'Test check-in: scan the QR for your phone, or type the PC address, then type the code.' : 'Phones: scan the QR for your device. PC: type the address. Then sign in and type the code.'} icon={<QrCode size={20} />} onClose={() => setProjector(false)} className="room-projector ac-projector">
       <div className="room-projector-body">
         <div className="ac-device-qrs is-large">{DEVICE_QRS.map(device => <DeviceQr key={device.id} room={room} device={device} game={game} size={240} />)}</div>
         <RotatingCode room={room} now={now} large />

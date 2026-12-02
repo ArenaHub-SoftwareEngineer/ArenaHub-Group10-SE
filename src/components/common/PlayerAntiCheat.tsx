@@ -204,12 +204,12 @@ export function PlayerAntiCheat({ matches, teams, initialCaseId }: { matches: Ma
 
       {step === 4 && game && device && <div className="anticheat-step">
         <h3 id="anticheat-step-title">On match day: check in</h3>
-        <p className="anticheat-lead">Staff show a QR and an 8-digit code before your {GAME_LABEL[game]} match. Do this on the {device === 'pc' ? 'PC' : 'phone'} you play on.</p>
+        <p className="anticheat-lead">Staff show {device === 'pc' ? 'a short web address' : 'a QR'} and an 8-digit code before your {GAME_LABEL[game]} match. Do this on the {device === 'pc' ? 'PC' : 'phone'} you play on.</p>
         <ol className="anticheat-todo">
-          <li>{device === 'pc' ? 'Open the check-in link on this PC.' : `Scan the ${PLATFORM_LABEL[device]} QR${device === 'ios' ? ' with the Camera, and open it in Safari' : ''}.`}</li>
+          <li>{device === 'pc' ? 'Type the address from the staff screen into Chrome or Edge on this PC. No QR needed.' : `Scan the ${PLATFORM_LABEL[device]} QR${device === 'ios' ? ' with the Camera, and open it in Safari' : ''}.`}</li>
           <li>Sign in with your verified school account and type the code.</li>
           {device === 'android' && <li>Tap <strong>Agree and start scan</strong>. Keep the companion running until it says Scan passed.</li>}
-          {device === 'pc' && <li>Click <strong>Start my scan</strong>. Keep the agent running until it says Scan passed.</li>}
+          {device === 'pc' && <li>Click <strong>Open screen sharing</strong>, pick <strong>Entire screen</strong>, then <strong>Share</strong>. Next, click <strong>Start my scan</strong> and keep the agent running until it says Scan passed.</li>}
           {device === 'ios' && <li>Confirm your phone settings, then share your screen with the match staff. A referee may still check your phone.</li>}
         </ol>
         {showJoinLink && <a className="arena-primary" href={`${apiOrigin}/join.html`}>Open room check-in<ArrowRight size={16} aria-hidden="true" /></a>}

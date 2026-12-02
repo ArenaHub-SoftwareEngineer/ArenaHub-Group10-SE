@@ -1,13 +1,58 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Share your game · ArenaHub</title><link rel="preload" href="/fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/pov.css?v=20261201a"><script src="/vendor/livekit-client.umd.js" defer></script><script src="/pov.js?v=20261201a" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Share your game · ArenaHub</title><link rel="preload" href="/fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/pov.css?v=20261202p"><script src="/vendor/livekit-client.umd.js" defer></script><script src="/pov.js?v=20261202p" defer></script></head>
 <body><main>
 <header class="head"><img src="/arenahub-logo.svg" alt="ArenaHub" width="28" height="32"><div><h1>Share your game</h1><p id="identity"></p><p id="match" hidden></p></div></header>
 <p id="status" role="status">Checking your match…</p>
 <section id="paused" role="alert" hidden><strong>The referee paused this match.</strong><span id="pausedNote">Pause your game now. Keep sharing.</span></section>
 <section id="controls" hidden>
-<div id="pc" hidden><p class="lead">Only match staff can see it. No sound.</p><p class="hint">Choose <strong>Entire screen</strong>.</p>
-<button id="start" type="button">Share my screen</button><button id="stop" type="button" hidden>Stop sharing</button>
-<video muted playsinline id="preview" hidden aria-label="What staff see"></video></div>
+<div id="pc" hidden>
+<section class="wiz pcwiz" aria-label="Share your PC screen">
+<div class="wiz-bar pc-bar" aria-hidden="true"><i class="now"></i><i></i></div>
+<p id="pcCount" class="wiz-count">Step 1 of 2</p>
+
+<article id="pcPick" class="wiz-step">
+<div class="desk" aria-hidden="true"><div class="desk-screen">
+<div class="desk-top"><i></i><i></i><i></i><span>Choose what to share</span></div>
+<div class="desk-tabs"><span>Chrome tab</span><span>Window</span><b class="tab-screen">Entire screen</b></div>
+<div class="desk-thumb"><div class="desk-game"><em></em><em></em><em></em></div><small>Screen 1</small></div>
+<div class="desk-actions"><span>Cancel</span><b class="desk-share">Share</b></div>
+<span class="cursor"></span>
+</div></div>
+<h2 tabindex="-1">Share your entire screen</h2>
+<p>Press the button. When your browser asks, pick <strong>Entire screen</strong>, click the screen, then <strong>Share</strong>.</p>
+<p class="hint">Only match staff see it. No sound. Use Chrome or Edge.</p>
+<div class="wiz-actions"><button id="start" type="button" class="btn primary">Share my screen</button></div>
+</article>
+
+<article id="pcBlocked" class="wiz-step" hidden>
+<div class="blocked-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>Your browser blocked the connection</div>
+<h2 tabindex="-1">Allow ArenaHub to connect</h2>
+<p>Your browser stopped this page from reaching the staff video server. Allow it once:</p>
+<p class="path"><b>Click the icon left of the address</b><b>Site settings</b><b>Local network access</b><b class="pick">Allow</b></p>
+<p class="hint">If your browser shows a pop-up asking to <strong>access other devices on your local network</strong>, click <strong>Allow</strong>. Then share again.</p>
+<div class="wiz-actions"><button id="retry" type="button" class="btn primary">Share again</button></div>
+<p class="hint">Already allowed and it still fails? Check your internet, then tell the match staff.</p>
+</article>
+
+<article id="pcLive" class="wiz-step" hidden>
+<div id="pcLink" class="link3d" aria-hidden="true">
+<div class="link3d-tile"><svg class="pc-icon" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg><span>Your PC</span></div>
+<div class="link3d-dots"><i></i><i></i><i></i><i></i><i></i></div>
+<div class="link3d-tile"><img src="/arenahub-logo.svg" alt=""><span>Staff</span></div>
+</div>
+<p id="pcState" class="live-state" role="status">Connecting…</p>
+<h2 tabindex="-1">You're live. Open your game</h2>
+<ol class="mini-steps">
+<li>Leave this tab open. You can minimise it.</li>
+<li>Open your game and play.</li>
+<li>When the match ends, come back and press <strong>Stop sharing</strong>.</li>
+</ol>
+<video muted playsinline id="preview" aria-label="What staff see"></video>
+<p class="hint">This is what staff see.</p>
+<div class="wiz-actions"><button id="stop" type="button" class="btn ghost">Stop sharing</button></div>
+</article>
+</section>
+</div>
 <div id="android" hidden>
 <ol class="and-steps">
 <li><span class="n">1</span><div><strong>Get the ArenaHub Companion</strong><p class="hint">Skip this if the app is already on this phone.</p><a class="btn" href="/api/integrity/downloads/arenahub-companion.apk">Download the app</a></div></li>

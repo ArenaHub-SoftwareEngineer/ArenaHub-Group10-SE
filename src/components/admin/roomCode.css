@@ -48,6 +48,21 @@
 .ac-qr-unused { display: grid; place-items: center; padding: 12px; border: 1px dashed var(--border); border-radius: 8px; color: var(--text-muted, var(--text-secondary)); font-size: var(--fs-xs); text-align: center; }
 .ac-device-qr.is-unused figcaption { color: var(--text-secondary); }
 .ac-device-qr.is-unused figcaption svg { color: currentColor; }
+/* Windows PC: no camera, so an address to type in a small browser frame (same size as the QRs). */
+.ac-pc-link { display: grid; align-content: center; justify-items: center; gap: 6px; padding: 26px 8px 8px; position: relative; border-radius: 8px; background: #fff; color: #111; text-align: center; }
+.ac-pc-bar { position: absolute; top: 0; left: 0; right: 0; height: 18px; display: flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 8px 8px 0 0; background: #ececef; }
+.ac-pc-bar i { width: 6px; height: 6px; border-radius: 50%; background: #c4c4ca; }
+.ac-pc-bar i:first-child { background: var(--brand); }
+.ac-pc-address { max-width: 100%; padding: 4px 7px; border: 1.5px solid var(--brand); border-radius: 10px; font: 700 11px/1.35 var(--font-mono, ui-monospace, Consolas, monospace); overflow-wrap: normal; word-break: keep-all; color: #111; }
+.ac-pc-plus { font-size: 10.5px; font-weight: 650; color: #555; }
+.ac-pc-copy { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 4px 10px; border: 1px solid #d4d4d8; border-radius: 999px; background: #fafafa; color: #111; font-family: inherit; font-size: 11.5px; font-weight: 650; line-height: 1; cursor: pointer; }
+.ac-pc-copy:hover { border-color: var(--brand); color: #111; }
+.ac-pc-copy:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.ac-device-qrs.is-large .ac-pc-link { gap: 12px; padding-top: 36px; }
+.ac-device-qrs.is-large .ac-pc-bar { height: 26px; }
+.ac-device-qrs.is-large .ac-pc-address { font-size: 17px; padding: 8px 14px; }
+.ac-device-qrs.is-large .ac-pc-plus { font-size: 14px; }
+.ac-device-qrs.is-large .ac-pc-copy { display: none; }
 .ac-device-qrs.is-large { grid-column: auto; justify-content: center; gap: 20px; }
 .ac-device-qrs.is-large .ac-device-qr figcaption { font-size: var(--fs-lg); }
 .ac-device-qrs.is-large .ac-device-qr small { font-size: var(--fs-sm); }
