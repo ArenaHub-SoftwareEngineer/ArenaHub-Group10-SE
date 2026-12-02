@@ -34,7 +34,10 @@ export const missingMatchSchedules = (matches: Match[]) => {
   return matches.filter(match => isScheduleMatch(match) && !hasMatchSchedule(match, today));
 };
 
-export const canEditMatchSchedule = (match: Match, includeStarted = false) => isScheduleMatch(match)
+/** A match or a Battle Royale lobby game that can sit on the schedule calendar. */
+export const isSchedulableMatch = (match: Match) => match.lobby ? !match.inactive : isScheduleMatch(match);
+
+export const canEditMatchSchedule = (match: Match, includeStarted = false) => isSchedulableMatch(match)
   && (includeStarted || (match.status !== 'live' && match.status !== 'completed'));
 
 export function applyMatchSchedules(matches: Match[], updates: MatchScheduleUpdate[], includeStarted = false): Match[] {
@@ -70,7 +73,7 @@ export function parseStreamSchedule(source: string, matches: Match[], today = ma
   return lines.flatMap((line, index) => {
     const fail = (message: string): never => { throw new Error(`Row ${index + 1}: ${message}`); };
     const remember = (match: Match) => {
-      if (!isScheduleMatch(match)) return fail('Choose a playable match.');
+      if (!isSchedulableMatch(match)) return fail('Choose a playable match.');
       if (!canEditMatchSchedule(match, includeStarted)) return fail('Only matches that have yet to start can be scheduled.');
       if (seen.has(match.id)) return fail('This match is listed more than once.');
       seen.add(match.id);

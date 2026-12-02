@@ -158,7 +158,7 @@ export function ScheduleSheet({ open, brackets, now, startAt, onClose, onOpenMat
                   <button type="button" className={`sch-row is-${row.state}`} onClick={() => onOpenMatch(row.id)}>
                     <span className="sch-time">{row.time ?? '--:--'}</span>
                     <span className={`sch-art is-${toneOf(row.gameKey)}`}>{art(row.gameKey) ? <img src={art(row.gameKey)} alt="" loading="lazy" /> : null}</span>
-                    <span className="sch-teams"><strong>{row.team1} <i>vs</i> {row.team2}</strong><small>{row.gameShort} · {row.round}{row.format ? ` · ${row.format}` : ''}</small></span>
+                    <span className="sch-teams"><strong>{row.lobby ? <>{row.team1} <i>in one lobby</i></> : <>{row.team1} <i>vs</i> {row.team2}</>}</strong><small>{row.gameShort} · {row.round}{row.format ? ` · ${row.format}` : ''}</small></span>
                     <span className="sch-state">
                       {row.state === 'live' ? <span className="sch-pill is-live"><i />Live {row.score}</span>
                         : row.state === 'done' ? <span className="sch-pill is-done">Final {row.score}</span>

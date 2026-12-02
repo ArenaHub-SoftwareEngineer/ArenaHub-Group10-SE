@@ -293,6 +293,8 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
           {adminTab === 'overview' && (
             <AdminOverview
               brackets={publishedBrackets}
+              scheduleEvents={monitorEvents}
+              onOpenSchedule={id => onManageSchedule?.(id)}
               users={users}
               reports={reports}
               auditLogs={auditLogs}
@@ -314,7 +316,7 @@ function AuthenticatedApp({ publicMode = false, onSignIn }: { publicMode?: boole
           )}
           {adminTab === 'reports' && <ReportsView key={routeParams.get('report') || 'reports'} reports={reports} matches={eventMatches} initialCaseId={routeParams.get('case')} initialReportId={routeParams.get('report')} />}
           {adminTab === 'bracket-studio' && <BracketStudioView key={startNewBracket ? 'new' : editBracketId ?? ''} initialBracketId={editBracketId} startNew={startNewBracket} />}
-          {adminTab === 'schedule' && <PublishedSchedulePage brackets={publishedBrackets} games={games} bracketId={selectedPublishedBracketId}
+          {adminTab === 'schedule' && <PublishedSchedulePage brackets={monitorEvents} games={games} bracketId={selectedPublishedBracketId}
             onChoose={id => onManageSchedule?.(id)} />}
           {adminTab === 'ai-assistant' && (
             <AIAssistantView key={currentUser.id}

@@ -134,3 +134,17 @@ test('lobby games become schedule entries with squad membership and the winner o
   assert.equal(matchLabel(g2), 'Game 2 · 4-squad lobby');
   assert.deepEqual(scheduleMatches({ ...draft, placement: undefined }), draft.matches);
 });
+
+test('Battle Royale lobby games can be scheduled on the staff calendar like bracket matches', async () => {
+  const { lobbyMatches } = await import('../src/lib/formats/placement');
+  const { canEditMatchSchedule, isSchedulableMatch, parseStreamSchedule } = await import('../src/lib/streamSchedule');
+  const bracket = make(2);
+  bracket.placement!.games[1] = { ...bracket.placement!.games[1], scheduledDate: '2026-12-09', scheduledTime: '10:00', scheduledEndTime: '10:30' };
+  const games = lobbyMatches(bracket);
+  assert.ok(games.every(isSchedulableMatch));
+  assert.ok(canEditMatchSchedule(games[0]));
+  assert.equal(games[1].scheduledEndTime, '10:30');
+  assert.equal(canEditMatchSchedule({ ...games[0], status: 'live' }), false);
+  const [update] = parseStreamSchedule(`${games[0].id}, 2026-12-09, 09:00`, games, '2026-12-03');
+  assert.deepEqual([update.id, update.scheduledDate, update.scheduledTime], [games[0].id, '2026-12-09', '09:00']);
+});

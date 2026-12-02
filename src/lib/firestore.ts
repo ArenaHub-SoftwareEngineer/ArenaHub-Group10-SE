@@ -249,6 +249,31 @@ class FirestoreService {
     this.addAuditLog(`Live stream disconnected from match ${matchId}`);
   }
 
+  /** Sets the date and time of Battle Royale lobby games from the staff Schedule calendar. Games that started keep their time. */
+  public async savePlacementSchedules(bracketId: string, updates: MatchScheduleUpdate[]): Promise<void> {
+    this.requireSignedIn('change the match schedule');
+    const bracket = this.published.find(b => b.id === bracketId);
+    const cloud = bracket && this.cloud.get(bracketId);
+    if (!bracket?.placement || !cloud) throw new Error('This Battle Royale event is no longer published.');
+    const byId = new Map(updates.map(update => [update.id, update]));
+    for (const { id } of updates) {
+      const game = bracket.placement.games.find(game => game.id === id);
+      if (!game || game.status !== 'upcoming') throw new Error('A selected game has started or is no longer available. Review the schedule again.');
+    }
+    const games = bracket.placement.games.map(game => {
+      const update = byId.get(game.id);
+      if (!update) return game;
+      const next = { ...game, scheduledDate: update.scheduledDate || undefined, scheduledTime: update.scheduledTime || undefined, scheduledEndTime: update.scheduledEndTime || undefined };
+      (Object.keys(next) as Array<keyof typeof next>).forEach(key => next[key] === undefined && delete next[key]);
+      return next;
+    });
+    const updated: BracketDraft = { ...bracket, placement: { ...bracket.placement, games } };
+    await this.writeTournament(updated, cloud.revision);
+    this.published = this.published.map(b => b.id === bracketId ? updated : b);
+    this.addAuditLog(`Updated schedule for ${updates.length} Battle Royale games`);
+    this.emit();
+  }
+
   /** Saves Battle Royale placement results straight to their published event. */
   public async savePlacementEvent(bracketId: string, placement: NonNullable<BracketDraft['placement']>, auditText: string): Promise<void> {
     if (!isFirebaseConfigured || !auth.currentUser) throw new Error('Sign in as tournament staff to save results.');

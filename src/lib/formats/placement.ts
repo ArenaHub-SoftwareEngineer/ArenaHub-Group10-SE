@@ -24,7 +24,7 @@ export interface PlacementTeam { id: string; name: string; collegeCode: string }
 export interface PlacementResult { teamId: string; placement: number; kills: number }
 export interface PlacementGame {
   id: string; label: string; status: 'upcoming' | 'live' | 'completed';
-  scheduledDate?: string; scheduledTime?: string;
+  scheduledDate?: string; scheduledTime?: string; scheduledEndTime?: string;
   results: PlacementResult[];
 }
 export interface PlacementConfig {
@@ -248,7 +248,7 @@ export function lobbyMatches(bracket: BracketDraft): Match[] {
     const match: Match = {
       id: game.id, matchNumber: `#G${i + 1}`, tournamentId: bracket.id, gameId: 'game-codm-br', gameMode: 'br', round: i + 1,
       roundName: game.label, bracketType: 'upper', score: { team1Score: 0, team2Score: 0 }, status: game.status, matchFormat: 'Bo1',
-      scheduledDate: game.scheduledDate || '', scheduledTime: game.scheduledTime || '', organizerName: '',
+      scheduledDate: game.scheduledDate || '', scheduledTime: game.scheduledTime || '', ...(game.scheduledEndTime ? { scheduledEndTime: game.scheduledEndTime } : {}), organizerName: '',
       lobby: { eventId: bracket.id, squads: event.teams.length, teams, ...(winner ? { winner } : {}) },
     };
     return match;

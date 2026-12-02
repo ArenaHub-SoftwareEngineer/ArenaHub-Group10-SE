@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { firestoreService } from '../../lib/firestore';
 import { publicationGameKey } from '../../lib/bracketPublication';
-import { canEditMatchSchedule, hasMatchSchedule, isScheduleMatch } from '../../lib/streamSchedule';
+import { canEditMatchSchedule, hasMatchSchedule, isSchedulableMatch } from '../../lib/streamSchedule';
+import { scheduleMatches } from '../../lib/formats/placement';
 import type { BracketDraft, GameTitle } from '../../lib/types';
 import { GAME_ARTWORK } from '../common/GameArtworkTiles';
 import { bracketArt } from '../common/TournamentPicker';
@@ -42,7 +43,8 @@ export function PublishedSchedulePage({ brackets, games, bracketId, onChoose }: 
   const selectedGame = requested ? gameFor(requested) : game || firstPublishedGame || '';
   const available = group.get(selectedGame) ?? [];
   const selected = requested ?? available[0];
-  const matches = selected?.matches.filter(isScheduleMatch) ?? [];
+  // Battle Royale events list their lobby games here, so they are scheduled the same way as bracket matches.
+  const matches = selected ? scheduleMatches(selected).filter(isSchedulableMatch) : [];
   const unscheduled = matches.filter(match => canEditMatchSchedule(match) && !hasMatchSchedule(match)).length;
   const scheduled = matches.filter(match => hasMatchSchedule(match)).length;
   const live = matches.filter(match => match.status === 'live').length;
@@ -107,12 +109,14 @@ export function PublishedSchedulePage({ brackets, games, bracketId, onChoose }: 
           <span>{unscheduled ? 'Need a time' : 'All have a time'}</span>
           <small>{unscheduled ? 'Click a day below to add them' : 'Nothing left to schedule'}</small>
         </li>
-        <li className="is-brand"><b>{scheduled}</b><span>Scheduled</span><small>of {matches.length} matches</small></li>
+        <li className="is-brand"><b>{scheduled}</b><span>Scheduled</span><small>of {matches.length} {selected.placement ? 'games' : 'matches'}</small></li>
         <li className={live ? 'is-live' : 'is-muted'}><b>{live}</b><span>Live now</span><small>{played} played so far</small></li>
       </ul>
       <ScheduleUpNext brackets={[selected]} />
       <DraftScheduleCalendar key={selected.id} published bracket={selected} game={{ id: selected.gameId, name: selected.gameName }}
-        matches={matches} onApply={updates => firestoreService.savePublishedMatchSchedules(selected.id, updates)} />
+        matches={matches} onApply={updates => selected.placement
+          ? firestoreService.savePlacementSchedules(selected.id, updates)
+          : firestoreService.savePublishedMatchSchedules(selected.id, updates)} />
     </section> : <p className="adp-empty" role="status">
       {selectedGame ? `No bracket is published for ${gameName || 'this game'} yet. Publish one in Brackets, and its matches show here.` : 'Match schedules appear here once a bracket is published.'}
     </p>}

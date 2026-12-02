@@ -26,6 +26,10 @@ import './overviewPoster.css';
 type Entry = { bracket: BracketDraft; match: Match };
 type Props = {
   brackets: BracketDraft[];
+  /** Every published event, Battle Royale lobbies included, for the Schedule pop-up. */
+  scheduleEvents?: BracketDraft[];
+  /** Opens the staff Schedule page on one event (Battle Royale lobby games are edited there). */
+  onOpenSchedule?: (bracketId: string) => void;
   auditLogs: AuditLogItem[];
   users: User[];
   reports: ContentReport[];
@@ -62,7 +66,7 @@ function gameArt(bracket: BracketDraft) {
  * chapters: the 3D event map beside each bracket's progress, the timeline of what starts next, and recent activity.
  * Anything that needs the organizer sits in one strip under the title, and disappears when there is nothing to do.
  */
-export function AdminOverview({ brackets, auditLogs, users, reports, onOpenBracketStudio, onOpenLiveStreamManager, onNavigate }: Props) {
+export function AdminOverview({ brackets, scheduleEvents, onOpenSchedule, auditLogs, users, reports, onOpenBracketStudio, onOpenLiveStreamManager, onNavigate }: Props) {
   const { showToast } = useToast();
   const calm = useCalm();
   const now = useNow(15_000);
@@ -269,8 +273,12 @@ export function AdminOverview({ brackets, auditLogs, users, reports, onOpenBrack
       </section>
     </div>
 
-    <ScheduleSheet open={scheduleOpen} brackets={brackets} now={now} startAt={scheduleStart} onClose={() => setScheduleOpen(false)}
-      onOpenMatch={id => { setScheduleOpen(false); setMatchId(id); }} />
+    <ScheduleSheet open={scheduleOpen} brackets={scheduleEvents ?? brackets} now={now} startAt={scheduleStart} onClose={() => setScheduleOpen(false)}
+      onOpenMatch={id => {
+        setScheduleOpen(false);
+        const lobby = (scheduleEvents ?? []).find(event => event.placement?.games.some(game => game.id === id));
+        if (lobby) { if (onOpenSchedule) onOpenSchedule(lobby.id); else onNavigate('schedule'); } else setMatchId(id);
+      }} />
 
     <Modal open={Boolean(matchId)} className="match-poster-dialog" onClose={() => setMatchId('')}
       art={selected && gameArt(selected.bracket)}

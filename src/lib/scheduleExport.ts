@@ -4,6 +4,7 @@ import { strToU8, zipSync } from 'fflate';
 import type { BracketDraft, Match } from './types';
 import { scheduleDate, timeOrder } from './calendar';
 import { matchName } from './matchName';
+import { scheduleMatches } from './formats/placement';
 import { isBye, shortGame, startsAt } from './adminInsights';
 
 export type RowState = 'live' | 'done' | 'alert' | 'late' | 'next';
@@ -24,6 +25,8 @@ export interface ScheduleRow {
   match: string;
   team1: string;
   team2: string;
+  /** Battle Royale lobby game: every squad plays at once, so there is no "vs". */
+  lobby?: boolean;
   format: string;
   state: RowState;
   score: string;
@@ -43,7 +46,7 @@ export const STATE_WORD: Record<RowState, string> = { live: 'Live', done: 'Playe
 
 /** Every published match (byes left out), in start order; matches with no date or time go last. */
 export function scheduleRows(brackets: BracketDraft[], gameKey: (bracket: BracketDraft) => string, now: number): ScheduleRow[] {
-  const rows = brackets.flatMap(bracket => bracket.matches.filter(match => !isBye(match)).map(match => {
+  const rows = brackets.flatMap(bracket => scheduleMatches(bracket).filter(match => match.lobby ? !match.inactive : !isBye(match)).map(match => {
     const day = scheduleDate(match.scheduledDate?.trim() || '');
     const minutes = timeOrder(match.scheduledTime?.trim() || '');
     const time = minutes === 9999 ? null : `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
@@ -52,8 +55,10 @@ export function scheduleRows(brackets: BracketDraft[], gameKey: (bracket: Bracke
     return {
       id: match.id, bracketId: bracket.id, gameKey: gameKey(bracket), day, time, at,
       game: bracket.gameName || bracket.title, gameShort: shortGame(bracket.gameName || bracket.title), event: bracket.title.split(':')[0].trim(),
-      round: match.roundName || '', match: matchName(match), team1: match.team1?.name || 'To be decided', team2: match.team2?.name || 'To be decided',
-      format: match.matchFormat || '', state: rowState(match, at, now), score: played ? `${match.score.team1Score}-${match.score.team2Score}` : '',
+      round: match.roundName || '', match: matchName(match), team1: match.lobby ? `${match.lobby.squads} squads` : match.team1?.name || 'To be decided',
+      team2: match.lobby ? 'Battle Royale lobby' : match.team2?.name || 'To be decided', ...(match.lobby ? { lobby: true } : {}),
+      format: match.matchFormat || '', state: rowState(match, at, now),
+      score: !played ? '' : match.lobby ? match.lobby.winner ?? '' : `${match.score.team1Score}-${match.score.team2Score}`,
     } satisfies ScheduleRow;
   }));
   return rows.sort((a, b) => (a.day ?? '9999').localeCompare(b.day ?? '9999') || (a.time ?? '99').localeCompare(b.time ?? '99')
@@ -78,7 +83,7 @@ export function scheduleText(rows: ScheduleRow[], title = 'ArenaHub match schedu
       lines.push(row.day ? dayLabel(row.day, true).toUpperCase() : 'TIME TO BE ANNOUNCED');
     }
     const result = row.state === 'live' ? ` · LIVE ${row.score}` : row.state === 'done' ? ` · Final ${row.score}` : '';
-    lines.push(`${row.time ?? '--:--'}  ${row.gameShort} · ${row.team1} vs ${row.team2} (${[row.round, row.format].filter(Boolean).join(', ')})${result}`);
+    lines.push(`${row.time ?? '--:--'}  ${row.gameShort} · ${row.lobby ? `${row.team1} in one lobby` : `${row.team1} vs ${row.team2}`} (${[row.round, row.format].filter(Boolean).join(', ')})${result}`);
   }
   return lines.join('\n');
 }
