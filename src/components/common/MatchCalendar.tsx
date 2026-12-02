@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { manilaToday, scheduleDate, timeOrder } from '../../lib/calendar';
 import type { BracketDraft, Match } from '../../lib/types';
-import { ChevronLeft, ChevronRight } from '../ui/Icons';
+import { ChevronDown, ChevronLeft, ChevronRight, Download, FileSpreadsheet, Image as ImageIcon, Maximize2, Minimize2 } from '../ui/Icons';
+import { scheduleRows, scheduleWorkbook } from '../../lib/scheduleExport';
+import { downloadScheduleImage } from '../../lib/scheduleImage';
+import { useToast } from '../ui/Toast';
 import { matchName } from '../../lib/matchName';
 import { clock24, clockLabel, scheduleTimeLabel } from '../../lib/matchTiming';
 import { publicationGameKey } from '../../lib/bracketPublication';
@@ -13,7 +16,6 @@ export const dayLabel = new Intl.DateTimeFormat('en', { dateStyle: 'full', timeZ
 const dayTitle = new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const PREVIEW_LIMIT = 2;
-const SLOT_COLORS = 8;
 
 export const scheduleDayTitle = (date: string) => dayTitle.format(new Date(`${date}T00:00:00Z`));
 
@@ -49,8 +51,10 @@ export function scheduledMatchesByDay(matches: Match[], today = manilaToday()) {
 }
 
 /**
- * A month of matches. Each entry is the two teams' crests and the start time, so a busy month reads as teams,
- * not as "Match 9". With brackets from more than one game, each entry also carries its game's picture.
+ * A month of matches. Every entry looks the same: the two crests (a dashed "?" while a team is not known yet),
+ * the start time, then the teams ("CLA vs CAIS") or the match name ("Match 15") on a second line. With brackets
+ * from more than one game, each entry also carries its game's picture. The schedule pages add Download (image or
+ * Excel) and Full screen to the header.
  */
 export function MatchCalendar({ month, events, selectedDay, onMonthChange, onSelectDay, variant = 'draft', brackets = [] }: {
   month: Date;
@@ -63,8 +67,22 @@ export function MatchCalendar({ month, events, selectedDay, onMonthChange, onSel
   brackets?: BracketDraft[];
 }) {
   const manage = variant === 'manage';
-  const slotColors = new Map([...events.keys()].sort().flatMap(date => events.get(date) ?? [])
-    .map((match, index) => [match.id, index % SLOT_COLORS]));
+  const tools = variant !== 'draft';
+  const { showToast } = useToast();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDetailsElement>(null);
+  const [full, setFull] = useState(false);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    const sync = () => setFull(Boolean(rootRef.current) && document.fullscreenElement === rootRef.current);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else void rootRef.current?.requestFullscreen().then(() => showToast('Full screen. Press Esc to leave.', 'info'))
+      .catch(() => showToast('This browser blocked full screen.', 'error'));
+  };
   const bracketOf = new Map(brackets.flatMap(bracket => bracket.matches.map(match => [match.id, bracket] as const)));
   const mixed = new Set(brackets.map(publicationGameKey)).size > 1;
   const gameArt = (bracket?: BracketDraft) => bracket && FAIR_PLAY_GAMES.find(game => `game-${game.id}` === publicationGameKey(bracket))?.image;
@@ -73,13 +91,55 @@ export function MatchCalendar({ month, events, selectedDay, onMonthChange, onSel
   const monthIndex = month.getUTCMonth();
   const firstWeekday = month.getUTCDay();
   const days = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
-  return <div className={`draft-calendar schedule-month-${variant}`}>
+
+  // Downloads cover the whole schedule shown (every month), not just the month on screen.
+  const scheduled = [...events.keys()].sort().flatMap(day => (events.get(day) ?? []).map(match => ({ day, match, bracket: bracketOf.get(match.id) })));
+  const games = [...new Set(brackets.map(bracket => bracket.gameName).filter(Boolean))];
+  const exportTitle = games.length === 1 ? `${games[0]} schedule` : 'ArenaHub match schedule';
+  const slug = (games.length === 1 ? games[0] : 'all-games').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const count = `${scheduled.length} ${scheduled.length === 1 ? 'match' : 'matches'}`;
+  async function download(kind: 'image' | 'excel') {
+    if (menuRef.current) menuRef.current.open = false;
+    if (!scheduled.length) { showToast('There are no match times to download yet.', 'error'); return; }
+    if (kind === 'excel') {
+      const ids = new Set(scheduled.map(entry => entry.match.id));
+      const rows = scheduleRows(brackets, publicationGameKey, Date.now()).filter(row => ids.has(row.id));
+      const file = new Blob([scheduleWorkbook(rows) as Uint8Array<ArrayBuffer>], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(file);
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = `arenahub-schedule-${slug}.xlsx`; anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast(`Excel file with ${rows.length} ${rows.length === 1 ? 'match' : 'matches'} downloaded.`, 'success');
+      return;
+    }
+    if (!rootRef.current || saving) return;
+    setSaving(true);
+    try {
+      await downloadScheduleImage(scheduled, rootRef.current, exportTitle, `${count} · Manila time`, `arenahub-schedule-${slug}.png`);
+      showToast(`Schedule image with ${count} downloaded.`, 'success');
+    } catch (error) { showToast(error instanceof Error ? error.message : 'The schedule image could not be made.', 'error'); }
+    finally { setSaving(false); }
+  }
+
+  return <div ref={rootRef} className={`draft-calendar schedule-month-${variant}${full ? ' is-fullscreen' : ''}`}>
     <div className="draft-calendar-header">
       <h3 aria-live="polite">{monthLabel.format(month)}</h3>
       <div>
         <button type="button" className="arena-outline" onClick={() => onMonthChange(calendarMonth(today))}>Today</button>
         <button type="button" className="quiet-icon-button" aria-label="Previous month" onClick={() => onMonthChange(new Date(Date.UTC(year, monthIndex - 1, 1)))}><ChevronLeft size={18} /></button>
         <button type="button" className="quiet-icon-button" aria-label="Next month" onClick={() => onMonthChange(new Date(Date.UTC(year, monthIndex + 1, 1)))}><ChevronRight size={18} /></button>
+        {tools && <>
+          <details ref={menuRef} className="schedule-download">
+            <summary className="arena-outline" aria-busy={saving}><Download size={16} aria-hidden="true" /> {saving ? 'Making image...' : 'Download'} <ChevronDown size={14} aria-hidden="true" /></summary>
+            <div className="schedule-download-menu" role="menu">
+              <button type="button" role="menuitem" onClick={() => void download('image')}><ImageIcon size={18} aria-hidden="true" /><span><strong>Image (.png)</strong><small>Share in a group chat</small></span></button>
+              <button type="button" role="menuitem" onClick={() => void download('excel')}><FileSpreadsheet size={18} aria-hidden="true" /><span><strong>Excel (.xlsx)</strong><small>Sort, filter or print</small></span></button>
+            </div>
+          </details>
+          <button type="button" className="arena-outline" aria-pressed={full} onClick={toggleFull}>
+            {full ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />} {full ? 'Exit full screen' : 'Full screen'}
+          </button>
+        </>}
       </div>
     </div>
     <div className="draft-calendar-grid" role="group" aria-label={monthLabel.format(month)}>
@@ -104,30 +164,19 @@ export function MatchCalendar({ month, events, selectedDay, onMonthChange, onSel
             </span> : <span className="draft-calendar-date">{day}</span>}
           {previews.map((match, slot) => {
             const start = timeOrder(match.scheduledTime || '');
-            const time = manage ? scheduleTimeLabel(match) : clockLabel(start);
-            const name = matchName(match);
             const bracket = bracketOf.get(match.id);
             const art = mixed ? gameArt(bracket) : undefined;
             const a = sideOf(match.team1, bracket), b = sideOf(match.team2, bracket);
-            // The draft calendar in Bracket Studio is narrow and keeps one colour per match; the schedule pages show crests.
-            const teams = variant !== 'draft' && !match.lobby && (a.known || b.known);
-            const title = `${scheduleTimeLabel(match)} · ${[mixed && bracket?.gameName, scheduleMatchTitle(match)].filter(Boolean).join(' · ')}`;
-            if (teams) return <span className={`schedule-slot is-faceoff${manage ? ' schedule-match-preview' : ''}`} data-status={match.status}
+            // One look for every match: crests, start time, then who plays (or the match name while nobody is known).
+            const who = match.lobby ? `${match.lobby.squads} squads` : a.known || b.known ? `${a.monogram} vs ${b.monogram}` : matchName(match);
+            const title = `${scheduleTimeLabel(match)} · ${[mixed && bracket?.gameName, scheduleMatchTitle(match), matchName(match)].filter(Boolean).join(' · ')}`;
+            return <span className={`schedule-slot is-faceoff${manage ? ' schedule-match-preview' : ''}`} data-status={match.status}
               key={match.id} title={title} style={{ '--slot-i': day + slot } as React.CSSProperties}>
               {art && <img className="schedule-slot-game" src={art} alt="" />}
-              <span className="schedule-slot-crests"><Crest side={a} size="xs" /><Crest side={b} size="xs" /></span>
+              {!match.lobby && <span className="schedule-slot-crests"><Crest side={a} size="xs" /><Crest side={b} size="xs" /></span>}
               <span className="schedule-slot-label">
-                <time>{time}</time>
-                {manage && <strong>{a.monogram} vs {b.monogram}</strong>}
-              </span>
-              <time className="schedule-slot-compact">{clock24(start)}</time>
-            </span>;
-            return <span className={`schedule-slot${manage ? ' schedule-match-preview' : ''}`} data-schedule-color={slotColors.get(match.id)}
-              key={match.id} title={title} style={{ '--slot-i': day + slot } as React.CSSProperties}>
-              {art && <img className="schedule-slot-game" src={art} alt="" />}
-              <span className="schedule-slot-label">
-                <time>{time}</time>
-                {manage ? <strong>{match.lobby || match.team1 || match.team2 ? scheduleMatchTitle(match) : name}</strong> : <> · {name}</>}
+                <time>{clockLabel(start)}</time>
+                <strong>{who}</strong>
               </span>
               <time className="schedule-slot-compact">{clock24(start)}</time>
             </span>;

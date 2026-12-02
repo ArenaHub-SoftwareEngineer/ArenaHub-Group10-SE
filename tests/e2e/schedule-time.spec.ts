@@ -160,7 +160,7 @@ test('draft calendar dates open the generated schedule and let organizers add, m
   await expect(slots.locator('.schedule-slot-compact').first()).toBeVisible();
   await expect(slots.locator('.schedule-slot-compact')).toHaveText(['10:00', '13:00']);
   const colors = await slots.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundColor));
-  expect(new Set(colors).size).toBe(2);
+  expect(new Set(colors).size).toBe(1); // every match uses the same entry style
   await populatedDate.click();
   await destinationAgenda.getByRole('button', { name: 'Remove schedule for Match 1' }).click();
   await expect(destination.getByLabel('Unscheduled matches').locator('option').filter({ hasText: /^Match 1\b/ })).toHaveCount(1);

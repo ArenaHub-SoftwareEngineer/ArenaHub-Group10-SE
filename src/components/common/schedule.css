@@ -158,13 +158,6 @@
   color: var(--text-primary);
   font-size: var(--fs-sm);
 }
-.schedule-slot[data-schedule-color="1"] { --slot-color: #d37d38; }
-.schedule-slot[data-schedule-color="2"] { --slot-color: #a26bdd; }
-.schedule-slot[data-schedule-color="3"] { --slot-color: #2b9b7b; }
-.schedule-slot[data-schedule-color="4"] { --slot-color: #d15e96; }
-.schedule-slot[data-schedule-color="5"] { --slot-color: #b29728; }
-.schedule-slot[data-schedule-color="6"] { --slot-color: #2c9ab3; }
-.schedule-slot[data-schedule-color="7"] { --slot-color: #ca645c; }
 .schedule-slot-label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .schedule-slot time { font-weight: 650; font-variant-numeric: tabular-nums; }
 .schedule-slot-compact { display: none; }
@@ -390,4 +383,57 @@
   .schedule-slot.is-faceoff .schedule-slot-compact, .schedule-slot-game { display: none; }
   .sched-crest.is-xs { width: 16px; height: 16px; }
   .sched-crest.is-xs b { font-size: 6px; }
+}
+
+/* ── One entry style for every match (Dec 2 2026) ──
+   Crest pair (dashed "?" while unknown), start time on top, who plays below. Same size, same surface, whether the
+   teams are known yet or not; live gets a red edge, played ones dim. Replaces the coloured "Match 15" blocks. */
+.draft-calendar .schedule-slot,
+.draft-calendar .schedule-slot.is-faceoff {
+  display: flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 5px 9px 5px 6px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface-soft); color: var(--text-primary);
+}
+.draft-calendar .schedule-slot .schedule-slot-label { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.draft-calendar .schedule-slot .schedule-slot-label time { font-size: var(--fs-sm); font-weight: 750; line-height: 1.2; }
+.draft-calendar .schedule-slot .schedule-slot-label strong {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-secondary); font-size: var(--fs-xs); font-weight: 650; line-height: 1.25; -webkit-line-clamp: unset;
+}
+.draft-calendar .schedule-slot[data-status="live"] { border-color: var(--live, #e5484d); background: color-mix(in srgb, var(--live, #e5484d) 12%, var(--surface-soft)); }
+.draft-calendar .schedule-slot[data-status="completed"] { opacity: .7; }
+.draft-calendar-day:is(:hover, :focus-visible) .schedule-slot { border-color: var(--border-strong); }
+
+/* Header tools: Download menu and Full screen beside the month arrows. */
+.draft-calendar-header > div { flex-wrap: wrap; justify-content: flex-end; }
+.draft-calendar-header .arena-outline { display: inline-flex; align-items: center; gap: 6px; }
+.schedule-download { position: relative; }
+.schedule-download > summary { list-style: none; cursor: pointer; }
+.schedule-download > summary::-webkit-details-marker { display: none; }
+.schedule-download[open] > summary { border-color: var(--brand); }
+.schedule-download-menu {
+  position: absolute; z-index: 30; inset-inline-end: 0; top: calc(100% + 6px); display: grid; gap: 2px; min-width: 230px;
+  padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-elevated, var(--surface)); box-shadow: 0 16px 36px rgb(0 0 0 / .4);
+}
+.schedule-download-menu button {
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text-primary); text-align: start; cursor: pointer;
+}
+.schedule-download-menu button:is(:hover, :focus-visible) { background: var(--brand-soft); }
+.schedule-download-menu span { display: grid; }
+.schedule-download-menu strong { font-size: var(--fs-sm); font-weight: 700; }
+.schedule-download-menu small { color: var(--text-secondary); font-size: var(--fs-xs); }
+
+/* Full screen: the month fills the screen with taller days, so it reads from across a room. */
+.draft-calendar.is-fullscreen { overflow: auto; padding: clamp(16px, 2.4vw, 36px); background: var(--bg-base, #0b0b0d); }
+.draft-calendar.is-fullscreen .draft-calendar-header h3 { font-size: clamp(1.6rem, 2.4vw, 2.4rem); }
+.draft-calendar.is-fullscreen .draft-calendar-day { min-height: calc((100dvh - 190px) / 6); }
+.draft-calendar.is-fullscreen .schedule-slot .schedule-slot-label time { font-size: var(--fs-md); }
+
+@media (max-width: 700px) {
+  .draft-calendar .schedule-slot, .draft-calendar .schedule-slot.is-faceoff { min-height: 0; justify-content: center; padding: 2px; border-radius: 6px; }
+  .draft-calendar .schedule-slot .schedule-slot-label { display: none; }
+  .draft-calendar .schedule-slot .schedule-slot-crests, .draft-calendar .schedule-slot .schedule-slot-game { display: none; }
+  .draft-calendar .schedule-slot .schedule-slot-compact { display: block; font-size: .6875rem; font-weight: 700; }
+  .draft-calendar-header .arena-outline { padding-inline: 10px; }
 }
