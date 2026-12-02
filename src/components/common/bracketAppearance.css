@@ -41,6 +41,9 @@
   background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text-primary) 8%, transparent) 1px, transparent 0);
   background-size: 22px 22px;
 }
+/* Full screen board: toolbar on top, the bracket takes every pixel below it. */
+.bracket-canvas.is-fullscreen:fullscreen { display: flex; flex-direction: column; width: 100vw; height: 100dvh; border: 0; border-radius: 0; background: var(--bg-base); }
+.bracket-canvas.is-fullscreen:fullscreen .bracket-board-viewport.bracket-canvas-viewport { flex: 1 1 0; height: auto; min-height: 0; max-height: none; }
 [data-bracket-theme="navy-gold"] .bracket-board-viewport {
   background:
     radial-gradient(circle at 1px 1px, rgb(237 196 125 / .13) 1px, transparent 1.5px) 0 0 / 24px 24px,

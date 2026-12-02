@@ -46,9 +46,10 @@
   background: radial-gradient(ellipse 80% 90% at 35% 45%, color-mix(in srgb, var(--brand) 8%, var(--surface)) 0%, var(--surface) 72%); }
 .app-shell .lbd-board { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: clamp(360px, 52vh, 560px); min-width: 0; }
 .app-shell .lbr-stage { position: relative; min-height: 300px; }
-.app-shell .lbd-bracket { min-width: 0; border-radius: 0; }
-.app-shell .lbd-bracket > section { border: 0; border-radius: 0; }
-.app-shell .lbd-bracket .bracket-canvas-viewport { max-height: min(62vh, 640px); }
+/* The bracket fills the whole board, however tall the side panel makes it (no empty strip under it). */
+.app-shell .lbd-bracket { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 0; }
+.app-shell .lbd-bracket > section { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; border: 0; border-radius: 0; }
+.app-shell .lbd-bracket .bracket-canvas-viewport { flex: 1 1 0; height: auto; min-height: clamp(300px, 52dvh, 560px); max-height: none; }
 .app-shell .lbr-stage .adp-stage-canvas { inset: 0; }
 .app-shell .lbr-stage.is-ready .adp-stage-canvas canvas { opacity: 1; }
 .app-shell .lbr-flat { position: absolute; inset: 24px; width: calc(100% - 48px); height: calc(100% - 48px); transition: opacity .4s ease; }

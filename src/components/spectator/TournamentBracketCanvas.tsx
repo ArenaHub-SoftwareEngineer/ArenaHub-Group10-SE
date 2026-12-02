@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Check, Maximize2, Minus, Plus, Radio } from '../ui/Icons';
+import { Check, Download, Maximize2, Minimize2, Minus, Plus, Radio } from '../ui/Icons';
+import { downloadBracketPng } from '../../lib/bracketImage';
 import { bracketScheduleLabel } from '../../lib/calendar';
 import { Match } from '../../lib/types';
 import { bracketFitZoom, CARD_H, CARD_W, CHAMP_H, CHAMP_W, COL_GAP, championLineY, layoutBracket, linkPaths } from '../../lib/bracketLayout';
@@ -27,6 +28,9 @@ interface Props {
     badge?: (match: Match) => string | undefined;
   };
   onSelectMatch: (match: Match) => void;
+  /** Title and subtitle printed on the downloaded image (the event name). */
+  exportTitle?: string;
+  exportSubtitle?: string;
 }
 
 /**
@@ -34,7 +38,7 @@ interface Props {
  * and Swiss (rounds as columns), all ending in a Champion card. Layout comes from lib/bracketLayout.ts.
  * Drag to pan, zoom with the buttons; a live match opens its watch page.
  */
-export const TournamentBracketCanvas: React.FC<Props> = ({ rounds, appearance, onSelectMatch, broadcast, pick }) => {
+export const TournamentBracketCanvas: React.FC<Props> = ({ rounds, appearance, onSelectMatch, broadcast, pick, exportTitle, exportSubtitle }) => {
   const viewportRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -68,8 +72,31 @@ export const TournamentBracketCanvas: React.FC<Props> = ({ rounds, appearance, o
   }, [focusId, layout, zoom]);
   const reset = () => { setZoom(fitZoom()); viewportRef.current?.scrollTo({ left: 0, top: 0, behavior: 'smooth' }); };
 
+  // Full screen: the whole board (toolbar included) takes the screen; Esc or the button brings it back.
+  const rootRef = useRef<HTMLElement>(null);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const sync = () => setFull(document.fullscreenElement === rootRef.current);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else void rootRef.current?.requestFullscreen().catch(() => {});
+  };
+
+  const [saving, setSaving] = useState(false);
+  const download = async () => {
+    if (!rootRef.current || saving) return;
+    setSaving(true);
+    try { await downloadBracketPng(layout, rootRef.current, exportTitle || title, exportSubtitle || `${matches.length} matches`); }
+    catch (error) { window.alert(error instanceof Error ? error.message : 'The bracket image could not be made.'); }
+    finally { setSaving(false); }
+  };
+  const tool = 'rounded-lg p-2 text-[var(--text-muted)] hover:bg-white/[.08] hover:text-(--text-primary) disabled:opacity-50';
+
   return (
-    <section className="stage bracket-canvas overflow-hidden rounded-2xl border border-[var(--border)] bg-(--bg-base)" data-bracket-theme={appearance?.theme}>
+    <section ref={rootRef} className={`stage bracket-canvas overflow-hidden rounded-2xl border border-[var(--border)] bg-(--bg-base)${full ? ' is-fullscreen' : ''}`} data-bracket-theme={appearance?.theme}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3">
         <div>
           <h2 className="text-sm font-semibold text-(--text-primary)">{title}</h2>
@@ -79,11 +106,13 @@ export const TournamentBracketCanvas: React.FC<Props> = ({ rounds, appearance, o
             : 'Drag to explore. Select a live match to open it.'}</p>
         </div>
         <div className="flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-1">
-          <button onClick={() => setZoom((v) => Math.max(.5, +(v - .1).toFixed(2)))} className="rounded-lg p-2 text-[var(--text-muted)] hover:bg-white/[.08] hover:text-(--text-primary)" aria-label="Zoom out"><Minus className="h-4 w-4" /></button>
-          <span className="w-12 text-center text-xs font-medium tabular-nums text-[var(--text-secondary)]">{Math.round(zoom * 100)}%</span>
-          <button onClick={() => setZoom((v) => Math.min(1.35, +(v + .1).toFixed(2)))} className="rounded-lg p-2 text-[var(--text-muted)] hover:bg-white/[.08] hover:text-(--text-primary)" aria-label="Zoom in"><Plus className="h-4 w-4" /></button>
+          <button type="button" onClick={() => setZoom((v) => Math.max(.5, +(v - .1).toFixed(2)))} className={tool} aria-label="Zoom out" title="Zoom out"><Minus className="h-4 w-4" /></button>
+          <button type="button" onClick={reset} className="w-12 rounded-lg py-1.5 text-center text-xs font-medium tabular-nums text-[var(--text-secondary)] hover:bg-white/[.08]" aria-label="Fit the bracket" title="Fit the bracket">{Math.round(zoom * 100)}%</button>
+          <button type="button" onClick={() => setZoom((v) => Math.min(1.35, +(v + .1).toFixed(2)))} className={tool} aria-label="Zoom in" title="Zoom in"><Plus className="h-4 w-4" /></button>
           <span className="mx-1 h-5 w-px bg-[var(--border)]" />
-          <button onClick={reset} className="rounded-lg p-2 text-[var(--text-muted)] hover:bg-white/[.08] hover:text-(--text-primary)" aria-label="Reset view"><Maximize2 className="h-4 w-4" /></button>
+          <button type="button" onClick={() => void download()} disabled={saving} className={tool} aria-label="Download the bracket as an image" title="Download as image (PNG)"><Download className="h-4 w-4" /></button>
+          {document.fullscreenEnabled && <button type="button" onClick={toggleFull} className={tool} aria-label={full ? 'Exit full screen' : 'Full screen'} title={full ? 'Exit full screen (Esc)' : 'Full screen'}>
+            {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>}
         </div>
       </div>
 

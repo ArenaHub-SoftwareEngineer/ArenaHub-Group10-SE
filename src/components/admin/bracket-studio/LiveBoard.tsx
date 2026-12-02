@@ -303,6 +303,7 @@ export function LiveBoard({ live, drafts, working, initialTab, onNew, onContinue
         <section className="lbd-board" aria-label={`${bracket.title} bracket`}>
           <div className="viewer-bracket-board lbd-bracket">
             <TournamentBracketCanvas key={bracket.id} rounds={rounds} appearance={bracket.appearance}
+              exportTitle={bracket.title} exportSubtitle={`${gameLabel(bracket)} · ${kind(bracket)}`}
               pick={{ canPick: entry => scorable.has(entry.id), selectedMatchId: match?.id }}
               onSelectMatch={entry => pick(entry.id)} />
           </div>
