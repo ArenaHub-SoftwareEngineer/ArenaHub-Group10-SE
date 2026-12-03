@@ -179,7 +179,7 @@ export function PlayerAntiCheat({ matches, teams, initialCaseId }: { matches: Ma
         {device === 'android' && <>
           <p className="anticheat-lead">Check your phone without a code. The result appears in the companion app.</p>
           <ol className="anticheat-todo">
-            <li>First time only: <a href={androidDownload}><Download size={14} aria-hidden="true" />install the companion</a>.</li>
+            <li>First time only: <a href={androidDownload}><Download size={14} aria-hidden="true" />install the companion</a> (Android 10 or newer).</li>
             <li>Then press <strong>Open practice scan</strong>.</li>
           </ol>
           {here === 'android'

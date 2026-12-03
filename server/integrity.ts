@@ -226,6 +226,10 @@ export function createIntegrityRouter(env: Record<string, string | undefined>, d
     const code = typeof req.query.code === 'string' ? req.query.code.toUpperCase() : '';
     const saveAs = name === 'arenahub-agent.exe' && /^[A-Z2-9]{8}$/.test(code) ? `arenahub-scan-${code}.exe` : name;
     if (!downloadBase) { res.download(resolve(downloadDir, name), saveAs, { headers: { 'Content-Type': DOWNLOADS[name], 'X-Content-Type-Options': 'nosniff' } }); return; }
+    // The Android app is sent straight to the file host. Streamed through a hosted function it took minutes on
+    // mobile data and was cut off at the function's time limit, and Android calls a cut-off APK "invalid package".
+    // Only the PC agent needs this address as its download source (it finds its server that way).
+    if (name === 'arenahub-companion.apk') { res.set('Cache-Control', 'no-store').redirect(302, `${downloadBase}/${name}`); return; }
     // Streamed through this address, so Windows still records it as the download's source and the agent finds this server.
     const upstream = await fetcher(`${downloadBase}/${name}`, { redirect: 'follow', signal: AbortSignal.timeout(290_000) }).catch(() => null);
     if (!upstream?.ok || !upstream.body) { res.status(502).type('text/plain').send('The download is not reachable right now. Try again, or ask the referee.'); return; }

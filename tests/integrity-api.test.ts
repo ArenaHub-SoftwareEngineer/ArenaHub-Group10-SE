@@ -459,3 +459,24 @@ test('a dev server started with --host puts the Wi-Fi address in the QR, not loc
   const real = lan.filter(n => !/vpn|proton|wireguard|nordlynx|tap-|tun|zerotier|virtual|vmware|vethernet|wsl|hyper-v/i.test(n.name) && !n.address.startsWith('192.168.56.') && n.mac !== '00:00:00:00:00:00' && !/^(0a:00:27|08:00:27|00:50:56|00:0c:29|00:15:5d)/i.test(n.mac));
   if (real.length) assert.ok(real.some(n => link.startsWith(`http://${n.address}:`)), `expected a real adapter, got ${link}`);
 });
+
+test('hosted downloads send the Android app straight to the file host and stream only the PC agent', async t => {
+  // Streamed through a hosted function, the APK took minutes on mobile data and was cut off, which Android reports as "invalid package".
+  const dir = mkdtempSync(join(tmpdir(), 'arenahub-integrity-'));
+  const store = new IntegrityStore(dir);
+  const base = 'https://github.com/owner/repo/releases/download/tag';
+  const fetched: string[] = [];
+  const fetcher = (async (url: string) => { fetched.push(String(url)); return new Response('agent-bytes', { status: 200, headers: { 'content-length': '11' } }); }) as typeof fetch;
+  const app = express(); app.use('/api/integrity', createIntegrityRouter({ VITE_FIREBASE_PROJECT_ID: 'demo-arenahub', INTEGRITY_DOWNLOAD_BASE: base }, { store, verifyStaff: async () => 'staff-uid', fetcher }));
+  const server = app.listen(0, '127.0.0.1'); await new Promise<void>(r => server.on('listening', r));
+  t.after(async () => { await new Promise<void>(r => server.close(() => r())); store.close(); removeTree(dir); });
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/integrity/downloads`;
+  const apk = await fetch(`${origin}/arenahub-companion.apk`, { redirect: 'manual' });
+  assert.equal(apk.status, 302);
+  assert.equal(apk.headers.get('location'), `${base}/arenahub-companion.apk`);
+  const exe = await fetch(`${origin}/arenahub-agent.exe?code=ABCD2345`);
+  assert.equal(exe.status, 200);
+  assert.match(exe.headers.get('content-disposition') || '', /arenahub-scan-ABCD2345\.exe/);
+  assert.equal(await exe.text(), 'agent-bytes');
+  assert.deepEqual(fetched.filter(url => url.startsWith(base)), [`${base}/arenahub-agent.exe`]);
+});
