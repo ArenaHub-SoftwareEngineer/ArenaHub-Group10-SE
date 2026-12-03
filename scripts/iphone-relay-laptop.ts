@@ -476,8 +476,12 @@ let livekitOn = false;
 const turn = livekitWanted ? turnSetting() : '';
 const videoTunnel = livekitWanted && !turn ? boreTunnel('Android/PC video', 'livekitPort', port => port, () => void checkIn()) : null;
 const videoLabel = () => turn ? `turns://${turn}:443 (Tailscale Funnel)` : `video port ${videoTunnel!.port} through bore`;
-if (livekitWanted) {
-  try {
+// The Wi-Fi address LiveKit was started with. Phones off this Wi-Fi reach LiveKit through TURN, and TURN relays to
+// exactly this address, so when the laptop joins another network (new DHCP address) every player's video fails
+// ("Your video could not reach your match staff") until LiveKit restarts with the new address.
+let livekitLan = '';
+let livekitRestarting = false;
+async function startLivekit() {
     const exe = join(tools, 'livekit', 'livekit-server.exe');
     if (!existsSync(exe)) throw new Error(`LiveKit server not found at ${exe}.`);
     const config = join(tools, 'livekit', 'arenahub-laptop.yaml');
@@ -485,6 +489,7 @@ if (livekitWanted) {
     if (turn) {
       const turnHost = turn;
       const lan = lanAddress();
+      livekitLan = lan;
       rtcConfig = `rtc:
   # Phones on this laptop's Wi-Fi connect straight to these local ports; everyone else goes through TURN below.
   tcp_port: 7881
@@ -529,6 +534,7 @@ logging:
     lk.stdout!.on('data', keep); lk.stderr!.on('data', keep);
     lk.on('exit', code => {
       livekitOn = false;
+      if (livekitRestarting) return;
       say(`${new Date().toLocaleTimeString()}  LiveKit on this laptop stopped (exit ${code}). Restart npm run relay:laptop.\n${lkLog.slice(-800)}`);
       logEvent(`livekit stopped (exit ${code})`);
       void checkIn();
@@ -537,6 +543,24 @@ logging:
       try { livekitOn = (await fetch(`http://127.0.0.1:${PORTS.livekit}/`, { signal: AbortSignal.timeout(1000) })).ok; } catch { await sleep(500); }
     }
     if (!livekitOn) throw new Error(`LiveKit did not start.\n${lkLog.slice(-800)}`);
+    return lk;
+}
+if (livekitWanted) {
+  try {
+    let lk = await startLivekit();
+    if (turn) setInterval(async () => {
+      const now = lanAddress();
+      if (!now || now === livekitLan || livekitRestarting) return;
+      say(`${new Date().toLocaleTimeString()}  This laptop's network address changed (${livekitLan || 'none'} -> ${now}). Restarting LiveKit so player video keeps working.`);
+      logEvent(`network changed ${livekitLan} -> ${now}: livekit restart`);
+      livekitRestarting = true;
+      await new Promise<void>(done => { lk.once('exit', () => done()); lk.kill(); setTimeout(done, 5000); });
+      const at = children.indexOf(lk);
+      if (at >= 0) children.splice(at, 1);
+      try { lk = await startLivekit(); say(`${new Date().toLocaleTimeString()}  LiveKit is back on ${now}.`); }
+      catch (error) { say(`LiveKit could not restart: ${(error as Error).message.split('\n')[0]}`); }
+      finally { livekitRestarting = false; void checkIn(); }
+    }, 15_000).unref();
   } catch (error) {
     say(`LiveKit on this laptop could not start: ${(error as Error).message.split('\n')[0]} Android/PC screens stay on LiveKit Cloud.`);
   }
